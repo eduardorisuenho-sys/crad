@@ -283,6 +283,37 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .indicadores strong { font-size: 1.6rem; color: var(--verde); line-height: 1.2; }
 @media (min-width: 700px) { .indicadores { grid-template-columns: repeat(4, 1fr); } }
 .barras { margin: 0; }
+/* colunas por mês: duas séries (cores da logo) com legenda e números */
+.colunas { margin: 0; }
+.colunas figcaption { font-weight: 700; margin-bottom: 6px; color: var(--azul-escuro); }
+.colunas .legenda { list-style: none; display: flex; gap: 16px; padding: 0; margin: 0 0 6px; font-size: 0.88rem; color: var(--azul-escuro); }
+.colunas .marca { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.colunas .serie-0 { fill: var(--azul); background: var(--azul); }
+.colunas .serie-1 { fill: var(--verde); background: var(--verde); }
+.colunas .eixo { stroke: var(--azul-escuro-25); }
+.colunas .valor { font-size: 10px; fill: var(--azul-escuro); font-variant-numeric: tabular-nums; }
+.colunas .rotulo { font-size: 11px; fill: var(--suave); }
+.filtros-pedidos { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.filtros-pedidos label { display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem; color: var(--suave); font-weight: 600; }
+.filtros-pedidos select, .filtros-pedidos input { min-height: 44px; }
+.tabela-pedidos td, .tabela-pedidos th { white-space: nowrap; font-size: 0.86rem; }
+.tabela-pedidos td.especies { white-space: normal; min-width: 180px; text-align: left; }
+.tabela-pedidos td.texto, .tabela-pedidos th.texto { text-align: left; }
+.mais-filtros summary { cursor: pointer; font-weight: 700; color: var(--azul-escuro); padding: 10px 0; min-height: 44px; display: flex; align-items: center; }
+.mais-filtros[open] summary { margin-bottom: 6px; }
+@media (max-width: 599px) { .filtros-pedidos { grid-template-columns: 1fr 1fr; } .busca-pedidos { grid-column: 1 / -1; } }
+@media (min-width: 600px) { .so-celular { display: none; } }
+/* gráficos do relatório: espaço entre eles e o nome inteiro acima da barra */
+.graficos-pedidos { display: flex; flex-direction: column; gap: 28px; }
+.graficos-pedidos .barras li { grid-template-columns: 1fr auto; grid-template-areas: 'rotulo rotulo' 'trilho valor'; row-gap: 2px; }
+.graficos-pedidos .barras-rotulo { grid-area: rotulo; white-space: normal; }
+.graficos-pedidos .barras-trilho { grid-area: trilho; }
+.graficos-pedidos .barras strong { grid-area: valor; }
+.tabela th { white-space: nowrap; }
+.tabela td:first-child { min-width: 9em; hyphens: none; overflow-wrap: normal; }
+.resumo-rapido { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.resumo-rapido li { padding-left: 22px; position: relative; color: var(--azul-escuro); }
+.resumo-rapido li::before { content: ''; position: absolute; left: 4px; top: 0.55em; width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }
 .barras figcaption { font-weight: 700; margin-bottom: 10px; color: var(--azul-escuro); }
 .barras ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .barras li { display: grid; grid-template-columns: minmax(80px, 34%) 1fr auto; align-items: center; gap: 8px; font-size: 0.92rem; }

@@ -2,13 +2,13 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doacoesDoPrograma, escreverCsv, indicadores, type FiltroRelatorio } from '@crads/dominio';
+import { doacoesDoPrograma, escreverCsv, indicadores, relatorioPedidos, type FiltroRelatorio } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { IconeAgua } from '../doacao/BotaoPlantandoAgua';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { mostrarNumero } from '../../plataforma/numero';
-import { baixar, carregarDadosRelatorio } from './dados';
+import { baixar, carregarDadosPedidos, carregarDadosRelatorio } from './dados';
 import { csvIndicadores, kml, pdfIndicadores, planilha, tabelas } from './exportacoes';
 import { Barras } from './Graficos';
 
@@ -30,6 +30,7 @@ export function PainelRelatorios() {
   const [viveiro, setViveiro] = useState('');
   const [soPrograma, setSoPrograma] = useState(false);
   const [gerando, setGerando] = useState('');
+  const dadosPedidos = useLiveQuery(() => carregarDadosPedidos(db), [db]);
 
   const filtro: FiltroRelatorio = { ...datas(periodo), viveiros: viveiro ? [viveiro] : null, programaId: soPrograma ? PROGRAMA : undefined };
   const r = useMemo(() => (dados ? indicadores(dados, filtro) : null), [dados, periodo, viveiro, soPrograma]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -37,6 +38,19 @@ export function PainelRelatorios() {
     () => (dados && !viveiro ? dados.viveiros.map((v) => ({ v, r: indicadores(dados, { ...filtro, viveiros: [v.id] }) })) : []),
     [dados, periodo, viveiro, soPrograma], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // resumo rápido (no fim): o essencial do recorte em frases
+  const resumo = useMemo(() => {
+    if (!r || !dadosPedidos) return [];
+    const p = relatorioPedidos(dadosPedidos, { ...datas(periodo), viveiro: viveiro || undefined, programaId: soPrograma ? PROGRAMA : undefined });
+    const n = (v: number) => mostrarNumero(v);
+    return [
+      `${n(r.matrizes.total)} matriz(es) (${n(r.matrizes.ativas)} ativas, ${n(r.matrizes.especies)} espécies) e ${n(r.coletas.total)} coleta(s), ${n(r.coletas.kg)} kg de sementes.`,
+      `No viveiro: ${n(r.mudas.prontas)} mudas prontas para ir ao campo${r.mudas.taxa_germinacao == null ? '' : `; germinação de ${n(r.mudas.taxa_germinacao)}%`}${r.mudas.perdas ? `; ${n(r.mudas.perdas)} perdidas` : ''}.`,
+      ...p.resumo,
+      ...(r.plantio.plantios ? [`Pós-plantio: ${n(r.plantio.plantadas)} mudas plantadas em ${n(r.plantio.plantios)} plantio(s)${r.plantio.sobrevivencia == null ? '' : `, ${n(r.plantio.sobrevivencia)}% vivas no último acompanhamento`}.`] : []),
+    ];
+  }, [r, dadosPedidos, periodo, viveiro, soPrograma]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!dados || !r) return <Tela titulo="Relatórios"><p className="vazio">Calculando…</p></Tela>;
 
   const nomeViveiro = viveiro ? String(dados.viveiros.find((v) => v.id === viveiro)?.nome ?? '') : 'Todos os viveiros';
@@ -73,6 +87,13 @@ export function PainelRelatorios() {
 
   return (
     <Tela titulo="Relatórios">
+      <Link to="/relatorios/pedidos" className="botao-grande" data-testid="abrir-relatorio-pedidos">
+        <Icone nome="doacao" tamanho={36} />
+        <span>
+          Pedidos de mudas em detalhe
+          <small className="dica-botao">Quem pediu, quantas, espécies, datas, gráficos e filtros</small>
+        </span>
+      </Link>
       <div className="filtros" role="group" aria-label="Período">
         {(Object.keys(ROTULO_PERIODO) as Periodo[]).map((p) => (
           <button key={p} className={`chip ${periodo === p ? 'ativo' : ''}`} onClick={() => setPeriodo(p)}>
@@ -171,6 +192,16 @@ export function PainelRelatorios() {
           <Icone nome="compartilhar" /> Resultados das entregas (transparência)
         </Link>
       </div>
+
+      <section className="cartao" data-testid="resumo-painel">
+        <h2>Resumo rápido</h2>
+        <p className="dica">{recorte}</p>
+        <ul className="resumo-rapido">
+          {resumo.map((frase) => (
+            <li key={frase}>{frase}</li>
+          ))}
+        </ul>
+      </section>
     </Tela>
   );
 }

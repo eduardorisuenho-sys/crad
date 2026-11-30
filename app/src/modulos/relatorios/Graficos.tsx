@@ -27,6 +27,63 @@ export function Barras({ titulo, itens, unidade = '' }: { titulo: string; itens:
   );
 }
 
+/**
+ * Colunas por período (ex.: mês), com duas séries lado a lado (ex.: pedidas e
+ * entregues). Cada coluna tem o número escrito; a legenda diz as cores.
+ */
+export function Colunas({ titulo, itens, series }: { titulo: string; itens: { rotulo: string; valores: number[] }[]; series: string[] }) {
+  const max = Math.max(1, ...itens.flatMap((i) => i.valores));
+  const larg = Math.max(320, itens.length * (series.length * 26 + 18));
+  const alt = 190;
+  const base = 150;
+  const passo = larg / Math.max(1, itens.length);
+  const lc = Math.min(24, (passo - 14) / series.length);
+  return (
+    <figure className="colunas" aria-label={titulo}>
+      <figcaption>{titulo}</figcaption>
+      <ul className="legenda">
+        {series.map((nome, k) => (
+          <li key={nome}>
+            <span className={`marca serie-${k}`} /> {nome}
+          </li>
+        ))}
+      </ul>
+      {itens.length === 0 ? (
+        <p className="dica">Sem dados no período.</p>
+      ) : (
+        <div className="rolagem">
+          <svg viewBox={`0 0 ${larg} ${alt}`} width={larg} height={alt} role="img" aria-label={titulo}>
+            <line x1={0} x2={larg} y1={base} y2={base} className="eixo" />
+            {itens.map((it, i) => {
+              const x0 = i * passo + (passo - lc * series.length - 2 * (series.length - 1)) / 2;
+              return (
+                <g key={it.rotulo}>
+                  <title>{`${it.rotulo}: ${series.map((n, k) => `${n} ${mostrarNumero(it.valores[k] ?? 0)}`).join(' · ')}`}</title>
+                  {it.valores.map((v, k) => {
+                    const h = (v / max) * (base - 22);
+                    const x = x0 + k * (lc + 2);
+                    return (
+                      <g key={k}>
+                        <rect x={x} y={base - h} width={lc} height={Math.max(h, v > 0 ? 2 : 0)} rx={3} className={`serie-${k}`} />
+                        <text x={x + lc / 2} y={base - h - 4} textAnchor="middle" className="valor">
+                          {mostrarNumero(v)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <text x={i * passo + passo / 2} y={base + 18} textAnchor="middle" className="rotulo">
+                    {it.rotulo}
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+      )}
+    </figure>
+  );
+}
+
 export interface PontoMapa {
   lat: number;
   lon: number;

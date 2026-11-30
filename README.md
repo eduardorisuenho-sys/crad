@@ -318,9 +318,30 @@ O que o Módulo 7 entrega:
   - filtros: período (este ano, ano passado, tudo), viveiro (todos somados ou
     um por um) e o recorte **Só Plantando Água**;
   - números: matrizes (ativas, espécies), coletas (kg), sementes em
-    estoque, mudas prontas e germinação, mudas doadas e pedidos em análise,
-    doações do Plantando Água, mudas plantadas e sobrevivência;
+    estoque, mudas prontas e germinação, mudas entregues e pedidos em análise,
+    pedidos do Plantando Água, mudas plantadas e sobrevivência;
   - barras de mudas por fase e tabela por viveiro.
+  - **resumo rápido** no fim, em frases (matrizes, viveiro, pedidos,
+    entregas, plantio).
+- **Pedidos de mudas em detalhe** (Relatórios → Pedidos de mudas em
+  detalhe), sem internet e sem CPF, telefone nem e-mail:
+  - filtros: período (este ano, ano passado, últimos 12 meses, tudo ou
+    datas escolhidas), busca por nome, instituição ou código, viveiro,
+    situação, espécie, município, finalidade, onde pediu (app ou balcão) e
+    Só Plantando Água;
+  - números: pedidos, solicitantes, mudas pedidas, aprovadas e entregues (%
+    do pedido), espécies, municípios, plantio comprovado e área;
+  - gráficos: mudas pedidas e entregues por mês, situação dos pedidos,
+    espécies mais entregues e mais pedidas, municípios, finalidades,
+    viveiros e o plantio dos pedidos retirados;
+  - tabelas: cada pedido (quem pediu, instituição, município, espécies,
+    pedidas, aprovadas, entregues, situação, data da retirada, plantio e %
+    de mudas vivas), por espécie, por quem pediu e por município;
+  - planilha (uma aba por tabela e uma linha por espécie de cada pedido) e
+    PDF, com os filtros escolhidos;
+  - **resumo rápido** no fim: quantos pedidos e mudas, % atendido, espécie
+    e município com mais mudas, mês com mais pedidos, quem mais recebeu, o
+    que falta fazer (análise e retirada) e o plantio comprovado.
 - **Baixar arquivos**, feitos no próprio aparelho e sem CPF nem telefone:
   - PDF de prestação de contas com a logo;
   - planilha Excel com as abas Indicadores, Matrizes, Coletas, Lotes de mudas

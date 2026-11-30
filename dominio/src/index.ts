@@ -32,3 +32,4 @@ export * from './termo';
 export * from './pedido-campos';
 export * from './pendencias';
 export * from './email';
+export * from './relatorio-pedidos';

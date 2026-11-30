@@ -1,5 +1,5 @@
 /** Junta os registros do aparelho para os relatórios (funciona sem internet). */
-import type { DadosRelatorio, Registro } from '@crads/dominio';
+import type { DadosPedidos, DadosRelatorio, Registro } from '@crads/dominio';
 import type { BancoCrads } from '../../dados/db';
 
 export async function carregarDadosRelatorio(db: BancoCrads): Promise<DadosRelatorio> {
@@ -48,4 +48,15 @@ export function baixar(conteudo: Blob, nome: string) {
   a.download = nome;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Pedidos de mudas, com quem pediu (nome e instituição; sem CPF, telefone nem e-mail). */
+export async function carregarDadosPedidos(db: BancoCrads): Promise<DadosPedidos> {
+  const t = async (n: string) => (await db.colecao(n).toArray()).filter((r: Registro) => !r.excluido);
+  const [viveiros, especies, nomesPopulares, municipios, pessoas, doacoes, doacaoItens, retiradas, historicoProgramas, plantios, plantioItens, monitoramentos, monitoramentoItens] = await Promise.all(
+    ['viveiro', 'especie', 'nome_popular', 'municipio', 'pessoa', 'doacao', 'doacao_item', 'retirada', 'doacao_programa_historico', 'plantio', 'plantio_item', 'monitoramento', 'monitoramento_item'].map(t),
+  );
+  // só as fotos do plantio (e sem carregar as imagens)
+  const fotos = (await db.colecao('foto').filter((f) => f.entidade === 'plantio' && !f.excluido).toArray()).map((f) => ({ id: f.id, entidade: f.entidade, registro_id: f.registro_id }));
+  return { viveiros, especies, nomesPopulares, municipios, pessoas, doacoes, doacaoItens, retiradas, historicoProgramas, plantios, plantioItens, monitoramentos, monitoramentoItens, fotos };
 }
