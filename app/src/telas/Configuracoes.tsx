@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { codigosRestantes } from '@crads/dominio';
 import { AjusteAvisos } from '../componentes/AjusteAvisos';
+import { EditarAssinatura } from '../componentes/EditarAssinatura';
 import { EditarLogomarca } from '../componentes/EditarLogomarca';
 import { EditarTermo } from '../componentes/EditarTermo';
 import { useInstalacao } from '../plataforma/instalacao';
@@ -57,6 +58,8 @@ export function Configuracoes() {
         </Link>
       )}
       {sessao?.gestorGeral && <EditarLogomarca />}
+      {/* quem entrega mudas assina o e-mail que sai depois da retirada */}
+      {!!sessao && (sessao.gestorGeral || Object.values(sessao.perfisPorViveiro ?? {}).some((ps) => ps.includes('viveirista') || ps.includes('gestor'))) && <EditarAssinatura />}
       {sessao?.gestorGeral && <EditarTermo />}
       {/* convidar alguém: a mensagem leva à página de baixar o app (celular ou computador) */}
       <a className="botao-secundario" href={linkWhatsApp(window.location.origin)} target="_blank" rel="noopener noreferrer" data-testid="convidar-whatsapp">

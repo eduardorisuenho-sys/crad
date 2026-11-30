@@ -20,6 +20,9 @@ describe('pedido de mudas: todos os campos obrigatórios', () => {
   it('pessoa: nome completo, instituição, documento válido e telefone com DDD', () => {
     expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana', instituicao: '', documento: '1', telefone: '9999' })).toHaveLength(4);
     expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000' })).toEqual([]);
+    // e-mail opcional: vazio passa; escrito errado, não
+    expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000', email: 'ana@exemplo.com' })).toEqual([]);
+    expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000', email: 'ana@' })).toEqual(['Confira o e-mail (ou deixe em branco).']);
     expect(faltaNaPessoa({ tipo: 'juridica', nome: 'Ana Souza', instituicao: 'Escola X', documento: '529.982.247-25', telefone: '63 99999-0000' })).toEqual(['CNPJ incompleto ou com número errado.']);
   });
 });

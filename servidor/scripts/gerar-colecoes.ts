@@ -123,6 +123,12 @@ const INTERNAS = [
     indexes: [],
   },
   {
+    // E-mail para quem pediu, depois da retirada (sai pela fila: o termo em PDF chega depois do registro).
+    name: 'email_fila',
+    fields: [campoId, txt('retirada_id'), txt('doacao_id'), txt('para'), txt('situacao'), num('tentativas'), txt('erro'), txt('enviado_em'), ...datas],
+    indexes: ['CREATE UNIQUE INDEX idx_email_fila_retirada ON email_fila (retirada_id)', 'CREATE INDEX idx_email_fila_situacao ON email_fila (situacao)'],
+  },
+  {
     name: 'importacao',
     fields: [campoId, txt('tipo'), txt('usuario_id'), num('linhas_ok'), num('linhas_erro'), json('erros'), ...datas],
     indexes: [],

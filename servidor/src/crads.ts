@@ -11,6 +11,12 @@ import {
   TIPOS_COM_ANO,
   colecao,
   disponivelPorLote,
+  emailRetirada,
+  emailTeste,
+  emailValido,
+  marcadaNoPrograma,
+  PROGRAMA_SEM_COMPROVACAO,
+  type AssinaturaEmail,
   lotesParaLiberar,
   bloqueiosPedido,
   parametro,
@@ -63,6 +69,7 @@ declare const $security: any;
 declare const Record: any;
 declare const $http: any;
 declare const $os: any;
+declare const MailerMessage: any;
 
 type App = any;
 type RecordPB = any;
@@ -268,6 +275,8 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         if (col && d.gravar) {
           const salvo = gravar(tx, col, d.gravar);
           d.resultado.registro = paraObjeto(col, salvo);
+          // retirada registrada: o e-mail para quem pediu entra na fila (sai quando o termo em PDF chegar)
+          if (op.colecao === 'retirada' && !atual && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
         }
         if (d.auditoria) {
           auditar(tx, {
@@ -1370,4 +1379,228 @@ export function lotesAutomaticosPendentes(app: App, filtro = "excluido = false")
 /** Só quem cuida das espécies pede ao servidor para baixar a lista oficial. */
 export function exigirPermissaoEspecies(app: App, auth: RecordPB) {
   if (!temPermissao(contextoDe(app, auth), 'especies')) throw new Error('Só quem cuida das espécies pode atualizar a lista oficial.');
+}
+
+// ---------------------------------------------------------------------------
+// e-mail para quem pediu, depois da retirada das mudas
+
+/** Quanto tempo esperar o termo em PDF (enviado do aparelho depois do registro) antes de mandar sem ele. */
+const ESPERA_TERMO_MS = 6 * 3600_000;
+const MAX_TENTATIVAS_EMAIL = 6;
+/** Retirada antiga (o e-mail nunca saiu, ex.: Gmail ainda não configurado): não manda mais. */
+const VALIDADE_EMAIL_MS = 15 * 24 * 3600_000;
+
+function enfileirarEmailRetirada(app: App, retirada: Registro) {
+  if (app.findRecordsByFilter('email_fila', 'retirada_id = {:r}', '', 1, 0, { r: retirada.id }).length) return;
+  const rec = new Record(app.findCollectionByNameOrId('email_fila'));
+  rec.set('id', novoId());
+  rec.set('retirada_id', retirada.id);
+  rec.set('doacao_id', String(retirada.doacao_id ?? ''));
+  rec.set('situacao', 'aguardando');
+  rec.set('tentativas', 0);
+  app.save(rec);
+}
+
+/** Assinatura de uma pessoa da equipe (ou, se ainda não preencheu, o nome dela e o viveiro). */
+export function assinaturaDe(app: App, usuarioId: string, viveiro = ''): AssinaturaEmail {
+  const u = usuarioId ? buscar(app, 'users', usuarioId) : null;
+  const nome = String(u?.getString('name') ?? '').trim() || 'Equipe do CRAD';
+  let a: Partial<AssinaturaEmail> = {};
+  try {
+    a = (JSON.parse(String(u?.getString('assinatura_email') || 'null')) ?? {}) as Partial<AssinaturaEmail>;
+  } catch {
+    a = {};
+  }
+  if (a && String(a.nome ?? '').trim()) return { nome: String(a.nome), cargo: String(a.cargo ?? ''), linhas: String(a.linhas ?? ''), site: String(a.site ?? '') };
+  return { nome, linhas: [viveiro, 'Centro de Recuperação de Áreas Degradadas (CRAD)'].filter(Boolean).join('\n') };
+}
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function deBase64(s: string): number[] {
+  const limpo = s.replace(/[^A-Za-z0-9+/]/g, '');
+  const out: number[] = [];
+  for (let i = 0; i + 1 < limpo.length; i += 4) {
+    const n = (B64.indexOf(limpo[i]) << 18) | (B64.indexOf(limpo[i + 1]) << 12) | ((B64.indexOf(limpo[i + 2] ?? 'A') & 63) << 6) | (B64.indexOf(limpo[i + 3] ?? 'A') & 63);
+    out.push((n >> 16) & 255);
+    if (i + 2 < limpo.length) out.push((n >> 8) & 255);
+    if (i + 3 < limpo.length) out.push(n & 255);
+  }
+  return out;
+}
+
+/** A logomarca da instituição (Ajustes), em bytes, para ir dentro do e-mail. */
+function logomarcaEmBytes(app: App): { bytes: number[]; nome: string } | null {
+  const v = logomarcaPublica(app).logomarca as { imagem?: string } | null;
+  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(String(v?.imagem ?? ''));
+  return m ? { bytes: deBase64(m[2]), nome: m[1] === 'jpeg' ? 'logomarca.jpg' : 'logomarca.png' } : null;
+}
+
+function mailerConfigurado(app: App): boolean {
+  const st = app.settings();
+  return !!st?.smtp?.enabled && !!st?.meta?.senderAddress;
+}
+
+/** Monta e envia um e-mail (com a logomarca dentro e anexos do armazenamento de arquivos). */
+function mandarEmail(app: App, para: string, conteudo: { assunto: string; html: string; texto: string }, logo: { bytes: number[]; nome: string } | null, anexos: { nome: string; chave: string }[] = []) {
+  const st = app.settings();
+  const fsys = app.newFilesystem();
+  const abertos: any[] = [];
+  const temporario = logo ? `crads_email/${novoId()}-${logo.nome}` : '';
+  try {
+    const msg = new MailerMessage({
+      from: { address: st.meta.senderAddress, name: st.meta.senderName || 'CRAD' },
+      to: [{ address: para }],
+      subject: conteudo.assunto,
+      html: logo ? conteudo.html.split('cid:logomarca').join(`cid:${logo.nome}`) : conteudo.html,
+      text: conteudo.texto,
+    });
+    if (logo) {
+      fsys.upload(logo.bytes, temporario);
+      const r = fsys.getReader(temporario);
+      abertos.push(r);
+      msg.inlineAttachments = { [logo.nome]: r };
+    }
+    if (anexos.length) {
+      const att: { [nome: string]: any } = {};
+      for (const a of anexos) {
+        const r = fsys.getReader(a.chave);
+        abertos.push(r);
+        att[a.nome] = r;
+      }
+      msg.attachments = att;
+    }
+    app.newMailClient().send(msg);
+  } finally {
+    for (const r of abertos) {
+      try {
+        r.close();
+      } catch {
+        /* já fechado */
+      }
+    }
+    if (temporario) {
+      try {
+        fsys.delete(temporario);
+      } catch {
+        /* nada a apagar */
+      }
+    }
+    fsys.close();
+  }
+}
+
+/**
+ * Manda os e-mails da fila (a cada 5 minutos e quando o termo em PDF chega).
+ * Plantando Água não recebe; sem e-mail de quem pediu, fica registrado.
+ */
+export function enviarEmailsPendentes(app: App, agora = hojeISO(), soRetirada = '') {
+  const r = { enviados: 0, dispensados: 0, sem_email: 0, falhas: 0, aguardando: 0 };
+  const fila = app.findRecordsByFilter('email_fila', soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'", 'created', 50, 0, { r: soRetirada });
+  for (const item of fila) {
+    const marcar = (situacao: string, extra: { [k: string]: unknown } = {}) => {
+      item.set('situacao', situacao);
+      for (const [k, v] of Object.entries(extra)) item.set(k, v);
+      app.save(item);
+    };
+    const ret = buscar(app, 'retirada', item.getString('retirada_id'));
+    const doacaoRec = buscar(app, 'doacao', item.getString('doacao_id'));
+    if (!ret || ret.getBool('excluido') || !doacaoRec || doacaoRec.getBool('excluido')) {
+      marcar('cancelado', { erro: 'A retirada ou o pedido foi apagado.' });
+      continue;
+    }
+    const doacao = paraObjeto(colecao('doacao'), doacaoRec);
+    if (marcadaNoPrograma(todos(app, 'doacao_programa_historico'), doacao.id, PROGRAMA_SEM_COMPROVACAO)) {
+      marcar('dispensado', { erro: 'Plantando Água: não precisa comprovar o plantio.' });
+      r.dispensados++;
+      continue;
+    }
+    // para quem: a conta de quem pediu pelo app, ou o e-mail anotado no balcão
+    let para = '';
+    if (doacao.solicitante_usuario_id) para = String(buscar(app, 'users', String(doacao.solicitante_usuario_id))?.getString('email') ?? '');
+    if (!emailValido(para) && doacao.solicitante_pessoa_id) {
+      const dp = app.findRecordsByFilter('dados_pessoais', 'pessoa_id = {:p} && excluido = false', '', 1, 0, { p: String(doacao.solicitante_pessoa_id) })[0];
+      para = String(dp?.getString('email') ?? '').trim();
+    }
+    if (!emailValido(para)) {
+      marcar('sem_email', { erro: 'Quem pediu não tem e-mail registrado.' });
+      r.sem_email++;
+      continue;
+    }
+    const termo = ret.getString('termo_pdf');
+    const criada = new Date(String(ret.getString('created')).replace(' ', 'T')).getTime();
+    if (new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
+      marcar('cancelado', { erro: 'Retirada com mais de 15 dias: o e-mail não foi mandado.' });
+      continue;
+    }
+    if (!termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
+      r.aguardando++;
+      continue;
+    }
+    if (!mailerConfigurado(app)) {
+      item.set('erro', 'O envio de e-mail ainda não está configurado no servidor (Settings → Mail settings).');
+      app.save(item);
+      r.aguardando++;
+      continue;
+    }
+    try {
+      const viveiro = String(buscar(app, 'viveiro', String(doacao.viveiro_id))?.getString('nome') ?? '');
+      const nomes = new Map<string, string>();
+      for (const n of todos(app, 'nome_popular')) if (!nomes.has(String(n.especie_id))) nomes.set(String(n.especie_id), String(n.nome));
+      const itens = todos(app, 'doacao_item')
+        .filter((i) => i.doacao_id === doacao.id && Number(i.qtd_entregue ?? 0) > 0)
+        .map((i) => ({ especie: nomes.get(String(i.especie_id)) ?? String(buscar(app, 'especie', String(i.especie_id))?.getString('nome_cientifico') ?? ''), quantidade: Number(i.qtd_entregue) }));
+      const quem = ret.getString('entregue_por') || ret.getString('criado_por');
+      const logo = logomarcaEmBytes(app);
+      const conteudo = emailRetirada({
+        codigo: String(doacao.codigo ?? ''),
+        data: String(ret.getString('data') || agora).slice(0, 10),
+        viveiro,
+        itens,
+        local: String(doacao.local_plantio ?? ''),
+        recebedor: ret.getString('recebedor_nome'),
+        linkApp: String(lerParametro<string>(app, 'endereco_app') ?? ''),
+        assinatura: assinaturaDe(app, quem, viveiro),
+        comLogomarca: !!logo,
+        comTermo: !!termo,
+      });
+      mandarEmail(app, para, conteudo, logo, termo ? [{ nome: `termo-${String(doacao.codigo ?? 'entrega')}.pdf`, chave: `${ret.baseFilesPath()}/${termo}` }] : []);
+      marcar('enviado', { para, enviado_em: agora, erro: '' });
+      auditar(app, { colecao: 'doacao', registro_id: doacao.id, acao: 'enviar_email', antes: null, depois: { para, assunto: conteudo.assunto, termo_anexado: !!termo }, usuario_id: 'sistema' });
+      r.enviados++;
+    } catch (err) {
+      const tentativas = item.getInt('tentativas') + 1;
+      marcar(tentativas >= MAX_TENTATIVAS_EMAIL ? 'falhou' : 'aguardando', { tentativas, erro: String(err).slice(0, 500) });
+      r.falhas++;
+    }
+  }
+  return r;
+}
+
+const ehEquipe = (ctx: ContextoUsuario) => ctx.gestorGeral || Object.values(ctx.perfisPorViveiro ?? {}).some((ps) => ps.includes('viveirista') || ps.includes('gestor'));
+
+/** GET/POST /api/crads/minha-assinatura — a assinatura dos e-mails de quem está usando. */
+export function minhaAssinatura(app: App, auth: RecordPB, nova?: Partial<AssinaturaEmail>): AssinaturaEmail {
+  const ctx = contextoDe(app, auth);
+  if (!ehEquipe(ctx)) throw new Error('Só a equipe do viveiro tem assinatura nos e-mails.');
+  if (nova) {
+    const corta = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+    const a: AssinaturaEmail = { nome: corta(nova.nome, 120), cargo: corta(nova.cargo, 160), linhas: corta(nova.linhas, 1200), site: corta(nova.site, 200) };
+    if (!a.nome) throw new Error('Escreva o nome que vai na assinatura.');
+    const u = app.findRecordById('users', auth.id);
+    u.set('assinatura_email', a);
+    app.save(u);
+    auditar(app, { colecao: 'users', registro_id: auth.id, acao: 'assinatura_email', antes: null, depois: a, usuario_id: auth.id });
+  }
+  return assinaturaDe(app, auth.id);
+}
+
+/** POST /api/crads/email/testar — manda um e-mail de teste para a própria pessoa (com a assinatura dela). */
+export function testarEmail(app: App, auth: RecordPB): { ok: boolean; para: string } {
+  const ctx = contextoDe(app, auth);
+  if (!ehEquipe(ctx)) throw new Error('Só a equipe do viveiro pode testar o e-mail.');
+  if (!mailerConfigurado(app)) throw new Error('O envio de e-mail ainda não está configurado no servidor (Settings → Mail settings).');
+  const para = String(auth.getString('email'));
+  const logo = logomarcaEmBytes(app);
+  mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
+  return { ok: true, para };
 }

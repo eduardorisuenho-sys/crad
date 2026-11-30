@@ -44,6 +44,7 @@ __export(crads_exports, {
   antesDeGravarPeloPainel: () => antesDeGravarPeloPainel,
   apagarConta: () => apagarConta,
   arquivoParaLer: () => arquivoParaLer,
+  assinaturaDe: () => assinaturaDe,
   atualizarPerfil: () => atualizarPerfil,
   atualizarPerfis: () => atualizarPerfis,
   auditarPainel: () => auditarPainel,
@@ -54,6 +55,7 @@ __export(crads_exports, {
   contextoDe: () => contextoDe,
   criarConta: () => criarConta,
   enviar: () => enviar,
+  enviarEmailsPendentes: () => enviarEmailsPendentes,
   enviosPush: () => enviosPush,
   equipe: () => equipe,
   equipeCadastrar: () => equipeCadastrar,
@@ -72,6 +74,7 @@ __export(crads_exports, {
   logomarcaPublica: () => logomarcaPublica,
   loteAutomatico: () => loteAutomatico,
   lotesAutomaticosPendentes: () => lotesAutomaticosPendentes,
+  minhaAssinatura: () => minhaAssinatura,
   paraObjeto: () => paraObjeto,
   pendenciasPlantio: () => pendenciasPlantio,
   rastreioPublico: () => rastreioPublico,
@@ -80,6 +83,7 @@ __export(crads_exports, {
   reservarFaixas: () => reservarFaixas,
   sairPush: () => sairPush,
   semearManuais: () => semearManuais,
+  testarEmail: () => testarEmail,
   testarPush: () => testarPush,
   textoPerfil: () => textoPerfil,
   transparencia: () => transparencia,
@@ -567,6 +571,7 @@ var PARAMETROS_PADRAO = {
   min_matrizes_por_lote: { valor: 12, descricao: "M\xEDnimo de matrizes num lote de sementes antes do alerta de diversidade" },
   distancia_min_matrizes_m: { valor: 100, descricao: "Dist\xE2ncia m\xEDnima entre matrizes da mesma esp\xE9cie (metros)" },
   prazo_retirada_dias: { valor: 30, descricao: "Dias para retirar as mudas depois da aprova\xE7\xE3o" },
+  endereco_app: { valor: "https://crad.geprh2023.workers.dev", descricao: "Endere\xE7o do app (vai no e-mail para quem retirou as mudas)" },
   perfis_aprovadores: { valor: ["gestor"], descricao: "Perfis que podem aprovar pedidos de mudas" },
   dias_sessao_offline: { valor: 30, descricao: "Dias que o aparelho pode ficar sem entrar na internet antes de pedir login de novo" },
   fotos_obrigatorias_matriz: { valor: ["arvore", "folha"], descricao: "Fotos que o coletor precisa tirar para salvar a matriz" },
@@ -1624,6 +1629,104 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
   return null;
 }
 
+// ../dominio/src/email.ts
+var TEXTO_EMAIL_RETIRADA = [
+  "Prezado(a) Senhor(a),",
+  "Informamos que a retirada das mudas foi conclu\xEDda com \xEAxito. Aproveitamos para solicitar o encaminhamento do relat\xF3rio fotogr\xE1fico referente ao plantio das mudas, a fim de possibilitar o devido registro e acompanhamento das atividades realizadas.",
+  "Agradecemos pela colabora\xE7\xE3o e permanecemos \xE0 disposi\xE7\xE3o para eventuais esclarecimentos.",
+  "Atenciosamente,"
+];
+var escapar = (s) => String(s != null ? s : "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+var dataBR = (d2) => d2.slice(0, 10).split("-").reverse().join("/");
+function link(site) {
+  const texto = site.trim().replace(/^https?:\/\//, "");
+  return { texto, url: /^https?:\/\//.test(site.trim()) ? site.trim() : `https://${texto}` };
+}
+function linhasAssinatura(a) {
+  var _a;
+  return String((_a = a.linhas) != null ? _a : "").split("\n").map((l) => l.trim()).filter(Boolean);
+}
+function assinaturaHtml(a, comLogomarca) {
+  var _a, _b;
+  const site = ((_a = a.site) == null ? void 0 : _a.trim()) ? link(a.site) : null;
+  const textos = [
+    `<div style="font-size:16px;font-weight:bold;color:#33618d">${escapar(a.nome)}</div>`,
+    ((_b = a.cargo) == null ? void 0 : _b.trim()) ? `<div style="font-style:italic;font-weight:bold;color:#555;margin-bottom:10px">${escapar(a.cargo)}</div>` : "",
+    ...linhasAssinatura(a).map((l) => `<div>${escapar(l)}</div>`),
+    site ? `<div style="margin-top:8px"><a href="${escapar(site.url)}" style="color:#259ad4">${escapar(site.texto)}</a></div>` : ""
+  ].join("");
+  const logo = comLogomarca ? `<td style="padding-right:16px;vertical-align:top"><img src="cid:logomarca" alt="Logomarca" style="max-width:140px;max-height:160px"></td>` : "";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="font-family:Arial,sans-serif;font-size:13px;color:#333;margin-top:24px"><tr>${logo}<td style="vertical-align:top">${textos}</td></tr></table>`;
+}
+function assinaturaTexto(a) {
+  return [a.nome, a.cargo, ...linhasAssinatura(a), a.site].filter((l) => String(l != null ? l : "").trim()).join("\n");
+}
+function emailRetirada(d2) {
+  const assunto = `CRAD \xB7 Retirada das mudas conclu\xEDda \xB7 Pedido ${d2.codigo}`;
+  const total = d2.itens.reduce((s, i) => s + i.quantidade, 0);
+  const detalhes = [
+    ["Pedido", d2.codigo],
+    ["Data da retirada", dataBR(d2.data)],
+    ["Viveiro", d2.viveiro],
+    ...d2.local ? [["Local do plantio", d2.local]] : [],
+    ...d2.recebedor ? [["Quem recebeu", d2.recebedor]] : []
+  ];
+  const comoFazer = `No app CRAD, abra P\xF3s-plantio, toque no pedido ${d2.codigo} e registre o plantio com fotos.`;
+  const [saudacao, corpo, agradecimento, despedida] = TEXTO_EMAIL_RETIRADA;
+  const p = (t2) => `<p style="margin:0 0 12px">${t2}</p>`;
+  const html = [
+    `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333;max-width:640px">`,
+    p(escapar(saudacao)),
+    p(escapar(corpo)),
+    `<table role="presentation" cellpadding="4" cellspacing="0" style="border-collapse:collapse;margin:8px 0 12px;font-size:13px">`,
+    ...detalhes.map(([k, v]) => `<tr><td style="color:#33618d;font-weight:bold;padding-right:12px">${escapar(k)}</td><td>${escapar(v)}</td></tr>`),
+    `</table>`,
+    `<table role="presentation" cellpadding="6" cellspacing="0" style="border-collapse:collapse;margin:0 0 12px;font-size:13px">`,
+    `<tr style="background:#eef3f8"><th align="left">Esp\xE9cie</th><th align="right">Mudas entregues</th></tr>`,
+    ...d2.itens.map((i) => `<tr><td>${escapar(i.especie)}</td><td align="right">${i.quantidade}</td></tr>`),
+    `<tr><td><b>Total</b></td><td align="right"><b>${total}</b></td></tr>`,
+    `</table>`,
+    p(`<b>Como enviar as fotos do plantio:</b> ${escapar(comoFazer)} <a href="${escapar(d2.linkApp)}" style="color:#259ad4">Abrir o app CRAD</a>`),
+    d2.comTermo ? p("Segue anexo o termo de entrega das mudas.") : "",
+    p(escapar(agradecimento)),
+    p(escapar(despedida)),
+    assinaturaHtml(d2.assinatura, !!d2.comLogomarca),
+    `</div>`
+  ].join("\n");
+  const texto = [
+    saudacao,
+    "",
+    corpo,
+    "",
+    ...detalhes.map(([k, v]) => `${k}: ${v}`),
+    "",
+    "Mudas entregues:",
+    ...d2.itens.map((i) => `- ${i.especie}: ${i.quantidade}`),
+    `Total: ${total}`,
+    "",
+    `Como enviar as fotos do plantio: ${comoFazer} ${d2.linkApp}`,
+    ...d2.comTermo ? ["", "Segue anexo o termo de entrega das mudas."] : [],
+    "",
+    agradecimento,
+    "",
+    despedida,
+    "",
+    assinaturaTexto(d2.assinatura)
+  ].join("\n");
+  return { assunto, html, texto };
+}
+function emailTeste(assinatura, comLogomarca) {
+  const msg = "Este \xE9 um e-mail de teste do app CRAD. Se chegou, os e-mails para quem pede mudas est\xE3o funcionando.";
+  return {
+    assunto: "CRAD \xB7 E-mail de teste",
+    html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#333"><p>${escapar(msg)}</p>${assinaturaHtml(assinatura, comLogomarca)}</div>`,
+    texto: `${msg}
+
+${assinaturaTexto(assinatura)}`
+  };
+}
+var emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e != null ? e : "").trim());
+
 // src/crads.ts
 var ALFABETO_ID = "abcdefghijklmnopqrstuvwxyz0123456789";
 var CONTROLE = ["versao", "seq", "excluido", "criado_por", "atualizado_por", "dispositivo_id", "criado_no_aparelho_em"];
@@ -1801,6 +1904,7 @@ function enviar(app, auth, corpo) {
         if (col && d2.gravar) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
+          if (op.colecao === "retirada" && !atual && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
         }
         if (d2.auditoria) {
           auditar(tx, {
@@ -2738,4 +2842,213 @@ function lotesAutomaticosPendentes(app, filtro = "excluido = false") {
 }
 function exigirPermissaoEspecies(app, auth) {
   if (!temPermissao(contextoDe(app, auth), "especies")) throw new Error("S\xF3 quem cuida das esp\xE9cies pode atualizar a lista oficial.");
+}
+var ESPERA_TERMO_MS = 6 * 36e5;
+var MAX_TENTATIVAS_EMAIL = 6;
+var VALIDADE_EMAIL_MS = 15 * 24 * 36e5;
+function enfileirarEmailRetirada(app, retirada) {
+  var _a;
+  if (app.findRecordsByFilter("email_fila", "retirada_id = {:r}", "", 1, 0, { r: retirada.id }).length) return;
+  const rec = new Record(app.findCollectionByNameOrId("email_fila"));
+  rec.set("id", novoId());
+  rec.set("retirada_id", retirada.id);
+  rec.set("doacao_id", String((_a = retirada.doacao_id) != null ? _a : ""));
+  rec.set("situacao", "aguardando");
+  rec.set("tentativas", 0);
+  app.save(rec);
+}
+function assinaturaDe(app, usuarioId, viveiro = "") {
+  var _a, _b, _c, _d, _e, _f;
+  const u = usuarioId ? buscar(app, "users", usuarioId) : null;
+  const nome = String((_a = u == null ? void 0 : u.getString("name")) != null ? _a : "").trim() || "Equipe do CRAD";
+  let a = {};
+  try {
+    a = (_b = JSON.parse(String((u == null ? void 0 : u.getString("assinatura_email")) || "null"))) != null ? _b : {};
+  } catch (e) {
+    a = {};
+  }
+  if (a && String((_c = a.nome) != null ? _c : "").trim()) return { nome: String(a.nome), cargo: String((_d = a.cargo) != null ? _d : ""), linhas: String((_e = a.linhas) != null ? _e : ""), site: String((_f = a.site) != null ? _f : "") };
+  return { nome, linhas: [viveiro, "Centro de Recupera\xE7\xE3o de \xC1reas Degradadas (CRAD)"].filter(Boolean).join("\n") };
+}
+var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function deBase64(s) {
+  var _a, _b;
+  const limpo = s.replace(/[^A-Za-z0-9+/]/g, "");
+  const out = [];
+  for (let i = 0; i + 1 < limpo.length; i += 4) {
+    const n2 = B64.indexOf(limpo[i]) << 18 | B64.indexOf(limpo[i + 1]) << 12 | (B64.indexOf((_a = limpo[i + 2]) != null ? _a : "A") & 63) << 6 | B64.indexOf((_b = limpo[i + 3]) != null ? _b : "A") & 63;
+    out.push(n2 >> 16 & 255);
+    if (i + 2 < limpo.length) out.push(n2 >> 8 & 255);
+    if (i + 3 < limpo.length) out.push(n2 & 255);
+  }
+  return out;
+}
+function logomarcaEmBytes(app) {
+  var _a;
+  const v = logomarcaPublica(app).logomarca;
+  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(String((_a = v == null ? void 0 : v.imagem) != null ? _a : ""));
+  return m ? { bytes: deBase64(m[2]), nome: m[1] === "jpeg" ? "logomarca.jpg" : "logomarca.png" } : null;
+}
+function mailerConfigurado(app) {
+  var _a, _b;
+  const st = app.settings();
+  return !!((_a = st == null ? void 0 : st.smtp) == null ? void 0 : _a.enabled) && !!((_b = st == null ? void 0 : st.meta) == null ? void 0 : _b.senderAddress);
+}
+function mandarEmail(app, para, conteudo, logo, anexos = []) {
+  const st = app.settings();
+  const fsys = app.newFilesystem();
+  const abertos = [];
+  const temporario = logo ? `crads_email/${novoId()}-${logo.nome}` : "";
+  try {
+    const msg = new MailerMessage({
+      from: { address: st.meta.senderAddress, name: st.meta.senderName || "CRAD" },
+      to: [{ address: para }],
+      subject: conteudo.assunto,
+      html: logo ? conteudo.html.split("cid:logomarca").join(`cid:${logo.nome}`) : conteudo.html,
+      text: conteudo.texto
+    });
+    if (logo) {
+      fsys.upload(logo.bytes, temporario);
+      const r2 = fsys.getReader(temporario);
+      abertos.push(r2);
+      msg.inlineAttachments = { [logo.nome]: r2 };
+    }
+    if (anexos.length) {
+      const att = {};
+      for (const a of anexos) {
+        const r2 = fsys.getReader(a.chave);
+        abertos.push(r2);
+        att[a.nome] = r2;
+      }
+      msg.attachments = att;
+    }
+    app.newMailClient().send(msg);
+  } finally {
+    for (const r2 of abertos) {
+      try {
+        r2.close();
+      } catch (e) {
+      }
+    }
+    if (temporario) {
+      try {
+        fsys.delete(temporario);
+      } catch (e) {
+      }
+    }
+    fsys.close();
+  }
+}
+function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "") {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  const r2 = { enviados: 0, dispensados: 0, sem_email: 0, falhas: 0, aguardando: 0 };
+  const fila = app.findRecordsByFilter("email_fila", soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'", "created", 50, 0, { r: soRetirada });
+  for (const item of fila) {
+    const marcar = (situacao, extra = {}) => {
+      item.set("situacao", situacao);
+      for (const [k, v] of Object.entries(extra)) item.set(k, v);
+      app.save(item);
+    };
+    const ret = buscar(app, "retirada", item.getString("retirada_id"));
+    const doacaoRec = buscar(app, "doacao", item.getString("doacao_id"));
+    if (!ret || ret.getBool("excluido") || !doacaoRec || doacaoRec.getBool("excluido")) {
+      marcar("cancelado", { erro: "A retirada ou o pedido foi apagado." });
+      continue;
+    }
+    const doacao = paraObjeto(colecao("doacao"), doacaoRec);
+    if (marcadaNoPrograma(todos(app, "doacao_programa_historico"), doacao.id, PROGRAMA_SEM_COMPROVACAO)) {
+      marcar("dispensado", { erro: "Plantando \xC1gua: n\xE3o precisa comprovar o plantio." });
+      r2.dispensados++;
+      continue;
+    }
+    let para = "";
+    if (doacao.solicitante_usuario_id) para = String((_b = (_a = buscar(app, "users", String(doacao.solicitante_usuario_id))) == null ? void 0 : _a.getString("email")) != null ? _b : "");
+    if (!emailValido(para) && doacao.solicitante_pessoa_id) {
+      const dp = app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p} && excluido = false", "", 1, 0, { p: String(doacao.solicitante_pessoa_id) })[0];
+      para = String((_c = dp == null ? void 0 : dp.getString("email")) != null ? _c : "").trim();
+    }
+    if (!emailValido(para)) {
+      marcar("sem_email", { erro: "Quem pediu n\xE3o tem e-mail registrado." });
+      r2.sem_email++;
+      continue;
+    }
+    const termo = ret.getString("termo_pdf");
+    const criada = new Date(String(ret.getString("created")).replace(" ", "T")).getTime();
+    if (new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
+      marcar("cancelado", { erro: "Retirada com mais de 15 dias: o e-mail n\xE3o foi mandado." });
+      continue;
+    }
+    if (!termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
+      r2.aguardando++;
+      continue;
+    }
+    if (!mailerConfigurado(app)) {
+      item.set("erro", "O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
+      app.save(item);
+      r2.aguardando++;
+      continue;
+    }
+    try {
+      const viveiro = String((_e = (_d = buscar(app, "viveiro", String(doacao.viveiro_id))) == null ? void 0 : _d.getString("nome")) != null ? _e : "");
+      const nomes = /* @__PURE__ */ new Map();
+      for (const n2 of todos(app, "nome_popular")) if (!nomes.has(String(n2.especie_id))) nomes.set(String(n2.especie_id), String(n2.nome));
+      const itens = todos(app, "doacao_item").filter((i) => {
+        var _a2;
+        return i.doacao_id === doacao.id && Number((_a2 = i.qtd_entregue) != null ? _a2 : 0) > 0;
+      }).map((i) => {
+        var _a2, _b2, _c2;
+        return { especie: (_c2 = nomes.get(String(i.especie_id))) != null ? _c2 : String((_b2 = (_a2 = buscar(app, "especie", String(i.especie_id))) == null ? void 0 : _a2.getString("nome_cientifico")) != null ? _b2 : ""), quantidade: Number(i.qtd_entregue) };
+      });
+      const quem = ret.getString("entregue_por") || ret.getString("criado_por");
+      const logo = logomarcaEmBytes(app);
+      const conteudo = emailRetirada({
+        codigo: String((_f = doacao.codigo) != null ? _f : ""),
+        data: String(ret.getString("data") || agora).slice(0, 10),
+        viveiro,
+        itens,
+        local: String((_g = doacao.local_plantio) != null ? _g : ""),
+        recebedor: ret.getString("recebedor_nome"),
+        linkApp: String((_h = lerParametro(app, "endereco_app")) != null ? _h : ""),
+        assinatura: assinaturaDe(app, quem, viveiro),
+        comLogomarca: !!logo,
+        comTermo: !!termo
+      });
+      mandarEmail(app, para, conteudo, logo, termo ? [{ nome: `termo-${String((_i = doacao.codigo) != null ? _i : "entrega")}.pdf`, chave: `${ret.baseFilesPath()}/${termo}` }] : []);
+      marcar("enviado", { para, enviado_em: agora, erro: "" });
+      auditar(app, { colecao: "doacao", registro_id: doacao.id, acao: "enviar_email", antes: null, depois: { para, assunto: conteudo.assunto, termo_anexado: !!termo }, usuario_id: "sistema" });
+      r2.enviados++;
+    } catch (err) {
+      const tentativas = item.getInt("tentativas") + 1;
+      marcar(tentativas >= MAX_TENTATIVAS_EMAIL ? "falhou" : "aguardando", { tentativas, erro: String(err).slice(0, 500) });
+      r2.falhas++;
+    }
+  }
+  return r2;
+}
+var ehEquipe = (ctx) => {
+  var _a;
+  return ctx.gestorGeral || Object.values((_a = ctx.perfisPorViveiro) != null ? _a : {}).some((ps) => ps.includes("viveirista") || ps.includes("gestor"));
+};
+function minhaAssinatura(app, auth, nova) {
+  const ctx = contextoDe(app, auth);
+  if (!ehEquipe(ctx)) throw new Error("S\xF3 a equipe do viveiro tem assinatura nos e-mails.");
+  if (nova) {
+    const corta = (v, n2) => String(v != null ? v : "").trim().slice(0, n2);
+    const a = { nome: corta(nova.nome, 120), cargo: corta(nova.cargo, 160), linhas: corta(nova.linhas, 1200), site: corta(nova.site, 200) };
+    if (!a.nome) throw new Error("Escreva o nome que vai na assinatura.");
+    const u = app.findRecordById("users", auth.id);
+    u.set("assinatura_email", a);
+    app.save(u);
+    auditar(app, { colecao: "users", registro_id: auth.id, acao: "assinatura_email", antes: null, depois: a, usuario_id: auth.id });
+  }
+  return assinaturaDe(app, auth.id);
+}
+function testarEmail(app, auth) {
+  const ctx = contextoDe(app, auth);
+  if (!ehEquipe(ctx)) throw new Error("S\xF3 a equipe do viveiro pode testar o e-mail.");
+  if (!mailerConfigurado(app)) throw new Error("O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
+  const para = String(auth.getString("email"));
+  const logo = logomarcaEmBytes(app);
+  mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
+  return { ok: true, para };
 }

@@ -29,7 +29,7 @@ export function NovoPedido() {
   const [viveiro, setViveiro] = useState<string | undefined>(equipe ? viveiroId : undefined);
   const [quantidades, setQuantidades] = useState<Record<string, string>>({});
   const [plantio, setPlantio] = useState({ finalidade: '', municipio: '', local: '', area: '', lat: null as number | null, lon: null as number | null });
-  const [pessoa, setPessoa] = useState({ nome: equipe ? '' : sessao?.nome ?? '', instituicao: '', tipo: 'fisica', documento: '', telefone: '' });
+  const [pessoa, setPessoa] = useState({ nome: equipe ? '' : sessao?.nome ?? '', instituicao: '', tipo: 'fisica', documento: '', telefone: '', email: '' });
   const [programa, setPrograma] = useState(false);
   const [erros, setErros] = useState<string[]>([]);
   // todos os campos do pedido são obrigatórios: o que falta em cada etapa
@@ -99,7 +99,9 @@ export function NovoPedido() {
     setSalvando(true);
     const p = await repo.salvar('pessoa', { nome: pessoa.nome.trim(), tipo: pessoa.tipo, instituicao: pessoa.instituicao || null, ...(equipe ? {} : { usuario_id: sessao?.id }) });
     // LGPD: CPF/CNPJ e telefone ficam na tabela que só o gestor lê.
-    if (pessoa.documento.trim() || pessoa.telefone.trim()) await repo.salvar('dados_pessoais', { pessoa_id: p.id, documento: pessoa.documento.trim() || null, telefone: pessoa.telefone.trim() || null });
+    // no balcão, o e-mail (opcional) recebe a confirmação da retirada e o termo de entrega
+    if (pessoa.documento.trim() || pessoa.telefone.trim() || pessoa.email.trim())
+      await repo.salvar('dados_pessoais', { pessoa_id: p.id, documento: pessoa.documento.trim() || null, telefone: pessoa.telefone.trim() || null, email: (equipe && pessoa.email.trim()) || null });
     const codigo = await repo.proximoCodigo('DO');
     const ponto = plantio.lat !== null ? { lat: plantio.lat, lon: plantio.lon! } : null;
     const municipio = (await municipioDoNome(db, plantio.municipio)) ?? (await municipioDoPonto(db, ponto));
@@ -320,7 +322,14 @@ export function NovoPedido() {
             Telefone
             <input required type="tel" inputMode="tel" placeholder="63 99999-0000" value={pessoa.telefone} onChange={(e) => setPessoa({ ...pessoa, telefone: e.target.value })} />
           </label>
-          <p className="dica">CPF, CNPJ e telefone só são vistos pelo gestor.</p>
+          {equipe && (
+            <label>
+              E-mail (opcional)
+              <input type="email" inputMode="email" autoComplete="off" value={pessoa.email} onChange={(e) => setPessoa({ ...pessoa, email: e.target.value })} />
+              <small className="dica">Depois da retirada, a pessoa recebe por e-mail o termo de entrega e o pedido das fotos do plantio.</small>
+            </label>
+          )}
+          <p className="dica">{equipe ? 'CPF, CNPJ, telefone e e-mail só são vistos pelo gestor.' : 'CPF, CNPJ e telefone só são vistos pelo gestor.'}</p>
           {listaFaltas}
           <button className="botao-principal" disabled={conferindo}>
             {conferindo ? 'Aguarde…' : 'Continuar'}

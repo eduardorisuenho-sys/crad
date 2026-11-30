@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { type Page } from '@playwright/test';
 import { entrarComoGestora, lerDoServidor, noCatalogo, PB } from './apoio';
+import { subirSmtpFalso, textoDoEmail } from '../../servidor/test/smtp-falso';
 
 async function assinar(page: Page) {
   const tela = page.getByLabel('Área para assinar');
@@ -15,9 +16,13 @@ const admin = () => ({ authorization: process.env.CRADS_PB_ADMIN!, 'content-type
 
 const ESPECIE = 'Árvore-do-balcão';
 
-test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho', async ({ page }) => {
+test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho; quem pediu recebe o e-mail com o termo', async ({ page }) => {
   // espécie só deste teste (os outros testes rodam ao mesmo tempo)
   const h = admin();
+  // e-mail do servidor: um servidor de e-mail de mentira (nada sai para a internet)
+  const smtp = await subirSmtpFalso();
+  const configurar = (smtpCfg: object) => fetch(`${PB()}/api/settings`, { method: 'PATCH', headers: h, body: JSON.stringify({ meta: { senderName: 'CRAD · SEMARH', senderAddress: 'geprh2023@gmail.com' }, smtp: smtpCfg }) });
+  await configurar({ enabled: true, host: '127.0.0.1', port: smtp.porta, tls: false });
   const criar = async (col: string, dados: object) => (await (await fetch(`${PB()}/api/collections/${col}/records`, { method: 'POST', headers: h, body: JSON.stringify(dados) })).json()) as { id: string };
   const esp = await criar('especie', { nome_cientifico: 'Balcaoia demonstrativa', familia: 'Testaceae' });
   await criar('nome_popular', { especie_id: esp.id, nome: ESPECIE, nome_busca: 'arvore do balcao' });
@@ -39,6 +44,11 @@ test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho', asyn
   await page.getByLabel(/Instituição \(escola/).fill('Associação');
   await page.getByLabel('CNPJ').fill('11.222.333/0001-81');
   await page.getByLabel('Telefone').fill('63 90000-0010');
+  // e-mail opcional: escrito errado não passa
+  await page.getByLabel('E-mail (opcional)').fill('contato@meliponativa');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByTestId('faltas')).toHaveText('Confira o e-mail (ou deixe em branco).');
+  await page.getByLabel('E-mail (opcional)').fill('contato@meliponativa.org.br');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Li e aceito o termo de compromisso e declaração').check();
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
@@ -76,6 +86,20 @@ test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho', asyn
   await expect(page.getByTestId('itens-pedido')).toContainText('1');
   await expect.poll(async () => (await lerDoServidor('movimento_estoque_mudas')).filter((m) => m.referencia === codigo).map((m) => m.quantidade), { timeout: 20_000 }).toEqual([1]);
   await expect.poll(() => noCatalogo(ESPECIE), { timeout: 20_000 }).toBe(antes - 1);
+
+  // depois da retirada: e-mail para quem pediu, com o termo de entrega anexado e a assinatura de quem entregou
+  // (outras retiradas dos testes anteriores, que esperavam o e-mail ser configurado, também saem agora)
+  const paraEla = () => smtp.mensagens.filter((x) => x.para.includes('contato@meliponativa.org.br'));
+  await expect.poll(() => paraEla().length, { timeout: 30_000 }).toBe(1);
+  const m = paraEla()[0];
+  const texto = textoDoEmail(m.bruto);
+  expect(texto).toContain('Informamos que a retirada das mudas foi concluída com êxito.');
+  expect(texto).toContain(`Pedido: ${codigo}`);
+  expect(texto).toContain(`${ESPECIE}: 1`);
+  expect(texto).toContain('Gestora');
+  expect(m.bruto).toMatch(new RegExp(`filename="?termo-${codigo}\\.pdf`));
+  await configurar({ enabled: false });
+  await smtp.parar();
 });
 
 test('pedido que ficou "retirado" sem nenhuma muda baixada: completar a retirada', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { emailValido } from './email';
 /**
  * Pedido de mudas: todos os campos são obrigatórios. Devolve as mensagens
  * do que falta, em linguagem simples (vazio = tudo certo).
@@ -50,6 +51,8 @@ export interface CamposPessoa {
   instituicao: string;
   documento: string;
   telefone: string;
+  /** opcional (no balcão): recebe o e-mail depois da retirada */
+  email?: string;
 }
 
 export function faltaNaPessoa(p: CamposPessoa): string[] {
@@ -60,5 +63,7 @@ export function faltaNaPessoa(p: CamposPessoa): string[] {
   if (p.tipo === 'juridica' ? !cnpjValido(p.documento) : !cpfValido(p.documento)) f.push(p.tipo === 'juridica' ? 'CNPJ incompleto ou com número errado.' : 'CPF incompleto ou com número errado.');
   const tel = digitos(p.telefone);
   if (tel.length < 10 || tel.length > 13) f.push('Escreva o telefone com DDD (ex.: 63 99999-0000).');
+  // e-mail é opcional; se escrito, precisa estar certo
+  if (p.email?.trim() && !emailValido(p.email)) f.push('Confira o e-mail (ou deixe em branco).');
   return f;
 }

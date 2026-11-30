@@ -31,6 +31,37 @@ Plantando Água), **Pós-plantio**, **Relatórios**, **Identificar**,
 **Espécies**, **Viveiros** (cadastro dos viveiros). O app não fala em
 “doação”: as mudas ficam **prontas para ir ao campo**.
 
+**E-mail para quem pediu, depois da retirada das mudas:** quando a retirada
+chega ao servidor, sai um e-mail para quem pediu (pelo **geprh2023@gmail.com**):
+
+- o texto da SEMARH ("Prezado(a) Senhor(a), Informamos que a retirada das
+  mudas foi concluída com êxito…"), os detalhes do pedido (código, data,
+  viveiro, local, quem recebeu, mudas entregues) e como mandar as fotos do
+  plantio pelo app (Pós-plantio);
+- o **termo de entrega em PDF anexado** (o servidor espera o termo chegar do
+  aparelho; se não chegar em 6 horas, manda sem ele);
+- a **assinatura de quem registrou a retirada** (Ajustes → Minha assinatura
+  dos e-mails: nome, cargo, setor e endereço, site), com a logomarca da
+  instituição ao lado;
+- para quem: a conta de quem pediu pelo app, ou o **e-mail anotado no
+  balcão** (campo opcional, guardado com o CPF e o telefone, que só o gestor
+  vê). Sem e-mail, fica registrado que não houve envio;
+- **Plantando Água não recebe** (não precisa comprovar o plantio);
+- fila no servidor: tenta de novo se o Gmail falhar, nunca manda duas vezes,
+  não manda retirada com mais de 15 dias, e cada envio fica na auditoria. O
+  e-mail não leva CPF, CNPJ nem telefone.
+
+Ligar o Gmail (uma vez, pelo administrador; a senha fica só no servidor):
+
+1. Na conta geprh2023@gmail.com, ative a **Verificação em duas etapas** e
+   crie uma **Senha de app** (nome "CRAD").
+2. No painel do servidor (`https://<servidor>/_/`) → **Settings → Mail
+   settings**: remetente `CRAD · SEMARH` / `geprh2023@gmail.com`; marque
+   **Use SMTP mail server**; servidor `smtp.gmail.com`, porta `587`, usuário
+   `geprh2023@gmail.com`, senha = a senha de app. Salve.
+3. No app, Ajustes → Minha assinatura dos e-mails → **Enviar e-mail de teste
+   para mim**.
+
 **Logomarca da instituição** que usa o app (Ajustes → Logomarca da
 instituição, só o administrador): escolha a imagem (PNG ou JPG) e ela vai
 sozinha, em todos os aparelhos e sem internet, para:

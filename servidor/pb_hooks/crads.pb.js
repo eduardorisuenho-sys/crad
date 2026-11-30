@@ -119,6 +119,60 @@ routerAdd("POST", "/api/crads/manutencao/expirar", (e) => {
   return e.json(200, crads.expirarPrazos($app, hoje || undefined));
 }, $apis.requireSuperuserAuth());
 
+// E-mail para quem pediu, depois da retirada (fila): a cada 5 minutos e quando o termo em PDF chega.
+cronAdd("crads_emails", "*/5 * * * *", () => {
+  try {
+    const r = require(`${__hooks}/lib/crads.js`).enviarEmailsPendentes($app);
+    if (r.enviados || r.falhas) console.log(`e-mails: ${r.enviados} enviado(s), ${r.falhas} falha(s)`);
+  } catch (err) {
+    console.log("e-mails: " + String(err));
+  }
+});
+
+onRecordAfterUpdateSuccess((e) => {
+  e.next();
+  if (!e.record.getString("termo_pdf")) return;
+  try {
+    require(`${__hooks}/lib/crads.js`).enviarEmailsPendentes($app, undefined, e.record.id);
+  } catch (err) {
+    console.log("e-mail da retirada: " + String(err));
+  }
+}, "retirada");
+
+// Para testes e manutenção: manda agora o que está na fila (só o superusuário).
+routerAdd("POST", "/api/crads/manutencao/emails", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  const agora = e.requestInfo().body.agora;
+  return e.json(200, crads.enviarEmailsPendentes($app, agora || undefined));
+}, $apis.requireSuperuserAuth());
+
+routerAdd("GET", "/api/crads/minha-assinatura", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, { assinatura: crads.minhaAssinatura($app, e.auth) });
+  } catch (err) {
+    throw new ForbiddenError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/minha-assinatura", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, { assinatura: crads.minhaAssinatura($app, e.auth, e.requestInfo().body) });
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/email/testar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.testarEmail($app, e.auth));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
 // Logomarca da instituição que usa o app (pública: entrada, catálogo e documentos).
 routerAdd("GET", "/api/crads/publico/logomarca", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
