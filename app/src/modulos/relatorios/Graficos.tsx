@@ -84,6 +84,54 @@ export function Colunas({ titulo, itens, series }: { titulo: string; itens: { ro
   );
 }
 
+/**
+ * Barras horizontais com várias séries: empilhadas (partes de um todo, ex.:
+ * disponíveis + reservadas + em formação) ou lado a lado (comparar, ex.:
+ * disponíveis × pedidas). Legenda sempre; o número vai escrito.
+ */
+export function BarrasMulti({ titulo, series, itens, empilhado = false }: { titulo: string; series: string[]; itens: { rotulo: string; valores: number[] }[]; empilhado?: boolean }) {
+  const max = Math.max(1, ...itens.map((i) => (empilhado ? i.valores.reduce((s, v) => s + v, 0) : Math.max(...i.valores))));
+  return (
+    <figure className="barras barras-multi" aria-label={titulo}>
+      <figcaption>{titulo}</figcaption>
+      <ul className="legenda">
+        {series.map((nome, k) => (
+          <li key={nome}>
+            <span className={`marca serie-${k}`} /> {nome}
+          </li>
+        ))}
+      </ul>
+      {itens.length === 0 && <p className="dica">Sem dados.</p>}
+      <ul>
+        {itens.map((i) => (
+          <li key={i.rotulo} title={`${i.rotulo}: ${series.map((n, k) => `${n} ${mostrarNumero(i.valores[k] ?? 0)}`).join(' · ')}`}>
+            <span className="barras-rotulo">{i.rotulo}</span>
+            {empilhado ? (
+              <>
+                <span className="barras-trilho barras-pilha">
+                  {i.valores.map((v, k) => (v > 0 ? <span key={k} className={`barras-barra serie-${k}`} style={{ width: `${(v / max) * 100}%` }} /> : null))}
+                </span>
+                <strong>{mostrarNumero(i.valores.reduce((s, v) => s + v, 0))}</strong>
+              </>
+            ) : (
+              <span className="barras-pares">
+                {i.valores.map((v, k) => (
+                  <span key={k} className="barras-par">
+                    <span className="barras-trilho">
+                      <span className={`barras-barra serie-${k}`} style={{ width: `${(v / max) * 100}%` }} />
+                    </span>
+                    <strong>{mostrarNumero(v)}</strong>
+                  </span>
+                ))}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
 export interface PontoMapa {
   lat: number;
   lon: number;

@@ -122,7 +122,7 @@ const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 :
 const num = (n: number) => n.toLocaleString('pt-BR');
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const rotuloMes = (am: string) => (/^\d{4}-\d{2}$/.test(am) ? `${MESES[Number(am.slice(5)) - 1]}/${am.slice(2, 4)}` : 'sem data');
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); // hífen e pontuação contam como espaço
 
 function agrupar(linhas: LinhaPedido[], chave: (l: LinhaPedido) => string, rotulo: (k: string) => string = (k) => k): Agrupado[] {
   const m = new Map<string, Agrupado>();

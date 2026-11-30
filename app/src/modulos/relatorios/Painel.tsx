@@ -94,6 +94,13 @@ export function PainelRelatorios() {
           <small className="dica-botao">Quem pediu, quantas, espécies, datas, gráficos e filtros</small>
         </span>
       </Link>
+      <Link to="/relatorios/estoque" className="botao-grande" data-testid="abrir-relatorio-estoque">
+        <Icone nome="muda" tamanho={36} />
+        <span>
+          Estoque e disponibilidade
+          <small className="dica-botao">Mudas no viveiro, prontas, reservadas, em formação e o que dá para distribuir</small>
+        </span>
+      </Link>
       <div className="filtros" role="group" aria-label="Período">
         {(Object.keys(ROTULO_PERIODO) as Periodo[]).map((p) => (
           <button key={p} className={`chip ${periodo === p ? 'ativo' : ''}`} onClick={() => setPeriodo(p)}>

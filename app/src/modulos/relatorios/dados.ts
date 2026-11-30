@@ -1,5 +1,5 @@
 /** Junta os registros do aparelho para os relatórios (funciona sem internet). */
-import type { DadosPedidos, DadosRelatorio, Registro } from '@crads/dominio';
+import type { DadosEstoque, DadosPedidos, DadosRelatorio, Registro } from '@crads/dominio';
 import type { BancoCrads } from '../../dados/db';
 
 export async function carregarDadosRelatorio(db: BancoCrads): Promise<DadosRelatorio> {
@@ -59,4 +59,13 @@ export async function carregarDadosPedidos(db: BancoCrads): Promise<DadosPedidos
   // só as fotos do plantio (e sem carregar as imagens)
   const fotos = (await db.colecao('foto').filter((f) => f.entidade === 'plantio' && !f.excluido).toArray()).map((f) => ({ id: f.id, entidade: f.entidade, registro_id: f.registro_id }));
   return { viveiros, especies, nomesPopulares, municipios, pessoas, doacoes, doacaoItens, retiradas, historicoProgramas, plantios, plantioItens, monitoramentos, monitoramentoItens, fotos };
+}
+
+/** Estoque de mudas (lotes, movimentos e reservas) e a procura (pedidos). */
+export async function carregarDadosEstoque(db: BancoCrads): Promise<DadosEstoque> {
+  const t = async (n: string) => (await db.colecao(n).toArray()).filter((r: Registro) => !r.excluido);
+  const [viveiros, especies, nomesPopulares, lotesMudas, movimentos, reservas, doacoes, doacaoItens] = await Promise.all(
+    ['viveiro', 'especie', 'nome_popular', 'lote_mudas', 'movimento_estoque_mudas', 'reserva', 'doacao', 'doacao_item'].map(t),
+  );
+  return { viveiros, especies, nomesPopulares, lotesMudas, movimentos, reservas, doacoes, doacaoItens };
 }

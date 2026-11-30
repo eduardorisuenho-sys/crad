@@ -311,6 +311,21 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .graficos-pedidos .barras strong { grid-area: valor; }
 .tabela th { white-space: nowrap; }
 .tabela td:first-child { min-width: 9em; hyphens: none; overflow-wrap: normal; }
+.barras-multi .legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: 0 0 10px; font-size: 0.88rem; color: var(--azul-escuro); }
+.barras-multi .legenda .marca { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; }
+.barras-multi .serie-0 { background: var(--verde); }
+.barras-multi .serie-1 { background: var(--azul); }
+.barras-multi .serie-2 { background: #a0b2c4; }
+.barras-pilha { display: flex; height: 14px; }
+.barras-pilha .barras-barra { border-radius: 0; }
+.barras-pilha .barras-barra + .barras-barra { box-shadow: inset 2px 0 0 var(--branco); }
+.barras-pilha .barras-barra:last-child { border-radius: 0 4px 4px 0; }
+.barras-pares { display: flex; flex-direction: column; gap: 3px; grid-column: 2 / -1; }
+.barras-par { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.barras-par .barras-trilho { height: 10px; }
+.indicadores li.destaque { border-color: var(--verde); background: #f1f6ec; }
+.indicadores li.destaque strong { color: var(--verde); }
+.estoque-falta { color: #b3261e; font-weight: 700; }
 .resumo-rapido { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .resumo-rapido li { padding-left: 22px; position: relative; color: var(--azul-escuro); }
 .resumo-rapido li::before { content: ''; position: absolute; left: 4px; top: 0.55em; width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }

@@ -42,6 +42,7 @@ import { RegistrarPlantio } from './modulos/posplantio/RegistrarPlantio';
 import { PainelRelatorios } from './modulos/relatorios/Painel';
 import { RastreioInterno } from './modulos/relatorios/RastreioInterno';
 import { RelatorioPedidos } from './modulos/relatorios/RelatorioPedidos';
+import { RelatorioEstoque } from './modulos/relatorios/RelatorioEstoque';
 import { Transparencia } from './modulos/relatorios/Transparencia';
 import { ImportarMunicipios } from './modulos/municipios/ImportarMunicipios';
 import { CriarConta } from './modulos/equipe/CriarConta';
@@ -129,6 +130,7 @@ function Rotas() {
       <Route path="/relatorios" element={<PainelRelatorios />} />
       <Route path="/relatorios/rastreio" element={<RastreioInterno />} />
       <Route path="/relatorios/pedidos" element={<RelatorioPedidos />} />
+      <Route path="/relatorios/estoque" element={<RelatorioEstoque />} />
       <Route path="/especies/importar" element={<ImportarEspecies />} />
       <Route path="/especies/:id" element={<FichaEspecie />} />
       <Route path="/avisos" element={<Avisos />} />

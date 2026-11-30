@@ -323,6 +323,25 @@ O que o Módulo 7 entrega:
   - barras de mudas por fase e tabela por viveiro.
   - **resumo rápido** no fim, em frases (matrizes, viveiro, pedidos,
     entregas, plantio).
+- **Estoque e disponibilidade** (Relatórios → Estoque e disponibilidade),
+  sem internet:
+  - por espécie: lotes, mudas no viveiro, prontas, reservadas para pedidos
+    aprovados, **disponíveis para distribuir**, em formação (e quantas ficam
+    prontas em 90 dias), o próximo lote a ficar pronto, as mudas pedidas
+    nos pedidos aguardando análise e o que **sobra ou falta** para
+    atendê-los;
+  - por viveiro, os próximos lotes a ficar prontos (data marcada ou
+    prevista pelo tempo da espécie) e a lista de lotes;
+  - filtros: espécie (nome popular ou científico) e viveiro;
+  - gráficos: mudas no viveiro por espécie (disponíveis + reservadas + em
+    formação) e pedidas × disponíveis;
+  - **PDF profissional** (paisagem, com as duas logomarcas, caixas de
+    números, gráficos, tabelas e o resumo) e planilha (por espécie, por
+    viveiro, lotes e próximos a ficar prontos);
+  - **resumo atual** no fim: quanto há, quanto dá para distribuir agora, o
+    que os pedidos em análise pedem, o que falta e o que fica pronto logo.
+- O PDF dos pedidos também ficou no mesmo padrão, com gráficos (por mês,
+  situação, espécies, municípios e finalidade).
 - **Pedidos de mudas em detalhe** (Relatórios → Pedidos de mudas em
   detalhe), sem internet e sem CPF, telefone nem e-mail:
   - filtros: período (este ano, ano passado, últimos 12 meses, tudo ou
