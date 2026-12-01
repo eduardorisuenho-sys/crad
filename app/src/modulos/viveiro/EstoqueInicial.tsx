@@ -276,7 +276,7 @@ export function EstoqueInicial() {
         <section className="cartao" data-testid="previa-estoque">
           <h2>Conferir</h2>
           <p>
-            {plano.itens.length} linha(s) prontas · {plano.itens.reduce((s, i) => s + i.quantidade, 0)} mudas
+            {plano.itens.length} linha(s) certas · {plano.itens.reduce((s, i) => s + i.quantidade, 0)} mudas
           </p>
           <ul className="historico">
             {plano.itens.map((i) => (

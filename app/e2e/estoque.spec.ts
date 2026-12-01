@@ -42,7 +42,7 @@ test('viveirista cadastra sem internet as mudas que já estavam no viveiro: uma 
   await page.getByRole('button', { name: /Importar planilha/ }).click();
   await page.locator('input[type=file]').setInputFiles(arquivo);
   const previa = page.getByTestId('previa-estoque');
-  await expect(previa).toContainText('1 linha(s) prontas · 15 mudas');
+  await expect(previa).toContainText('1 linha(s) certas · 15 mudas');
   await expect(previa).toContainText('Linha 3: espécie "Espécie que não existe" não encontrada');
   await page.getByRole('button', { name: 'Gravar' }).click();
   await expect(page.getByTestId('estoque-ok')).toContainText('15 mudas');
