@@ -9,6 +9,7 @@ export * from './sync/recebimento';
 export * from './especies/nomes';
 export * from './especies/importar';
 export * from './especies/flora';
+export * from './especies/procurar';
 export * from './planilha/xlsx';
 export * from './geo';
 export * from './assistente';

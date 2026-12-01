@@ -2,14 +2,17 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams } from 'react-router-dom';
-import { colecao, normalizarBusca, type Campo } from '@crads/dominio';
+import { buscarNomes, colecao, normalizarBusca, type CandidatoEspecie, type Campo } from '@crads/dominio';
+import { Link } from 'react-router-dom';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { CaracteresAssistente } from './CaracteresAssistente';
 import { FotosEspecie } from './FotosEspecie';
-import { adicionarNomePopular, nomesPopularesDe } from './dados';
-import { completarEspeciesPelaWikipedia } from './completarWikipedia';
+import { adicionarNomePopular, indiceBusca, nomesPopularesDe } from './dados';
+import { ProcurarNomeCientifico } from './ProcurarNomeCientifico';
+import { ROTULO_FONTE } from '@crads/dominio';
+import { completarEspeciesPelaWikipedia, procurarEmTodas } from './completarWikipedia';
 import { GRUPOS_FICHA, NOMES_MESES, rotulo } from './rotulos';
 import { useMarcarVisto } from '../../dados/usePendencias';
 
@@ -43,6 +46,30 @@ export function FichaEspecie() {
   const [nomesNovos, setNomesNovos] = useState<string[]>([]);
   const [salvo, setSalvo] = useState(false);
   const [erro, setErro] = useState('');
+  const indice = useLiveQuery(() => indiceBusca(db), [db]) ?? [];
+  // nomes que a pessoa escreveu (na espécie nova, antes de salvar)
+  const nomesDigitados = nova ? juntarNomes(nomesNovos, novoNome) : juntarNomes(populares.map((p) => String(p.nome)), novoNome);
+  // espécie nova: as que já existem no app com nome igual ou parecido (para não cadastrar duas vezes)
+  const parecidas = nova ? [...new Map(nomesDigitados.flatMap((n) => buscarNomes(n, indice, 5).filter((a) => a.pontos >= 40)).map((a) => [a.especie_id, a])).values()].slice(0, 5) : [];
+  const cientificoDe = (especieId: string) => indice.find((e) => e.especie_id === especieId && e.tipo === 'cientifico')?.nome ?? '';
+  const [aviso, setAviso] = useState('');
+
+  async function escolherCandidato(c: CandidatoEspecie, outros: string[]) {
+    setAviso('');
+    const nota = `Nome científico escolhido pela busca (${c.fontes.map((f) => ROTULO_FONTE[f]).join(', ')}${c.url ? `: ${c.url}` : ''}).`;
+    const igual = indice.find((e) => e.tipo === 'cientifico' && e.especie_id !== id && normalizarBusca(e.nome) === normalizarBusca(c.nome_cientifico));
+    if (igual) setAviso(`Já existe ${c.nome_cientifico} no app. Abra essa espécie e inclua o nome popular lá, em vez de cadastrar outra.`);
+    if (nova) {
+      setForm((f) => ({ ...f, nome_cientifico: c.nome_cientifico, familia: c.familia || f.familia, revisar: false, nota_revisao: nota }));
+      setNomesNovos(juntarNomes(juntarNomes(nomesNovos, novoNome), outros.join(',')));
+      setNovoNome('');
+      setSalvo(false);
+      return;
+    }
+    await repo.salvar('especie', { nome_cientifico: c.nome_cientifico, ...(c.familia ? { familia: c.familia } : {}), revisar: false, nota_revisao: nota }, id);
+    setForm((f) => ({ ...f, nome_cientifico: c.nome_cientifico, familia: c.familia || f.familia, revisar: false, nota_revisao: nota }));
+    for (const n of juntarNomes(populares.map((p) => String(p.nome)), outros.join(',')).slice(populares.length)) await adicionarNomePopular(repo, id!, n);
+  }
 
   useEffect(() => {
     if (especie) setForm(especie);
@@ -72,7 +99,7 @@ export function FichaEspecie() {
     setSalvo(true);
     if (nova) {
       // sem nome científico ou família: procura na Wikipédia (agora, se houver internet; senão, quando conectar)
-      if ((!String(dados.nome_cientifico ?? '').trim() || !String(dados.familia ?? '').trim()) && navigator.onLine) void completarEspeciesPelaWikipedia(db, repo).catch(() => undefined);
+      if ((!String(dados.nome_cientifico ?? '').trim() || !String(dados.familia ?? '').trim()) && navigator.onLine) void completarEspeciesPelaWikipedia(db, repo, undefined, undefined, undefined, procurarEmTodas(db)).catch(() => undefined);
       navegar(`/especies/${r.id}`, { replace: true });
     }
   }
@@ -191,6 +218,28 @@ export function FichaEspecie() {
           </form>
         )}
       </section>
+      {nova && parecidas.length > 0 && (
+        <section className="cartao" data-testid="ja-existe">
+          <h2>Já existe no app?</h2>
+          <p className="dica">Espécies com nome igual ou parecido. Se for uma delas, abra e inclua o nome popular lá.</p>
+          <ul className="lista">
+            {parecidas.map((a) => (
+              <li key={a.especie_id}>
+                <Link to={`/especies/${a.especie_id}`} className="item-lista">
+                  <div>
+                    <strong>{a.nome}</strong>
+                    <small>
+                      <i>{cientificoDe(a.especie_id)}</i>
+                    </small>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {gestor && (nova || !String(form.nome_cientifico ?? '').trim() || Boolean(form.revisar)) && <ProcurarNomeCientifico nomes={nomesDigitados} aoEscolher={escolherCandidato} />}
+      {aviso && <p className="mensagem alerta">{aviso}</p>}
       {!nova && id && <FotosEspecie especieId={id} editavel={gestor} />}
       {!nova && id && <CaracteresAssistente especieId={id} editavel={gestor} />}
       <form onSubmit={salvar} className="formulario">
@@ -202,7 +251,7 @@ export function FichaEspecie() {
         ))}
         {nova && (
           <p className="dica" data-testid="dica-wikipedia">
-            Só o nome popular é obrigatório. Se deixar o nome científico ou a família em branco, o app procura na Wikipédia (pt.wikipedia.org) assim que houver internet e marca a ficha para você conferir.
+            Só o nome popular é obrigatório. Se deixar o nome científico ou a família em branco, o app procura sozinho (lista oficial do Tocantins, GBIF e Wikipédia) assim que houver internet: com uma resposta só, preenche e marca para conferir; com várias, marca para você escolher em “Procurar o nome científico”.
           </p>
         )}
         {erro && <p className="erro">{erro}</p>}

@@ -110,6 +110,9 @@ test('nova espécie só com o nome popular: o app completa nome científico e fa
     for (const [p, v] of Object.entries(e)) claims[p] = [{ mainsnak: { datavalue: { value: p === 'P225' ? v : { id: v } } } }];
     return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ entities: { [id]: { claims } } }) });
   });
+  // GBIF de mentira, sem resposta; e sem a lista oficial no servidor
+  await context.route('https://api.gbif.org/**', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ results: [] }) }));
+  await context.route('**/flora/flora-TO.zip', (r) => r.fulfill({ status: 404, body: 'File not found.' }));
   await entrarComoGestora(page);
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
   await page.goto('/especies/nova');

@@ -326,6 +326,8 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .indicadores li.destaque { border-color: var(--verde); background: #f1f6ec; }
 .indicadores li.destaque strong { color: var(--verde); }
 .estoque-falta { color: #b3261e; font-weight: 700; }
+.candidato { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.candidato .selo { margin-left: 8px; }
 .resumo-rapido { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 .resumo-rapido li { padding-left: 22px; position: relative; color: var(--azul-escuro); }
 .resumo-rapido li::before { content: ''; position: absolute; left: 4px; top: 0.55em; width: 8px; height: 8px; border-radius: 50%; background: var(--verde); }

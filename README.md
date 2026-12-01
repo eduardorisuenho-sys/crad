@@ -654,6 +654,24 @@ O que a etapa 1 entrega:
   estiver vazio e marca a espécie “para revisar”. Se não achar, deixa um
   aviso e tenta de novo no dia seguinte. O grupo “Referência” não aparece
   no cadastro de espécie nova.
+- **Procurar o nome científico pelo nome popular** (Nova espécie, e em
+  espécie sem nome científico ou para revisar), com internet:
+  - procura em três fontes abertas ao mesmo tempo: a **lista oficial Flora e
+    Funga do Brasil do Tocantins** (o servidor baixa do JBRJ ao instalar e
+    todo mês; só árvores, arbustos e palmeiras), o **GBIF** (nomes populares
+    de várias listas) e a **Wikipédia**;
+  - aceita **erro de digitação e outras grafias** (t/d, b/p, o/u, s/z, “r”
+    que some ou aparece…): “bortao” acha “bordão-de-velho”;
+  - mostra as opções com nome científico, família, onde achou, se **ocorre
+    no Tocantins** (essas vêm primeiro) e os outros nomes populares; a
+    pessoa toca em **É esta** e o app preenche e guarda os outros nomes;
+  - quando há várias espécies com o mesmo nome (ex.: “sete-cascas”), avisa;
+  - ao escrever o nome de uma espécie nova, mostra as espécies do app com
+    nome igual ou parecido (“Já existe no app?”), para não cadastrar duas
+    vezes;
+  - a busca automática (quando se salva só o nome popular) usa as mesmas
+    fontes: com uma resposta clara, preenche e marca para conferir; com
+    várias, marca para a pessoa escolher.
 - **Botão Editar** em toda matriz, coleta, lote de sementes e lote de mudas (espécie, data da semeadura, sementes semeadas, recipiente, canteiro, observação e fotos das mudas: inserir e apagar, a apagada vai para a lixeira; quantidade e fase seguem pelos registros, para ficar no histórico). A coleta tem
   ficha própria. Só os campos alterados são enviados e tudo fica na
   auditoria.

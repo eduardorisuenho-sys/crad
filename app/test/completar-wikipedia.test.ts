@@ -64,3 +64,37 @@ describe('completar espécie pela Wikipédia', () => {
     expect((await outra.db.lerMeta<Record<string, number>>('wikipedia_tentativas', {}))[x.id]).toBeUndefined();
   });
 });
+
+describe('completar com várias fontes (lista oficial, GBIF, Wikipédia)', () => {
+  const candidato = (nome_cientifico: string, extra: object = {}) => ({ nome_cientifico, familia: 'Fabaceae', nomes_populares: ['Bordão-de-velho'], nome_achado: 'Bordão-de-velho', fontes: ['gbif' as const], no_tocantins: false, pontos: 100, ...extra });
+
+  it('uma resposta clara: preenche e diz a fonte', async () => {
+    const { db, repo } = aparelho();
+    const e = await repo.salvar('especie', { fonte_cadastro: 'manual' });
+    await adicionarNomePopular(repo, e.id, 'Bordão-de-velho');
+    const wiki = async () => null;
+    expect(await completarEspeciesPelaWikipedia(db, repo, wiki, 1_000, 20, async () => [candidato('Ficticia bordonis', { fontes: ['flora', 'gbif'], no_tocantins: true })])).toBe(1);
+    expect(await db.colecao('especie').get(e.id)).toMatchObject({ nome_cientifico: 'Ficticia bordonis', familia: 'Fabaceae', revisar: true, nota_revisao: expect.stringContaining('Lista oficial Flora e Funga do Brasil (Tocantins), GBIF') });
+  });
+
+  it('várias espécies com o nome: não escolhe sozinho, marca para a pessoa escolher', async () => {
+    const { db, repo } = aparelho();
+    const e = await repo.salvar('especie', { fonte_cadastro: 'manual' });
+    await adicionarNomePopular(repo, e.id, 'Sete-cascas');
+    let perguntouWikipedia = false;
+    const n = await completarEspeciesPelaWikipedia(db, repo, async () => ((perguntouWikipedia = true), null), 1_000, 20, async () => [candidato('Ficticia una'), candidato('Ficticia altera')]);
+    expect(n).toBe(0);
+    expect(perguntouWikipedia).toBe(false);
+    const depois = await db.colecao('especie').get(e.id);
+    expect(depois?.nome_cientifico ?? '').toBe('');
+    expect(depois).toMatchObject({ revisar: true, nota_revisao: expect.stringMatching(/^Achamos 2 espécies com esse nome \(Ficticia una, Ficticia altera…\): abra a ficha, toque em “Procurar o nome científico” e escolha\.$/) });
+  });
+
+  it('nenhuma fonte achou: tenta a Wikipédia como antes', async () => {
+    const { db, repo } = aparelho();
+    const e = await repo.salvar('especie', { fonte_cadastro: 'manual' });
+    await adicionarNomePopular(repo, e.id, 'Árvore-de-mentira');
+    await completarEspeciesPelaWikipedia(db, repo, async () => null, 1_000, 20, async () => []);
+    expect(await db.colecao('especie').get(e.id)).toMatchObject({ revisar: true, nota_revisao: NOTA_NAO_ACHOU });
+  });
+});
