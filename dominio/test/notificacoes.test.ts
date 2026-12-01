@@ -37,7 +37,7 @@ describe('notificações', () => {
     expect(n).toMatchObject({ titulo: 'Retirada combinada', texto: expect.stringContaining('01/12/2026') });
   });
 
-  it('matriz não precisa de aprovação: não gera aviso', () => {
+  it('árvore não precisa de aprovação: não gera aviso', () => {
     const m = { id: 'm1', codigo: 'MT-0001', viveiro_id: V, criado_por: 'c', atualizado_por: 'c' };
     expect(notificacaoPara('matriz', undefined, m, gestor)).toBeNull();
     expect(notificacaoPara('matriz', m, { ...m, especie_id: 'e', atualizado_por: 'g' }, coletor)).toBeNull();

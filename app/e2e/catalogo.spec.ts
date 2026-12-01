@@ -33,7 +33,7 @@ test('catálogo público sem login: mudas prontas, ficha com foto, rastreio sem 
   await cartao.click();
   await expect(p.getByTestId('onde-tem')).toContainText('Viveiro Teste: 60 mudas');
   const cadeia = p.getByTestId('cadeia');
-  await expect(cadeia).toContainText('Sementes de 1 árvore(s) matriz(es)');
+  await expect(cadeia).toContainText('Sementes de 1 árvore(s)');
   await expect(cadeia).toContainText('LS-2026-901');
   await expect(cadeia).toContainText('LM-2026-901-A');
   const texto = await p.locator('main').innerText();

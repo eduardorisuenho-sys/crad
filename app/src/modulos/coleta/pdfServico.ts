@@ -77,7 +77,7 @@ export async function pdfServicoColetor(d: DadosPdfServico): Promise<Blob> {
   const outras = Object.entries(t.outras_unidades).map(([u, q]) => `${mostrarNumero(q)} ${u}`).join(', ');
   const resumo: [string, string][] = [
     ['Dias de campo', String(t.dias_de_campo)],
-    ['Matrizes cadastradas', String(t.matrizes)],
+    ['Árvores cadastradas', String(t.matrizes)],
     ['Coletas', `${t.coletas}${t.quilos ? ` · ${mostrarNumero(t.quilos)} kg` : ''}${outras ? ` · ${outras}` : ''}`],
     ['Espécies', String(t.especies)],
     ['Registros de flor e fruto', String(t.registros_flor_fruto)],
@@ -106,9 +106,9 @@ export async function pdfServicoColetor(d: DadosPdfServico): Promise<Blob> {
   };
 
   // Matrizes, com fotos
-  titulo(`Matrizes cadastradas (${t.matrizes})`);
+  titulo(`Árvores cadastradas (${t.matrizes})`);
   if (!d.servico.matrizes.length) {
-    pdf.text('Nenhuma matriz no período.', 15, y);
+    pdf.text('Nenhuma árvore no período.', 15, y);
     y += 8;
   }
   for (const m of d.servico.matrizes) {
@@ -155,7 +155,7 @@ export async function pdfServicoColetor(d: DadosPdfServico): Promise<Blob> {
       pdf.rect(15, y - 5, 180, 7, 'F');
       pdf.setFont('helvetica', 'bold');
       pdf.text('Data', 17, y);
-      pdf.text('Matriz', 40, y);
+      pdf.text('Árvore', 40, y);
       pdf.text('Espécie', 70, y);
       pdf.text('Material', 145, y);
       pdf.text('Quantidade', 193, y, { align: 'right' });
@@ -170,7 +170,7 @@ export async function pdfServicoColetor(d: DadosPdfServico): Promise<Blob> {
       }
       const matriz = c.matriz_id ? d.matriz(c.matriz_id) : undefined;
       pdf.text(dia(c.data), 17, y);
-      pdf.text(matriz ? String(matriz.codigo ?? '') : 'sem matriz', 40, y);
+      pdf.text(matriz ? String(matriz.codigo ?? '') : 'sem árvore cadastrada', 40, y);
       pdf.text(pdf.splitTextToSize(d.nomeEspecie(matriz?.especie_id ?? c.especie_id), 72)[0] ?? '', 70, y);
       pdf.text(String(c.material ?? ''), 145, y);
       pdf.text(c.quantidade ? `${mostrarNumero(c.quantidade)} ${c.unidade ?? ''}` : '—', 193, y, { align: 'right' });

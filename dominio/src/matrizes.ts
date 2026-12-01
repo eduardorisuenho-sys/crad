@@ -72,7 +72,7 @@ export function metasPorEspecie(matrizes: MatrizResumo[], meta: number, especies
 export function bloqueioAprovacao(m: MatrizResumo): string | null {
   if (!m.especie_id) return 'Defina a espécie antes de aprovar.';
   if (m.grau_certeza !== 'certo') return 'Confirme a identificação (grau "certo") antes de aprovar.';
-  if (!coordenadaValida(m.lat, m.lon)) return 'A matriz não tem um ponto de GPS válido.';
+  if (!coordenadaValida(m.lat, m.lon)) return 'A árvore não tem um ponto de GPS válido.';
   return null;
 }
 

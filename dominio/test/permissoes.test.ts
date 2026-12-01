@@ -51,11 +51,11 @@ describe('tabela de permissões', () => {
     expect(matrizDe([{ chave: 'permissoes', valor: { aprovar_doacao: ['gestor'] } }, { chave: 'perfis_aprovadores', valor: ['viveirista'] }]).aprovar_doacao).toEqual(['gestor']);
   });
 
-  it('regras de campo: aprovar matriz, vistoria e a própria tabela', () => {
+  it('regras de campo: aprovar árvore, vistoria e a própria tabela', () => {
     const coletor = ctx({ v1: ['coletor'] }, { permissoes: matrizPadrao() });
     const antes = { id: 'm', viveiro_id: 'v1', situacao_validacao: 'pendente' };
     expect(violacaoRegra(colecao('matriz'), null, { ...antes }, coletor)).toBeNull();
-    expect(violacaoRegra(colecao('matriz'), antes, { ...antes, situacao_validacao: 'aprovada' }, coletor)).toMatch(/aprovar matrizes/);
+    expect(violacaoRegra(colecao('matriz'), antes, { ...antes, situacao_validacao: 'aprovada' }, coletor)).toMatch(/aprovar árvores/);
     const liberado = ctx({ v1: ['coletor'] }, { permissoes: normalizarMatriz({ validar_matriz: ['coletor', 'gestor'] }) });
     expect(violacaoRegra(colecao('matriz'), antes, { ...antes, situacao_validacao: 'aprovada' }, liberado)).toBeNull();
     const sol = ctx({}, { solicitante: true, permissoes: matrizPadrao() });

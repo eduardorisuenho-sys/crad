@@ -7,7 +7,7 @@ describe('perfis e viveiros', () => {
   const matrizPalmas = { id: 'x', viveiro_id: VIV_PALMAS };
   const matrizGurupi = { id: 'y', viveiro_id: VIV_GURUPI };
 
-  it('coletor só enxerga e escreve matrizes do próprio viveiro', () => {
+  it('coletor só enxerga e escreve árvores do próprio viveiro', () => {
     expect(podeLer(coletorPalmas, colecao('matriz'), matrizPalmas)).toBe(true);
     expect(podeLer(coletorPalmas, colecao('matriz'), matrizGurupi)).toBe(false);
     expect(podeEscrever(coletorPalmas, colecao('matriz'), matrizPalmas)).toBe(true);
@@ -18,7 +18,7 @@ describe('perfis e viveiros', () => {
     expect(podeLer(gestorGeral, colecao('matriz'), matrizGurupi)).toBe(true);
   });
 
-  it('viveirista não cadastra matriz, mas cadastra lote de mudas', () => {
+  it('viveirista não cadastra árvore, mas cadastra lote de mudas', () => {
     expect(podeEscrever(viveiristaPalmas, colecao('matriz'), matrizPalmas)).toBe(false);
     expect(podeEscrever(viveiristaPalmas, colecao('lote_mudas'), matrizPalmas)).toBe(true);
   });
@@ -30,7 +30,7 @@ describe('perfis e viveiros', () => {
     expect(podeLer(gestorGeral, colecao('dados_pessoais'), dp)).toBe(true);
   });
 
-  it('solicitante só vê os próprios pedidos e não vê matrizes', () => {
+  it('solicitante só vê os próprios pedidos e não vê árvores', () => {
     const meu = { id: 'a', viveiro_id: VIV_PALMAS, solicitante_usuario_id: solicitante.id };
     const outro = { id: 'b', viveiro_id: VIV_PALMAS, solicitante_usuario_id: 'outro' };
     expect(podeLer(solicitante, colecao('doacao'), meu)).toBe(true);

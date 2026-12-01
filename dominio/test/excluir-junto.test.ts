@@ -19,7 +19,7 @@ const plano = (d: Record<string, Reg[]>, col = 'matriz', id = 'm1') =>
   planoExclusao(col, id, (c, campo, v) => (d[c] ?? []).filter((r) => r[campo] === v), (c, i) => (d[c] ?? []).find((r) => r.id === i));
 
 describe('excluir com o que veio dele', () => {
-  it('matriz leva a coleta, o lote de sementes e as mudas; o histórico vai escondido junto', () => {
+  it('árvore leva a coleta, o lote de sementes e as mudas; o histórico vai escondido junto', () => {
     const p = plano(base());
     expect(p.bloqueios).toEqual([]);
     expect(p.apagar.map((a) => `${a.colecao}:${a.id}`)).toEqual(['lote_mudas:lm1', 'lote_sementes_coleta:j1', 'lote_sementes:ls1', 'coleta:c1', 'matriz:m1']);
@@ -41,7 +41,7 @@ describe('excluir com o que veio dele', () => {
     expect(plano(e).bloqueios.map((b) => b.colecao)).toEqual(['doacao_item_lote']);
   });
 
-  it('lote de sementes que também tem sementes de outra matriz não some sem aviso', () => {
+  it('lote de sementes que também tem sementes de outra árvore não some sem aviso', () => {
     const d = base();
     d.coleta.push({ id: 'c2', matriz_id: 'm2', data: '2026-11-01' });
     d.lote_sementes_coleta.push({ id: 'j2', coleta_id: 'c2', lote_sementes_id: 'ls1' });

@@ -31,7 +31,7 @@ export function FichaColeta() {
     <Tela titulo="Coleta">
       <dl className="ficha" data-testid="ficha-coleta">
         <dt>De onde</dt>
-        <dd>{matriz ? `${String(matriz.codigo)} · ${nomes?.get(especie) ?? ''}` : `Sem matriz · ${nomes?.get(especie) ?? ''}`}</dd>
+        <dd>{matriz ? `${String(matriz.codigo)} · ${nomes?.get(especie) ?? ''}` : `Sem árvore cadastrada · ${nomes?.get(especie) ?? ''}`}</dd>
         <dt>Data</dt>
         <dd>{new Date(String(c.data)).toLocaleDateString('pt-BR')}</dd>
         <dt>Colhido</dt>

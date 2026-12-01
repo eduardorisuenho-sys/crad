@@ -86,6 +86,42 @@ export function EstoqueInicial() {
     }
   }
 
+  // Já estão prontas? Ou o dia em que ficam (uma espécie por vez e várias de uma vez)
+  const escolhaProntas = (
+    <>
+          <fieldset className="meses" data-testid="prontas">
+        <legend>Já estão prontas para ir ao campo?</legend>
+        <button type="button" className={`chip ${prontas ? 'ativo' : ''}`} aria-pressed={prontas} onClick={() => setProntas(true)}>
+          Já estão prontas
+        </button>
+        <button type="button" className={`chip ${!prontas ? 'ativo' : ''}`} aria-pressed={!prontas} onClick={() => setProntas(false)}>
+          Ainda não
+        </button>
+      </fieldset>
+      {!prontas && (
+        <fieldset className="meses" data-testid="quando-prontas">
+          <legend>Quando ficam prontas?</legend>
+          {MESES.map((m) => {
+            const dia = somarMeses(hoje, m);
+            return (
+              <button type="button" key={m} className={`chip ${prontaEm === dia ? 'ativo' : ''}`} aria-pressed={prontaEm === dia} onClick={() => setProntaEm(dia)}>
+                {m === 1 ? 'Daqui a 1 mês' : `Daqui a ${m} meses`}
+              </button>
+            );
+          })}
+          <label>
+            Ou escolha o dia
+            <input type="date" min={hoje} value={prontaEm} onChange={(e) => setProntaEm(e.target.value)} />
+          </label>
+          <p className="dica">
+            {prontaEm
+              ? `Até ${dataBR(prontaEm)} as mudas ficam fora do catálogo. Nesse dia ficam prontas para ir ao campo sozinhas.`
+              : 'Até lá as mudas ficam fora do catálogo. No dia indicado, ficam prontas sozinhas.'}
+          </p>
+        </fieldset>
+      )}
+    </>
+  );
   const titulo = 'Registrar mudas';
   return (
     <Tela titulo={titulo}>
@@ -148,37 +184,7 @@ export function EstoqueInicial() {
             Quantas mudas?
             <input className="campo-grande" inputMode="numeric" pattern="[0-9]*" value={qtd} onChange={(e) => setQtd(e.target.value.replace(/\D/g, ''))} required autoFocus />
           </label>
-          <fieldset className="meses" data-testid="prontas">
-            <legend>Já estão prontas para ir ao campo?</legend>
-            <button type="button" className={`chip ${prontas ? 'ativo' : ''}`} aria-pressed={prontas} onClick={() => setProntas(true)}>
-              Já estão prontas
-            </button>
-            <button type="button" className={`chip ${!prontas ? 'ativo' : ''}`} aria-pressed={!prontas} onClick={() => setProntas(false)}>
-              Ainda não
-            </button>
-          </fieldset>
-          {!prontas && (
-            <fieldset className="meses" data-testid="quando-prontas">
-              <legend>Quando ficam prontas?</legend>
-              {MESES.map((m) => {
-                const dia = somarMeses(hoje, m);
-                return (
-                  <button type="button" key={m} className={`chip ${prontaEm === dia ? 'ativo' : ''}`} aria-pressed={prontaEm === dia} onClick={() => setProntaEm(dia)}>
-                    {m === 1 ? 'Daqui a 1 mês' : `Daqui a ${m} meses`}
-                  </button>
-                );
-              })}
-              <label>
-                Ou escolha o dia
-                <input type="date" min={hoje} value={prontaEm} onChange={(e) => setProntaEm(e.target.value)} />
-              </label>
-              <p className="dica">
-                {prontaEm
-                  ? `Até ${dataBR(prontaEm)} as mudas ficam fora do catálogo. Nesse dia ficam prontas para ir ao campo sozinhas.`
-                  : 'Até lá as mudas ficam fora do catálogo. No dia indicado, ficam prontas sozinhas.'}
-              </p>
-            </fieldset>
-          )}
+          {escolhaProntas}
           <div className="linha-foto">
             {foto && <MiniaturaBlob blob={foto.miniatura} alt="Foto das mudas" tamanho={72} data={foto.tirada_em} />}
             <BotaoFoto aoEscolher={async (f) => setFoto(await prepararFoto(f, 'muda', null))} className="botao-secundario">
@@ -220,16 +226,24 @@ export function EstoqueInicial() {
                 </li>
               ))}
           </ul>
+          <div className="formulario" data-testid="prontas-lista">
+            <p className="dica">Vale para todas as espécies desta lista.</p>
+            {escolhaProntas}
+          </div>
           <button
             className="botao-principal"
             onClick={async () => {
               const ok = await gravar(
                 Object.entries(qtds)
                   .filter(([, q]) => Number(q) > 0)
-                  .map(([especie_id, q]) => ({ especie_id, quantidade: Number(q), fase })),
-                'Confira em Viveiro.',
+                  .map(([especie_id, q]) => (prontas ? { especie_id, quantidade: Number(q), fase } : { especie_id, quantidade: Number(q), fase: FASE_ESPERANDO, pronta_em: prontaEm })),
+                prontas ? 'Confira em Viveiro.' : `Ficam prontas para ir ao campo sozinhas em ${dataBR(prontaEm)}. Confira em Viveiro.`,
               );
-              if (ok) setQtds({});
+              if (ok) {
+                setQtds({});
+                setProntas(true);
+                setProntaEm('');
+              }
             }}
           >
             <Icone nome="certo" /> Salvar todas ({Object.values(qtds).filter((q) => Number(q) > 0).length})
@@ -241,7 +255,7 @@ export function EstoqueInicial() {
         <>
           <section className="cartao">
             <h2>1. Baixe o modelo</h2>
-            <p>Colunas: Espécie (nome popular ou científico), Quantidade, Canteiro e Observação.</p>
+            <p>Colunas: Espécie (nome popular ou científico), Quantidade, Pronta em, Canteiro e Observação. Em “Pronta em”, deixe vazio se as mudas já estão prontas; se ainda não, escreva o dia (dd/mm/aaaa) ou “3 meses”.</p>
             <button
               className="botao-secundario"
               onClick={() => baixar(new Blob([escreverXlsx([{ nome: 'Estoque inicial', linhas: modeloPlanilhaEstoque() }]) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'modelo-estoque-inicial.xlsx')}
@@ -269,6 +283,7 @@ export function EstoqueInicial() {
               <li key={i.linha}>
                 {nomes?.get(i.especie_id)}: {i.quantidade}
                 {i.canteiro ? ` · ${i.canteiro}` : ''}
+                {i.pronta_em ? ` · prontas em ${dataBR(i.pronta_em)}` : ' · já prontas'}
               </li>
             ))}
           </ul>

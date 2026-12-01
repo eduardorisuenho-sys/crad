@@ -81,7 +81,7 @@ export function Configuracoes() {
         <dd data-testid="pendentes">{pendentes}</dd>
         {equipe && (
           <>
-            <dt>Códigos de matriz reservados</dt>
+            <dt>Códigos de árvore reservados</dt>
             <dd>{codigosRestantes(faixas, 'MT', ano)}</dd>
           </>
         )}

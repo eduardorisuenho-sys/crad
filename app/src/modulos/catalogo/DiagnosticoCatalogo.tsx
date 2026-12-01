@@ -18,7 +18,7 @@ export const TEXTO_MOTIVO: Record<MotivoForaDoCatalogo, string> = {
   nao_enviado: 'Ainda não foi enviado ao servidor: abra o app com internet e espere “Tudo enviado”.',
   servidor_desatualizado: 'O servidor está desatualizado: rode a atualização do servidor (comando de instalação).',
   sem_entrada_no_servidor: 'O lote chegou ao servidor, mas a quantidade de mudas não chegou. Abra o lote e registre a quantidade de novo (Inventário).',
-  especie_apagada: 'A espécie deste lote foi apagada no servidor: restaure a espécie na Lixeira ou apague o lote.',
+  especie_apagada: 'A espécie deste lote foi apagada no servidor. Toque aqui, depois em Editar, e escolha a espécie certa. Se ela foi apagada por engano, restaure na Lixeira.',
   esgotado_no_servidor: 'No servidor, as mudas deste lote já saíram (entrega ou perda). Confira o lote.',
   nao_esta_no_servidor: 'O servidor não tem este lote (ele se perdeu no envio). Toque em “Reenviar ao servidor”.',
   outra_especie: 'No servidor este lote está ligado a outra espécie (cadastro repetido da espécie?). Confira a espécie do lote e junte as espécies repetidas.',

@@ -540,14 +540,14 @@ export function nomesCampos(c: Colecao): string[] {
 /** Parâmetros editáveis pelo gestor, com valores padrão. */
 export const PARAMETROS_PADRAO: Record<string, { valor: unknown; descricao: string }> = {
   termo_compromisso: { valor: TERMO_COMPROMISSO_PADRAO, descricao: 'Termo de compromisso e declaração que quem pede mudas aceita (só o administrador muda)' },
-  meta_matrizes_por_especie: { valor: 12, descricao: 'Meta de matrizes por espécie' },
-  min_matrizes_por_lote: { valor: 12, descricao: 'Mínimo de matrizes num lote de sementes antes do alerta de diversidade' },
-  distancia_min_matrizes_m: { valor: 100, descricao: 'Distância mínima entre matrizes da mesma espécie (metros)' },
+  meta_matrizes_por_especie: { valor: 12, descricao: 'Meta de árvores por espécie' },
+  min_matrizes_por_lote: { valor: 12, descricao: 'Mínimo de árvores num lote de sementes antes do alerta de diversidade' },
+  distancia_min_matrizes_m: { valor: 100, descricao: 'Distância mínima entre árvores da mesma espécie (metros)' },
   prazo_retirada_dias: { valor: 30, descricao: 'Dias para retirar as mudas depois da aprovação' },
   endereco_app: { valor: 'https://crad.geprh2023.workers.dev', descricao: 'Endereço do app (vai no e-mail para quem retirou as mudas)' },
   perfis_aprovadores: { valor: ['gestor'], descricao: 'Perfis que podem aprovar pedidos de mudas' },
   dias_sessao_offline: { valor: 30, descricao: 'Dias que o aparelho pode ficar sem entrar na internet antes de pedir login de novo' },
-  fotos_obrigatorias_matriz: { valor: ['arvore', 'folha'], descricao: 'Fotos que o coletor precisa tirar para salvar a matriz' },
+  fotos_obrigatorias_matriz: { valor: ['arvore', 'folha'], descricao: 'Fotos que o coletor precisa tirar para salvar a árvore' },
   precisao_gps_maxima_m: { valor: 30, descricao: 'Precisão do GPS (metros) a partir da qual o app aceita o ponto sem perguntar' },
   aviso_validade_sementes_dias: { valor: 60, descricao: 'Avisar quando faltar este número de dias para a validade de um lote de sementes' },
   distancia_max_foto_plantio_m: { valor: 500, descricao: 'Fotos do plantio mais longe que isto (metros) ficam marcadas para conferência' },

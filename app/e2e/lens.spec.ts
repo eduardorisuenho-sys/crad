@@ -5,7 +5,7 @@ import { entrarComoColetor, PB } from './apoio';
 
 const foto = fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url));
 
-test('matriz a identificar: foto vai para o Google Lens e a espécie sugerida fica como provável', async ({ browser }) => {
+test('árvore a identificar: foto vai para o Google Lens e a espécie sugerida fica como provável', async ({ browser }) => {
   // Matriz sem espécie, com uma foto no servidor (tirada em outro aparelho).
   const admin = { authorization: process.env.CRADS_PB_ADMIN! };
   const m = await (await fetch(`${PB()}/api/collections/matriz/records`, {

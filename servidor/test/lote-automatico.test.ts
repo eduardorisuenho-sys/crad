@@ -33,7 +33,7 @@ describe.skipIf(!temPocketBase)('lote de sementes automático', () => {
   });
   afterAll(() => s?.parar());
 
-  it('cada coleta vira um lote sozinha, ligado à coleta (rastreável até a matriz); sem espécie, espera a identificação', async () => {
+  it('cada coleta vira um lote sozinha, ligado à coleta (rastreável até a árvore); sem espécie, espera a identificação', async () => {
     const m1 = gerarId();
     const m2 = gerarId();
     const c1 = gerarId();

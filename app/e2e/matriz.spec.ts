@@ -7,7 +7,7 @@ const ARVORE = { latitude: -10.1844, longitude: -48.3336, accuracy: 6 };
 
 test.use({ permissions: ['geolocation'], geolocation: ARVORE });
 
-test('coletor cadastra matriz em campo sem internet, com GPS, fotos, plaqueta e alerta de diversidade', async ({ page, context }) => {
+test('coletor cadastra árvore em campo sem internet, com GPS, fotos, plaqueta e alerta de diversidade', async ({ page, context }) => {
   await entrarComoColetor(page);
   // Antes de sair: reserva os códigos do aparelho.
   await page.getByRole('link', { name: 'Ajustes' }).click();
@@ -17,7 +17,7 @@ test('coletor cadastra matriz em campo sem internet, com GPS, fotos, plaqueta e 
 
   await context.setOffline(true);
   await page.getByRole('link', { name: 'Árvores' }).click();
-  await page.getByRole('link', { name: 'Cadastrar matriz' }).click();
+  await page.getByRole('link', { name: 'Cadastrar árvore' }).click();
 
   // 1. GPS
   await expect(page.getByTestId('gps')).toContainText('±6 m');
@@ -46,7 +46,7 @@ test('coletor cadastra matriz em campo sem internet, com GPS, fotos, plaqueta e 
   await page.getByLabel('O dono autorizou a entrada e a coleta').check();
   await page.getByRole('button', { name: 'Continuar' }).click();
   // 6. Salvar: código definitivo da faixa reservada, mesmo sem internet
-  await page.getByRole('button', { name: 'Salvar matriz' }).click();
+  await page.getByRole('button', { name: 'Salvar árvore' }).click();
   await expect(page.getByTestId('matriz-salva')).toContainText('salva no aparelho');
   const codigo = (await page.locator('.codigo-grande').innerText()).trim();
   expect(codigo).toMatch(/^MT-\d{4}$/);
@@ -67,20 +67,20 @@ test('coletor cadastra matriz em campo sem internet, com GPS, fotos, plaqueta e 
   await page.getByLabel('Nome da espécie').fill('arvore de campo');
   await page.getByRole('button', { name: /Árvore-de-campo-fictícia/ }).click();
   await page.getByRole('button', { name: 'Tenho certeza' }).click();
-  await expect(page.getByText('Já existe matriz desta espécie perto daqui')).toBeVisible();
+  await expect(page.getByText('Já existe árvore cadastrada desta espécie perto daqui')).toBeVisible();
   await expect(page.getByText(`${codigo}`)).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar cadastro' }).click();
 
   // Na lista, a matriz aparece com a foto do tronco no lugar do desenho
   await page.goto('/matrizes');
   await page.getByRole('button', { name: /^Todas/ }).click();
-  await expect(page.getByRole('img', { name: `Tronco da matriz ${codigo}` })).toBeVisible();
+  await expect(page.getByRole('img', { name: `Tronco da árvore ${codigo}` })).toBeVisible();
 
   // Abrir pela plaqueta (digitando o código, já que o teste não tem câmera)
   await page.goto('/ler-qr');
   await page.getByLabel('Código da plaqueta').fill(codigo.toLowerCase());
   await page.getByRole('button', { name: 'Abrir' }).click();
-  await expect(page.getByRole('heading', { name: `Matriz ${codigo}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Árvore ${codigo}` })).toBeVisible();
 
   // Sinal de volta: tudo vai para o servidor
   await context.setOffline(false);

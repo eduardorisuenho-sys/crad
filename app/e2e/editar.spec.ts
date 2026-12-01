@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { entrarComoGestora, lerDoServidor, PB } from './apoio';
 
-test('editar matriz, coleta e lote de sementes, sem internet', async ({ page, context }) => {
+test('editar árvore, coleta e lote de sementes, sem internet', async ({ page, context }) => {
   const h = { authorization: process.env.CRADS_PB_ADMIN!, 'content-type': 'application/json' };
   const criar = async (col: string, dados: object) => (await (await fetch(`${PB()}/api/collections/${col}/records`, { method: 'POST', headers: h, body: JSON.stringify({ versao: 1, viveiro_id: 'vivteste0000001', ...dados }) })).json()) as { id: string };
   const esp = await criar('especie', { nome_cientifico: 'Editaria demonstrativa' });
@@ -19,7 +19,7 @@ test('editar matriz, coleta e lote de sementes, sem internet', async ({ page, co
 
   // matriz: altura, certeza, situação e ponto do GPS
   await page.goto(`/matrizes/${m.id}`);
-  await page.getByRole('button', { name: 'Editar a matriz' }).click();
+  await page.getByRole('button', { name: 'Editar a árvore' }).click();
   const f = page.getByTestId('editar-registro');
   await f.getByLabel('Altura (m)').fill('12,5');
   await f.getByLabel('Certeza da espécie').selectOption({ label: 'certo' });

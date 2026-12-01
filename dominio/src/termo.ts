@@ -35,7 +35,7 @@ Autorizo vistorias técnicas para verificação do plantio e sobrevivência das 
 
 Assumo total responsabilidade civil e administrativa por descumprimento deste compromisso, sujeitando-me às sanções previstas na Lei Federal nº 9.605/1998 (Crimes Ambientais), Código Florestal (Lei nº 12.651/2012) e legislações estaduais aplicáveis.
 
-As mudas não poderão ser comercializadas, doadas ou destinadas a outros fins.
+As mudas não poderão ser comercializadas ou destinadas a outros fins.
 
 Declaro estar ciente de que fornecer informações falsas ou não cumprir este compromisso configura falsidade ideológica (art. 299 do Código Penal) e sujeita a perdas de benefícios futuros.
 

@@ -6,7 +6,7 @@ const base = { lat: -10.18, lon: -48.33 };
 const m = (id: string, especie: string, dLat: number, extra = {}) => ({ id, codigo: id.toUpperCase(), especie_id: especie, lat: base.lat + dLat, lon: base.lon, ...extra });
 
 describe('diversidade genética', () => {
-  it('avisa matriz da mesma espécie a menos da distância mínima', () => {
+  it('avisa árvore da mesma espécie a menos da distância mínima', () => {
     const todas = [m('a', 'ipe', 0.0005), m('b', 'ipe', 0.002), m('c', 'baru', 0.0001), m('d', 'ipe', 0.0003, { situacao: 'morta' })];
     const r = matrizesProximas({ id: 'nova', especie_id: 'ipe', ...base }, todas, 100);
     expect(r).toEqual([{ id: 'a', codigo: 'A', distancia_m: 56 }]);
@@ -17,7 +17,7 @@ describe('diversidade genética', () => {
     expect(matrizesProximas({ id: 'x', especie_id: 'ipe', lat: null, lon: null }, [m('a', 'ipe', 0)], 100)).toEqual([]);
   });
 
-  it('conta matrizes por espécie contra a meta e mostra as que faltam primeiro', () => {
+  it('conta árvores por espécie contra a meta e mostra as que faltam primeiro', () => {
     const todas = [m('a', 'ipe', 0, { situacao_validacao: 'aprovada' }), m('b', 'ipe', 0), m('c', 'baru', 0), m('d', 'baru', 0, { situacao_validacao: 'reprovada' })];
     expect(metasPorEspecie(todas, 12, ['angico'])).toEqual([
       { especie_id: 'angico', matrizes: 0, aprovadas: 0, meta: 12, faltam: 12 },
@@ -35,7 +35,7 @@ describe('validação', () => {
     expect(bloqueioAprovacao({ id: 'a', especie_id: 'ipe', grau_certeza: 'certo', ...base })).toBeNull();
   });
 
-  it('só matriz aprovada e viva fornece sementes', () => {
+  it('só árvore aprovada e viva fornece sementes', () => {
     expect(podeColetar({ id: 'a', situacao_validacao: 'aprovada' })).toBe(true);
     expect(podeColetar({ id: 'a', situacao_validacao: 'pendente' })).toBe(true); // não precisa de aprovação
     expect(podeColetar({ id: 'a' })).toBe(true);

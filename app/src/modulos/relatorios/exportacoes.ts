@@ -21,7 +21,7 @@ export function tabelas(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<st
   const idsDoacoes = new Map(doacoes.map((x) => [x.id, x]));
   return [
     {
-      nome: 'Matrizes',
+      nome: 'Árvores',
       linhas: [
         ['Código', 'Espécie', 'Certeza', 'Viveiro', 'Latitude', 'Longitude', 'Altura (m)', 'DAP (cm)', 'Cadastrada em'],
         ...d.matrizes
@@ -32,7 +32,7 @@ export function tabelas(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<st
     {
       nome: 'Coletas',
       linhas: [
-        ['Data', 'Matriz', 'Espécie', 'Quantidade', 'Unidade', 'Material', 'Viveiro'],
+        ['Data', 'Árvore', 'Espécie', 'Quantidade', 'Unidade', 'Material', 'Viveiro'],
         ...d.coletas
           .filter((c) => doViveiro(c, f) && noPeriodo(c.data, f))
           .map((c) => {
@@ -66,9 +66,9 @@ export function tabelas(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<st
 export function indicadoresEmLinhas(r: Indicadores): unknown[][] {
   return [
     ['Indicador', 'Valor'],
-    ['Matrizes cadastradas', r.matrizes.total],
-    ['Matrizes ativas', r.matrizes.ativas],
-    ['Espécies com matriz', r.matrizes.especies],
+    ['Árvores cadastradas', r.matrizes.total],
+    ['Árvores ativas', r.matrizes.ativas],
+    ['Espécies com árvore', r.matrizes.especies],
     ['Coletas', r.coletas.total],
     ['Coletado (kg)', r.coletas.kg],
     ['Estoque de sementes (g)', r.sementes.estoque_g],
@@ -94,7 +94,7 @@ export function kml(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<string
   const plantios = d.plantios.filter((p) => doViveiro(p, f) && noPeriodo(p.data, f) && (!programa || programa.has(String(p.doacao_id))));
   return escreverKml('CRAD', [
     {
-      nome: 'Matrizes',
+      nome: 'Árvores',
       cor: '#48672f',
       pontos: programa
         ? []

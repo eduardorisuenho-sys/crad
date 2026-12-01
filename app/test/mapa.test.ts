@@ -32,7 +32,7 @@ describe('mapa híbrido da rota de coleta', () => {
     expect(enquadrar([], 360, 300)).toBeNull();
   });
 
-  it('link do Google Maps com o caminho até a matriz', () => {
+  it('link do Google Maps com o caminho até a árvore', () => {
     expect(linkGoogleMaps(-10.18, -48.33)).toBe('https://www.google.com/maps/dir/?api=1&destination=-10.18,-48.33&travelmode=driving');
   });
 });

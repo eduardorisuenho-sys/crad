@@ -45,7 +45,7 @@ describe.skipIf(!temPocketBase)('sincronização com o PocketBase de verdade', (
     expect((await receber('')).status).toBe(401);
   });
 
-  it('coletor cria matriz offline, reenvia sem duplicar e o servidor audita', async () => {
+  it('coletor cria árvore offline, reenvia sem duplicar e o servidor audita', async () => {
     const id = gerarId();
     const criar = op({ colecao: 'matriz', registro_id: id, tipo: 'criar', dados: { codigo: 'MT-P-APAR-1', grau_certeza: 'provavel', viveiro_id: VIV_PALMAS, lat: -10.2, lon: -48.3, respostas_assistente: { folha: 'composta' } } });
     const r1 = await enviar(coletor.token, [criar]);
@@ -59,7 +59,7 @@ describe.skipIf(!temPocketBase)('sincronização com o PocketBase de verdade', (
     expect(aud.dados.items[0]).toMatchObject({ acao: 'criar', usuario_id: coletor.id, data_aparelho: '2026-10-11T10:00:00.000Z' });
   });
 
-  it('separa por viveiro: o coletor de Gurupi não recebe nem altera matrizes de Palmas', async () => {
+  it('separa por viveiro: o coletor de Gurupi não recebe nem altera árvores de Palmas', async () => {
     const id = gerarId();
     await enviar(coletor.token, [op({ colecao: 'matriz', registro_id: id, tipo: 'criar', dados: { codigo: 'MT-P-APAR-2', grau_certeza: 'certo', viveiro_id: VIV_PALMAS } })]);
     const recebido = await receber(coletorGurupi.token);

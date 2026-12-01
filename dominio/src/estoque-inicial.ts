@@ -60,18 +60,43 @@ export function bloqueiosEstoqueInicial(itens: { quantidade: number; fase: strin
 }
 
 /** Cabeçalho do modelo de planilha. */
-export const COLUNAS_ESTOQUE_INICIAL = ['Espécie', 'Quantidade', 'Canteiro', 'Observação'];
+/** "Pronta em": vazio = já está pronta; ou o dia (dd/mm/aaaa) ou "3 meses" = entra sozinha para ir ao campo nesse dia. */
+export const COLUNAS_ESTOQUE_INICIAL = ['Espécie', 'Quantidade', 'Pronta em', 'Canteiro', 'Observação'];
 
 /** Modelo para baixar e preencher (sem dados inventados: só o cabeçalho e um exemplo marcado). */
 export function modeloPlanilhaEstoque(): unknown[][] {
-  return [COLUNAS_ESTOQUE_INICIAL, ['(exemplo: apague esta linha) Nome popular ou científico', 120, 'Canteiro 3', '']];
+  return [
+    COLUNAS_ESTOQUE_INICIAL,
+    ['(exemplo: apague esta linha) Nome popular ou científico', 120, '', 'Canteiro 3', 'Pronta em vazio: as mudas já estão prontas'],
+    ['(exemplo: apague esta linha) Outra espécie', 80, '3 meses', 'Canteiro 5', 'Ainda não estão prontas: escreva o dia (dd/mm/aaaa) ou "3 meses"'],
+  ];
 }
 
 /**
  * Lê as linhas da planilha (a primeira é o cabeçalho) e acha cada espécie
  * pelo nome científico ou popular, sem diferença de acento e maiúsculas.
  */
-export function planejarEstoqueInicial(linhas: unknown[][], especies: Reg[], nomesPopulares: Reg[]): { itens: ItemEstoqueInicial[]; erros: string[] } {
+/**
+ * Quando ficam prontas, como escrito na planilha: vazio (já prontas), o dia
+ * (dd/mm/aaaa, aaaa-mm-dd ou a data do Excel) ou "N meses" a partir de hoje.
+ */
+export function lerProntaEm(v: unknown, hoje: string): { pronta_em?: string; erro?: string } {
+  if (v === null || v === undefined || String(v).trim() === '') return {};
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    // data do Excel (dias desde 30/12/1899)
+    return { pronta_em: new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000).toISOString().slice(0, 10) };
+  }
+  const t = String(v).trim().toLowerCase();
+  const meses = /^(\d{1,2})\s*(m|mes|meses|mês)$/.exec(t);
+  if (meses) return { pronta_em: somarMeses(hoje, Number(meses[1])) };
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t);
+  if (br) return { pronta_em: `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` };
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (iso) return { pronta_em: `${iso[1]}-${iso[2]}-${iso[3]}` };
+  return { erro: `"${String(v)}" não é uma data (use dd/mm/aaaa ou "3 meses")` };
+}
+
+export function planejarEstoqueInicial(linhas: unknown[][], especies: Reg[], nomesPopulares: Reg[], hoje = new Date().toLocaleDateString('sv-SE')): { itens: ItemEstoqueInicial[]; erros: string[] } {
   const erros: string[] = [];
   const itens: ItemEstoqueInicial[] = [];
   const cab = (linhas[0] ?? []).map((c) => normalizarBusca(String(c ?? '')));
@@ -80,6 +105,7 @@ export function planejarEstoqueInicial(linhas: unknown[][], especies: Reg[], nom
   const cQtd = col('quantidade', 'qtd', 'total');
   const cCant = col('canteiro', 'local');
   const cObs = col('observ');
+  const cPronta = col('pronta', 'fica pronta', 'quando');
   if (cEsp < 0 || cQtd < 0) return { itens, erros: ['A planilha precisa das colunas "Espécie" e "Quantidade".'] };
 
   const porNome = new Map<string, string>();
@@ -100,10 +126,12 @@ export function planejarEstoqueInicial(linhas: unknown[][], especies: Reg[], nom
     if (!especie) return void erros.push(`Linha ${linha}: espécie "${nome}" não encontrada. Cadastre a espécie antes ou corrija o nome.`);
     const quantidade = Number(qtdTexto.replace(/\./g, '').replace(',', '.'));
     if (!Number.isInteger(quantidade) || quantidade <= 0) return void erros.push(`Linha ${linha}: quantidade inválida (${qtdTexto || 'vazia'}).`);
-    // As mudas que já estavam no viveiro entram prontas para doação (a coluna Fase, se houver, é ignorada).
-    const fase = 'pronta';
+    // Pronta em vazio: já estão prontas para ir ao campo; com data, entram sozinhas nesse dia (a coluna Fase, se houver, é ignorada).
+    const quando = cPronta >= 0 ? lerProntaEm(l[cPronta], hoje) : {};
+    if (quando.erro) return void erros.push(`Linha ${linha}: ${quando.erro}.`);
+    if (quando.pronta_em && quando.pronta_em <= hoje) return void erros.push(`Linha ${linha}: a data em que ficam prontas precisa ser depois de hoje (deixe vazio se já estão prontas).`);
     const texto = (c: number) => (c >= 0 ? String(l[c] ?? '').trim() || undefined : undefined);
-    itens.push({ especie_id: especie, quantidade, fase, canteiro: texto(cCant), observacao: texto(cObs), linha });
+    itens.push({ especie_id: especie, quantidade, fase: quando.pronta_em ? 'crescimento' : 'pronta', ...(quando.pronta_em ? { pronta_em: quando.pronta_em } : {}), canteiro: texto(cCant), observacao: texto(cObs), linha });
   });
   return { itens, erros };
 }

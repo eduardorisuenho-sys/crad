@@ -24,7 +24,7 @@ function soSolicitante(ctx: ContextoUsuario, reg: Reg): boolean {
 export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx: ContextoUsuario): string | null {
   // Permissões por funcionalidade que não dependem só da coleção.
   if (col.nome === 'matriz' && mudou(antes, depois, 'situacao_validacao') && !(antes === null && depois.situacao_validacao === 'pendente')) {
-    if (!temPermissao(ctx, 'validar_matriz', depois.viveiro_id)) return 'Você não tem permissão para aprovar matrizes.';
+    if (!temPermissao(ctx, 'validar_matriz', depois.viveiro_id)) return 'Você não tem permissão para aprovar árvores.';
   }
   if (col.nome === 'monitoramento' && depois.tipo === 'vistoria' && mudou(antes, depois, 'tipo')) {
     if (!temPermissao(ctx, 'vistoria', depois.viveiro_id)) return 'Você não tem permissão para registrar vistoria.';
@@ -38,7 +38,7 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
       if (!antes && !depois.lote_sementes_id) return 'Informe o lote de sementes da semeadura.';
     }
   }
-  if (col.nome === 'coleta' && !depois.matriz_id && !depois.especie_id) return 'Informe a matriz ou, se a árvore não tem matriz cadastrada, a espécie.';
+  if (col.nome === 'coleta' && !depois.matriz_id && !depois.especie_id) return 'Informe a árvore cadastrada ou, se ela não foi cadastrada, a espécie.';
   if (col.nome === 'movimento_estoque_mudas') {
     // Cada movimento pede a permissão da tarefa que o gera.
     const tarefa = !antes && depois.tipo === 'entrada' && depois.referencia === 'estoque inicial' ? 'estoque_inicial' : depois.tipo === 'saida_doacao' ? 'retirada' : depois.tipo === 'ajuste_inventario' ? 'inventario' : 'producao';

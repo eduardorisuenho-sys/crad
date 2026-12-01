@@ -4,7 +4,7 @@ import { entrarComoGestora, lerDoServidor, PB } from './apoio';
 const admin = { 'content-type': 'application/json', authorization: process.env.CRADS_PB_ADMIN! };
 const criar = async (col: string, dados: object) => (await (await fetch(`${PB()}/api/collections/${col}/records`, { method: 'POST', headers: admin, body: JSON.stringify(dados) })).json()) as { id: string };
 
-test('excluir a matriz leva junto a coleta e o lote de sementes que veio dela, de uma vez', async ({ page }) => {
+test('excluir a árvore leva junto a coleta e o lote de sementes que veio dela, de uma vez', async ({ page }) => {
   // matriz com uma coleta; o servidor forma o lote de sementes sozinho
   const especie = (await lerDoServidor('especie')).find((e) => e.nome_cientifico === 'Ficticia campestris')!;
   const m = await criar('matriz', { codigo: 'MT-9300', especie_id: especie.id, grau_certeza: 'certo', situacao: 'ativa', situacao_validacao: 'aprovada', lat: -10.2, lon: -48.3, viveiro_id: 'vivteste0000001' });

@@ -60,7 +60,7 @@ export function InicioColeta() {
                   <FotoDaLista foto={escolherFoto(fotos, [c.id, c.matriz_id], PARTES_COLETA)} icone="semente" alt="Semente da coleta" />
                   <div>
                     <strong>
-                      {c.matriz_id ? String(m?.codigo ?? '') : 'Sem matriz'} · {nomes?.get(String(m?.especie_id ?? c.especie_id)) ?? ''}
+                      {c.matriz_id ? String(m?.codigo ?? '') : 'Sem árvore cadastrada'} · {nomes?.get(String(m?.especie_id ?? c.especie_id)) ?? ''}
                     </strong>
                     <small>
                       {new Date(String(c.data)).toLocaleDateString('pt-BR')} · {mostrarNumero(c.quantidade)} {String(c.unidade ?? '')}

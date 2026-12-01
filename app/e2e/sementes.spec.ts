@@ -3,7 +3,7 @@ import { entrarComoColetor, entrarComoGestora, entrarComoViveirista, lerDoServid
 
 test.use({ permissions: ['geolocation'], geolocation: { latitude: -10.2, longitude: -48.35, accuracy: 8 } });
 
-test('botão Coleta: sem matriz e sem localização, também para sementes guardadas antes do app', async ({ page, browser }) => {
+test('botão Coleta: sem árvore cadastrada e sem localização, também para sementes guardadas antes do app', async ({ page, browser }) => {
   // ---- coletor: árvore sem matriz, sem internet
   const cc = await browser.newContext({ permissions: ['geolocation'], geolocation: { latitude: -10.2, longitude: -48.35, accuracy: 8 } });
   const c = await cc.newPage();
@@ -18,17 +18,17 @@ test('botão Coleta: sem matriz e sem localização, também para sementes guard
   await botao.click();
   await c.getByLabel('Nome da espécie').fill('arvore do catalogo');
   await c.getByRole('button', { name: /Árvore-do-catálogo/ }).click();
-  await expect(c.getByText('Coleta sem matriz · Árvore-do-catálogo')).toBeVisible();
+  await expect(c.getByText('Coleta sem árvore cadastrada · Árvore-do-catálogo')).toBeVisible();
   await c.getByLabel('Quantidade').fill('3');
   await c.getByRole('button', { name: 'Quilos (kg)' }).click();
   await c.getByRole('button', { name: 'Continuar' }).click();
   await c.getByRole('button', { name: 'Sementes' }).click();
   await c.getByRole('button', { name: 'Pular a foto' }).click();
-  await expect(c.locator('.ficha')).toContainText('sem matriz cadastrada · Árvore-do-catálogo');
+  await expect(c.locator('.ficha')).toContainText('sem árvore cadastrada · Árvore-do-catálogo');
   await expect(c.locator('.ficha')).not.toContainText('Local');
   await c.getByRole('button', { name: 'Salvar coleta' }).click();
   await expect(c.getByText('Coleta salva')).toBeVisible();
-  await expect(c.locator('.item-lista', { hasText: 'Sem matriz · Árvore-do-catálogo' })).toContainText('3 kg');
+  await expect(c.locator('.item-lista', { hasText: 'Sem árvore cadastrada · Árvore-do-catálogo' })).toContainText('3 kg');
   await cc.setOffline(false);
   await expect.poll(async () => (await lerDoServidor('coleta')).filter((x) => x.quantidade === 3 && !x.matriz_id).length, { timeout: 20_000 }).toBe(1);
   const [coleta] = (await lerDoServidor('coleta')).filter((x) => x.quantidade === 3 && !x.matriz_id);
@@ -43,7 +43,7 @@ test('botão Coleta: sem matriz e sem localização, também para sementes guard
   await entrarComoViveirista(page);
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
   await page.goto(`/coleta/lotes/${loteColeta}`);
-  await expect(page.getByTestId('origem-ls')).toContainText('Árvore sem matriz', { timeout: 20_000 });
+  await expect(page.getByTestId('origem-ls')).toContainText('Árvore não cadastrada', { timeout: 20_000 });
   await expect(page.getByTestId('saldo')).toHaveText('3000 g');
 
   // ---- sementes que já estavam no viveiro: o mesmo botão Coleta, com a data antiga

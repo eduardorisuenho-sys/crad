@@ -20,7 +20,7 @@ test('administradora exclui um cadastro errado, vê na lixeira e apaga de vez', 
 
   await page.getByRole('group', { name: 'Aba' }).getByRole('button', { name: 'Lixeira' }).click();
   const item = page.getByTestId('lixeira').locator('li', { hasText: 'MT-9777' });
-  await expect(item).toContainText('Matrizes');
+  await expect(item).toContainText('Árvores');
   await item.getByRole('button', { name: 'Apagar de vez' }).click();
   await expect(page.getByText('MT-9777 foi apagado de vez.')).toBeVisible();
   expect((await lerDoServidor('matriz')).some((m) => m.id === id)).toBe(false);

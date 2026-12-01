@@ -35,12 +35,12 @@ describe('estoque inicial (mudas que já estavam no viveiro)', () => {
     ];
     const r = planejarEstoqueInicial(linhas, especies, populares);
     expect(r.itens).toEqual([
-      { especie_id: 'e1', quantidade: 1200, fase: 'pronta', canteiro: 'C3', observacao: undefined, linha: 3 },
-      { especie_id: 'e2', quantidade: 40, fase: 'pronta', canteiro: undefined, observacao: 'sacos grandes', linha: 4 },
+      { especie_id: 'e1', quantidade: 1200, fase: 'pronta', canteiro: 'C3', observacao: undefined, linha: 4 },
+      { especie_id: 'e2', quantidade: 40, fase: 'pronta', canteiro: undefined, observacao: 'sacos grandes', linha: 5 },
     ]);
     expect(r.erros).toHaveLength(2);
-    expect(r.erros[0]).toMatch(/Linha 5: espécie "Desconhecida" não encontrada/);
-    expect(r.erros[1]).toMatch(/Linha 6: quantidade inválida/);
+    expect(r.erros[0]).toMatch(/Linha 6: espécie "Desconhecida" não encontrada/);
+    expect(r.erros[1]).toMatch(/Linha 7: quantidade inválida/);
     // planilha antiga com a coluna Fase: a coluna é ignorada
     expect(planejarEstoqueInicial([['Espécie', 'Quantidade', 'Fase'], ['Ficticia alfa', 3, 'Crescimento']], especies, []).itens[0].fase).toBe('pronta');
     expect(planejarEstoqueInicial([['Nome', 'Qtd']], especies, []).erros).toEqual([]);
@@ -64,7 +64,7 @@ describe('estoque inicial (mudas que já estavam no viveiro)', () => {
     expect(violacaoRegra(colecao('lote_mudas'), null, { ...lote, origem: 'estoque_inicial' }, semPermissao)).toMatch(/já estavam no viveiro/);
   });
 
-  it('rastreio público diz que a origem não foi registrada (sem inventar matrizes)', () => {
+  it('rastreio público diz que a origem não foi registrada (sem inventar árvores)', () => {
     const r = montarRastreio({ id: 'l', codigo: 'LM-2026-I-001', viveiro_id: 'v', fase_atual: 'pronta', origem: 'estoque_inicial' }, { viveiros: [{ id: 'v', nome: 'Viveiro Um' }], lotesSementes: [], ligacoes: [], coletas: [], matrizes: [], municipios: [] });
     expect(r.lote_mudas.estoque_inicial).toBe(true);
     expect(r.lote_sementes).toBeUndefined();
@@ -72,6 +72,28 @@ describe('estoque inicial (mudas que já estavam no viveiro)', () => {
 });
 
 describe('mudas que ainda não estão prontas: entram sozinhas para doação na data indicada', () => {
+  it('planilha: coluna "Pronta em" vazia (já prontas), com o dia ou "N meses"', () => {
+    const hoje = '2026-12-01';
+    const linhas = [
+      ['Espécie', 'Quantidade', 'Pronta em'],
+      ['arvore alfa', 10, ''],
+      ['arvore alfa', 20, '15/03/2027'],
+      ['arvore alfa', 30, '3 meses'],
+      ['arvore alfa', 40, 46447], // data do Excel: 01/03/2027
+      ['arvore alfa', 50, '01/11/2026'],
+      ['arvore alfa', 60, 'logo'],
+    ];
+    const r = planejarEstoqueInicial(linhas, especies, populares, hoje);
+    expect(r.itens.map((i) => [i.quantidade, i.fase, i.pronta_em])).toEqual([
+      [10, 'pronta', undefined],
+      [20, 'crescimento', '2027-03-15'],
+      [30, 'crescimento', '2027-03-01'],
+      [40, 'crescimento', '2027-03-01'],
+    ]);
+    expect(r.erros).toEqual(['Linha 6: a data em que ficam prontas precisa ser depois de hoje (deixe vazio se já estão prontas).', 'Linha 7: "logo" não é uma data (use dd/mm/aaaa ou "3 meses").']);
+    expect(bloqueiosEstoqueInicial(r.itens, hoje)).toEqual([]);
+  });
+
   it('quem registra diz quando ficam prontas (depois de hoje)', () => {
     const hoje = '2026-11-23';
     expect(bloqueiosEstoqueInicial([{ quantidade: 10, fase: 'crescimento' }], hoje)).toEqual(['Diga quando as mudas ficam prontas para ir ao campo.']);

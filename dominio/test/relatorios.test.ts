@@ -71,14 +71,14 @@ describe('indicadores', () => {
 });
 
 describe('rastreio completo', () => {
-  it('da muda plantada (doação) volta às matrizes', () => {
+  it('da muda plantada (doação) volta às árvores', () => {
     const c = rastrearCadeia('do-2026-001', d)!;
     expect(c.matrizes.map((m) => m.codigo)).toEqual(['MT-0001']);
     expect(c.lotesSementes.map((l) => l.codigo)).toEqual(['LS-2026-001']);
     expect(c.lotesMudas.map((l) => l.codigo)).toEqual(['LM-2026-001-A']);
     expect(c.plantios.map((p) => p.id)).toEqual(['p1']);
   });
-  it('da matriz vai até os plantios', () => {
+  it('da árvore vai até os plantios', () => {
     const c = rastrearCadeia('MT-0001', d)!;
     expect(c.doacoes.map((x) => x.codigo)).toEqual(['DO-2026-001']);
     expect(c.plantios).toHaveLength(1);

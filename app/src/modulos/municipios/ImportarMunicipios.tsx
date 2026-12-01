@@ -74,7 +74,7 @@ export function ImportarMunicipios() {
   return (
     <Tela titulo="Municípios">
       <p className="dica">
-        Com os municípios do IBGE no aparelho, o município da matriz e do plantio é preenchido pelo GPS, mesmo sem internet. Hoje há <b data-testid="total-municipios">{total ?? 0}</b> municípios.
+        Com os municípios do IBGE no aparelho, o município da árvore e do plantio é preenchido pelo GPS, mesmo sem internet. Hoje há <b data-testid="total-municipios">{total ?? 0}</b> municípios.
       </p>
       {erro && <p className="erro" role="alert">{erro}</p>}
       {estado.etapa === 'escolher' && (

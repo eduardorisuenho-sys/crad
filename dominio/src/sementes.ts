@@ -42,23 +42,23 @@ export function verificarLote(
     if (!c.matriz_id) {
       // Árvore sem matriz cadastrada: vale a espécie informada na coleta.
       semMatriz++;
-      if (c.especie_id !== especieId) bloqueios.push('Uma das coletas sem matriz é de outra espécie: um lote tem uma espécie só.');
-      if (coletasEmLote.has(c.id)) bloqueios.push('Uma das coletas sem matriz já está em outro lote.');
+      if (c.especie_id !== especieId) bloqueios.push('Uma das coletas sem árvore cadastrada é de outra espécie: um lote tem uma espécie só.');
+      if (coletasEmLote.has(c.id)) bloqueios.push('Uma das coletas sem árvore cadastrada já está em outro lote.');
       continue;
     }
     const m = matrizes.get(c.matriz_id);
     const nome = m?.codigo ?? c.matriz_id;
-    if (!m) bloqueios.push(`A matriz ${nome} não está no aparelho.`);
+    if (!m) bloqueios.push(`A árvore ${nome} não está no aparelho.`);
     else {
-      if (m.especie_id !== especieId) bloqueios.push(`A matriz ${nome} é de outra espécie: um lote tem uma espécie só.`);
-      if (!podeColetar(m)) bloqueios.push(`A matriz ${nome} está morta, inativa ou foi excluída.`);
+      if (m.especie_id !== especieId) bloqueios.push(`A árvore ${nome} é de outra espécie: um lote tem uma espécie só.`);
+      if (!podeColetar(m)) bloqueios.push(`A árvore ${nome} está morta, inativa ou foi excluída.`);
     }
-    if (coletasEmLote.has(c.id)) bloqueios.push(`A coleta da matriz ${nome} já está em outro lote.`);
+    if (coletasEmLote.has(c.id)) bloqueios.push(`A coleta da árvore ${nome} já está em outro lote.`);
     ids.add(c.matriz_id);
   }
-  if (semMatriz) alertas.push(`${semMatriz} coleta(s) de árvore sem matriz cadastrada: a origem fica registrada só pela espécie.`);
+  if (semMatriz) alertas.push(`${semMatriz} coleta(s) de árvore não cadastrada: a origem fica registrada só pela espécie.`);
   if (coletas.length && ids.size < minMatrizes) {
-    alertas.push(`Este lote tem sementes de ${ids.size} matriz(es) cadastrada(s). O recomendado é pelo menos ${minMatrizes}, para manter a diversidade genética.`);
+    alertas.push(`Este lote tem sementes de ${ids.size} árvore(s) cadastrada(s). O recomendado é pelo menos ${minMatrizes}, para manter a diversidade genética.`);
   }
   return { bloqueios: [...new Set(bloqueios)], alertas, matrizes: ids.size };
 }

@@ -44,7 +44,7 @@ export function PainelRelatorios() {
     const p = relatorioPedidos(dadosPedidos, { ...datas(periodo), viveiro: viveiro || undefined, programaId: soPrograma ? PROGRAMA : undefined });
     const n = (v: number) => mostrarNumero(v);
     return [
-      `${n(r.matrizes.total)} matriz(es) (${n(r.matrizes.ativas)} ativas, ${n(r.matrizes.especies)} espécies) e ${n(r.coletas.total)} coleta(s), ${n(r.coletas.kg)} kg de sementes.`,
+      `${n(r.matrizes.total)} árvore(s) (${n(r.matrizes.ativas)} ativas, ${n(r.matrizes.especies)} espécies) e ${n(r.coletas.total)} coleta(s), ${n(r.coletas.kg)} kg de sementes.`,
       `No viveiro: ${n(r.mudas.prontas)} mudas prontas para ir ao campo${r.mudas.taxa_germinacao == null ? '' : `; germinação de ${n(r.mudas.taxa_germinacao)}%`}${r.mudas.perdas ? `; ${n(r.mudas.perdas)} perdidas` : ''}.`,
       ...p.resumo,
       ...(r.plantio.plantios ? [`Pós-plantio: ${n(r.plantio.plantadas)} mudas plantadas em ${n(r.plantio.plantios)} plantio(s)${r.plantio.sobrevivencia == null ? '' : `, ${n(r.plantio.sobrevivencia)}% vivas no último acompanhamento`}.`] : []),
@@ -75,7 +75,7 @@ export function PainelRelatorios() {
   }
 
   const cartoes: [string, string | number, string?][] = [
-    ['Matrizes', r.matrizes.total, `${r.matrizes.ativas} ativas · ${r.matrizes.especies} espécies`],
+    ['Árvores', r.matrizes.total, `${r.matrizes.ativas} ativas · ${r.matrizes.especies} espécies`],
     ['Coletas', r.coletas.total, `${mostrarNumero(r.coletas.kg)} kg`],
     ['Sementes em estoque', `${mostrarNumero(Math.round(r.sementes.estoque_g) / 1000)} kg`, `${r.sementes.lotes} lotes`],
     ['Mudas prontas', r.mudas.prontas, `germinação ${r.mudas.taxa_germinacao == null ? '—' : mostrarNumero(r.mudas.taxa_germinacao) + '%'}${r.mudas.estoque_inicial ? ` · ${r.mudas.estoque_inicial} do estoque inicial` : ''}`],
@@ -157,7 +157,7 @@ export function PainelRelatorios() {
               <thead>
                 <tr>
                   <th>Viveiro</th>
-                  <th>Matrizes</th>
+                  <th>Árvores</th>
                   <th>Prontas</th>
                   <th>Entregues</th>
                   <th>Plantadas</th>

@@ -71,7 +71,7 @@ describe('pendências (número no botão do módulo)', () => {
     expect(pendencias({ ...vazio, doacoes }, { usuarioId: 'x', pode: () => false })).toEqual({});
   });
 
-  it('matrizes sem espécie, espécies para revisar e pedidos de acesso', () => {
+  it('árvores sem espécie, espécies para revisar e pedidos de acesso', () => {
     const d = {
       ...vazio,
       matrizes: [

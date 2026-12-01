@@ -107,7 +107,7 @@ export function RelatorioServico() {
   const t = servico?.totais;
   return (
     <Tela titulo="Relatório de serviço">
-      <p className="dica">Comprova o trabalho de campo no período: matrizes cadastradas com fotos, coletas e registros de flor e fruto.</p>
+      <p className="dica">Comprova o trabalho de campo no período: árvores cadastradas com fotos, coletas e registros de flor e fruto.</p>
       {gestor && pessoas.length > 1 && (
         <div className="filtros" role="group" aria-label="Coletor">
           {pessoas.map((p) => (
@@ -142,7 +142,7 @@ export function RelatorioServico() {
               <strong>{t.dias_de_campo}</strong>
             </li>
             <li>
-              <small>Matrizes</small>
+              <small>Árvores</small>
               <strong>{t.matrizes}</strong>
               <span>{t.especies} espécies</span>
             </li>
@@ -161,7 +161,7 @@ export function RelatorioServico() {
           </button>
           {servico.matrizes.length > 0 && (
             <section className="cartao">
-              <h2>Matrizes</h2>
+              <h2>Árvores</h2>
               <ul className="lista">
                 {servico.matrizes.map((m) => (
                   <li key={m.id} className="item-lista">

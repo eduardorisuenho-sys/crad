@@ -47,7 +47,7 @@ function aparelhoAtual(iphone: boolean): Aparelho {
 
 /** Mensagem pronta para o WhatsApp, com o link desta página. */
 export function linkWhatsApp(origem: string): string {
-  const texto = `*CRAD* · Centro de Recuperação de Áreas Degradadas\nMudas nativas do Tocantins, da árvore matriz ao plantio.\n\nBaixe o app no celular ou no computador:\n${origem}/instalar`;
+  const texto = `*CRAD* · Centro de Recuperação de Áreas Degradadas\nMudas nativas do Tocantins, da árvore ao plantio.\n\nBaixe o app no celular ou no computador:\n${origem}/instalar`;
   return `https://wa.me/?text=${encodeURIComponent(texto)}`;
 }
 
@@ -64,7 +64,7 @@ export function Instalar() {
         <strong className="so-leitor">CRAD</strong>
         <small>Centro de Recuperação de Áreas Degradadas</small>
       </div>
-      <p className="dica centro">Mudas nativas do Tocantins, da árvore matriz ao plantio. Funciona sem internet.</p>
+      <p className="dica centro">Mudas nativas do Tocantins, da árvore ao plantio. Funciona sem internet.</p>
 
       {instalado ? (
         <div className="mensagem">

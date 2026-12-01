@@ -91,7 +91,7 @@ describe.skipIf(!temPocketBase)('muitos aparelhos ao mesmo tempo', () => {
     expect(await catalogo()).toBe(100);
   }, 60_000);
 
-  it('dois aparelhos editam a mesma matriz ao mesmo tempo: campos diferentes se juntam', async () => {
+  it('dois aparelhos editam a mesma árvore ao mesmo tempo: campos diferentes se juntam', async () => {
     const m = gerarId();
     await chamar(s, admin.token, 'POST', '/api/crads/sync/enviar', {
       dispositivo_id: aparelho(900),

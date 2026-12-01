@@ -173,7 +173,7 @@ export function NovaMatriz() {
   );
 
   return (
-    <Tela titulo="Nova matriz">
+    <Tela titulo="Nova árvore">
       <p className="passo">
         Passo {passo} de {ORDEM.length}
       </p>
@@ -286,7 +286,7 @@ export function NovaMatriz() {
       {etapa === 'proximas' && (
         <div className="assistente">
           <p className="mensagem alerta">
-            <Icone nome="aviso" tamanho={24} /> Já existe matriz desta espécie perto daqui. Árvores muito próximas podem ser parentes e diminuir a diversidade das
+            <Icone nome="aviso" tamanho={24} /> Já existe árvore cadastrada desta espécie perto daqui. Árvores muito próximas podem ser parentes e diminuir a diversidade das
             sementes.
           </p>
           <ul className="lista">
@@ -296,7 +296,7 @@ export function NovaMatriz() {
               </li>
             ))}
           </ul>
-          <p className="dica">O recomendado é pelo menos {distMin} m entre matrizes da mesma espécie.</p>
+          <p className="dica">O recomendado é pelo menos {distMin} m entre árvores da mesma espécie.</p>
           <button className="botao-principal" onClick={() => setEtapa('fotos')}>
             Cadastrar mesmo assim
           </button>
@@ -435,7 +435,7 @@ export function NovaMatriz() {
           </label>
           {erro && <p className="erro">{erro}</p>}
           <button className="botao-principal" disabled={salvando} onClick={() => void salvar()}>
-            <Icone nome="certo" /> {salvando ? 'Salvando…' : 'Salvar matriz'}
+            <Icone nome="certo" /> {salvando ? 'Salvando…' : 'Salvar árvore'}
           </button>
           {voltar('proprietario')}
         </div>

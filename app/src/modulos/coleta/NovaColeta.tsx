@@ -103,14 +103,14 @@ export function NovaColeta() {
       {String(matriz.codigo)} · {nomes?.get(String(matriz.especie_id)) ?? ''}
     </p>
   ) : especieId ? (
-    <p className="contador">Coleta sem matriz · {nomes?.get(especieId) ?? ''}</p>
+    <p className="contador">Coleta sem árvore cadastrada · {nomes?.get(especieId) ?? ''}</p>
   ) : null;
 
   return (
     <Tela titulo="Nova coleta">
       {etapa === 'matriz' && (
         <div className="assistente">
-          <h2 className="pergunta">De qual matriz?</h2>
+          <h2 className="pergunta">De qual árvore?</h2>
           <Link to="/ler-qr?para=coleta" className="botao-grande">
             <Icone nome="catalogo" tamanho={40} />
             <span>Ler a plaqueta (QR)</span>
@@ -124,10 +124,10 @@ export function NovaColeta() {
           >
             <Icone nome="semente" tamanho={40} />
             <span>
-              Coleta<small className="dica-botao">Sem matriz e sem localização. Também para sementes guardadas antes do app</small>
+              Coleta<small className="dica-botao">Sem árvore cadastrada e sem localização. Também para sementes guardadas antes do app</small>
             </span>
           </button>
-          <input className="campo-busca" type="search" placeholder="Código ou espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar matriz" />
+          <input className="campo-busca" type="search" placeholder="Código ou espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar árvore" />
           {naoAprovadas.length > 0 && (
             <p className="mensagem alerta">
               <Icone nome="aviso" tamanho={20} /> {naoAprovadas.map((m) => String(m.codigo)).join(', ')} está morta, inativa ou foi excluída e não pode receber coleta.
@@ -143,7 +143,7 @@ export function NovaColeta() {
                     setEtapa('quantidade');
                   }}
                 >
-                  <FotoDaLista foto={escolherFoto(fotosMatrizes, [m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da matriz ${String(m.codigo)}`} />
+                  <FotoDaLista foto={escolherFoto(fotosMatrizes, [m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da árvore ${String(m.codigo)}`} />
                   <div>
                     <strong>{String(m.codigo)}</strong>
                     <small>{nomes?.get(String(m.especie_id)) ?? ''}</small>
@@ -152,7 +152,7 @@ export function NovaColeta() {
                 </button>
               </li>
             ))}
-            {!lista.length && <li className="vazio">Nenhuma matriz cadastrada neste viveiro.</li>}
+            {!lista.length && <li className="vazio">Nenhuma árvore cadastrada neste viveiro.</li>}
           </ul>
         </div>
       )}
@@ -160,7 +160,7 @@ export function NovaColeta() {
       {etapa === 'especie' && (
         <div className="assistente">
           <h2 className="pergunta">De qual espécie é a árvore?</h2>
-          <p className="dica">Coleta sem matriz: não precisa de localização. Serve também para sementes que já estavam guardadas no viveiro.</p>
+          <p className="dica">Coleta sem árvore cadastrada: não precisa de localização. Serve também para sementes que já estavam guardadas no viveiro.</p>
           <EscolherEspecie
             aoEscolher={(id) => {
               setEspecieId(id);
@@ -243,8 +243,8 @@ export function NovaColeta() {
         <div className="assistente">
           <h2 className="pergunta">Confira</h2>
           <dl className="ficha">
-            <dt>Matriz</dt>
-            <dd>{matriz ? `${String(matriz.codigo)} · ${nomes?.get(String(matriz.especie_id)) ?? ''}` : `sem matriz cadastrada · ${nomes?.get(String(especieId)) ?? ''}`}</dd>
+            <dt>Árvore</dt>
+            <dd>{matriz ? `${String(matriz.codigo)} · ${nomes?.get(String(matriz.especie_id)) ?? ''}` : `sem árvore cadastrada · ${nomes?.get(String(especieId)) ?? ''}`}</dd>
             <dt>Colhido</dt>
             <dd>
               {quantidade} {UNIDADES.find((u) => u.valor === unidade)?.rotulo.toLowerCase()} de {material === 'fruto' ? 'frutos' : 'sementes'}

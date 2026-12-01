@@ -9,7 +9,7 @@ type Reg = Record<string, unknown> & { id: string };
 
 /** Coleções que o administrador corrige pela tela da lixeira, com o rótulo usado na tela. */
 export const COLECOES_LIXEIRA: { nome: string; rotulo: string }[] = [
-  { nome: 'matriz', rotulo: 'Matrizes' },
+  { nome: 'matriz', rotulo: 'Árvores' },
   { nome: 'coleta', rotulo: 'Coletas' },
   { nome: 'lote_sementes', rotulo: 'Lotes de sementes' },
   { nome: 'lote_mudas', rotulo: 'Lotes de mudas' },

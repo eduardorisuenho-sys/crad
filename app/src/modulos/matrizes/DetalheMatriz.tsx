@@ -42,7 +42,7 @@ export function DetalheMatriz() {
   const [corrigindo, setCorrigindo] = useState(false);
   const [mensagem, setMensagem] = useState('');
 
-  if (m === undefined) return <Tela titulo="Matriz">{null}</Tela>;
+  if (m === undefined) return <Tela titulo="Árvore">{null}</Tela>;
   const codigo = String(m.codigo);
   const proximas = matrizesProximas(m as MatrizResumo, todas as MatrizResumo[], parametro<number>(parametros, 'distancia_min_matrizes_m', viveiroId));
 
@@ -89,10 +89,10 @@ export function DetalheMatriz() {
   }
 
   return (
-    <Tela titulo={`Matriz ${codigo}`}>
+    <Tela titulo={`Árvore ${codigo}`}>
       {params.get('nova') && (
         <p className="mensagem" data-testid="matriz-salva">
-          <Icone nome="certo" tamanho={20} /> Matriz {codigo} salva{naFila ? ' no aparelho. Vai para o servidor quando houver sinal.' : '.'}
+          <Icone nome="certo" tamanho={20} /> Árvore {codigo} salva{naFila ? ' no aparelho. Vai para o servidor quando houver sinal.' : '.'}
         </p>
       )}
       {mensagem && <p className="mensagem">{mensagem}</p>}
@@ -148,7 +148,7 @@ export function DetalheMatriz() {
 
       {proximas.length > 0 && (
         <p className="mensagem alerta nao-imprimir">
-          <Icone nome="aviso" tamanho={20} /> Perto de outra matriz da mesma espécie: {proximas.map((p) => `${p.codigo} (${p.distancia_m} m)`).join(', ')}.
+          <Icone nome="aviso" tamanho={20} /> Perto de outra árvore da mesma espécie: {proximas.map((p) => `${p.codigo} (${p.distancia_m} m)`).join(', ')}.
         </p>
       )}
 
@@ -219,7 +219,7 @@ export function DetalheMatriz() {
       <EditarRegistro
         colecao="matriz"
         registro={m}
-        rotulo="Editar a matriz"
+        rotulo="Editar a árvore"
         podeEditar={!!sessao && (sessao.gestorGeral || pode('cadastrar_matriz', m.viveiro_id) || m.criado_por === sessao.id)}
         campos={[
           { nome: 'especie_id', rotulo: 'Espécie', tipo: 'especie' },

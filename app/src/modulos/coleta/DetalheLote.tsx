@@ -44,7 +44,7 @@ export function DetalheLote() {
       unicas.set(m.id, u);
     });
     const semMatriz = coletas.filter((c) => c && !c.excluido && !c.matriz_id).length;
-    return semMatriz ? [...unicas.values(), { id: '', codigo: 'Árvore sem matriz', coletas: semMatriz }] : [...unicas.values()];
+    return semMatriz ? [...unicas.values(), { id: '', codigo: 'Árvore não cadastrada', coletas: semMatriz }] : [...unicas.values()];
   }, [id]);
   const parametros = useLiveQuery(() => db.colecao('parametro').toArray(), [db]) ?? [];
 
@@ -114,7 +114,7 @@ export function DetalheLote() {
           <strong className="codigo-grande">{String(lote.codigo)}</strong>
           <span>{especie}</span>
           <small>Formado em {new Date(String(lote.data_formacao) + 'T12:00').toLocaleDateString('pt-BR')}</small>
-          <small>{lote.origem === 'estoque_inicial' ? 'Sementes que já estavam no viveiro' : `${origem?.filter((m) => m.id).length ?? 0} matriz(es)`}</small>
+          <small>{lote.origem === 'estoque_inicial' ? 'Sementes que já estavam no viveiro' : `${origem?.filter((m) => m.id).length ?? 0} árvore(s)`}</small>
         </div>
       </section>
       <button className="botao-secundario nao-imprimir" onClick={() => window.print()}>
@@ -168,7 +168,7 @@ export function DetalheLote() {
 
       <section className="cartao nao-imprimir" data-testid="origem-ls">
         <h2>Origem das sementes</h2>
-        {lote.origem === 'estoque_inicial' && <p>{String(lote.observacao_origem || 'Sementes que já estavam no viveiro antes do app (matrizes não registradas).')}</p>}
+        {lote.origem === 'estoque_inicial' && <p>{String(lote.observacao_origem || 'Sementes que já estavam no viveiro antes do app (árvores não registradas).')}</p>}
         <ul className="lista">
           {origem?.map((m) =>
             m.id ? (

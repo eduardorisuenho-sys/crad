@@ -9,24 +9,24 @@ const matrizes = new Map([
 ]);
 
 describe('formação do lote de sementes', () => {
-  it('lote com poucas matrizes passa, mas com alerta de diversidade', () => {
+  it('lote com poucas árvores passa, mas com alerta de diversidade', () => {
     const v = verificarLote('ipe', [{ id: 'c1', matriz_id: 'm1' }, { id: 'c2', matriz_id: 'm2' }, { id: 'c3', matriz_id: 'm1' }], matrizes, new Set(), 12);
     expect(v.bloqueios).toEqual([]);
     expect(v.matrizes).toBe(2);
-    expect(v.alertas[0]).toMatch(/2 matriz\(es\).*pelo menos 12/);
+    expect(v.alertas[0]).toMatch(/2 árvore\(s\).*pelo menos 12/);
     expect(verificarLote('ipe', [{ id: 'c1', matriz_id: 'm1' }, { id: 'c2', matriz_id: 'm2' }], matrizes, new Set(), 2).alertas).toEqual([]);
   });
 
-  it('matriz pendente pode ser usada; bloqueia matriz morta, outra espécie e coleta já usada', () => {
+  it('árvore pendente pode ser usada; bloqueia árvore morta, outra espécie e coleta já usada', () => {
     const v = verificarLote('ipe', [{ id: 'c3', matriz_id: 'm3' }, { id: 'c4', matriz_id: 'm4' }, { id: 'c1', matriz_id: 'm1' }], matrizes, new Set(['c1']), 1);
     expect(v.bloqueios).toEqual([
-      'A matriz MT-0003 está morta, inativa ou foi excluída.',
-      'A matriz MT-0004 é de outra espécie: um lote tem uma espécie só.',
-      'A coleta da matriz MT-0001 já está em outro lote.',
+      'A árvore MT-0003 está morta, inativa ou foi excluída.',
+      'A árvore MT-0004 é de outra espécie: um lote tem uma espécie só.',
+      'A coleta da árvore MT-0001 já está em outro lote.',
     ]);
   });
 
-  it('matriz recém-cadastrada (sem aprovação) já entra no lote', () => {
+  it('árvore recém-cadastrada (sem aprovação) já entra no lote', () => {
     const m = new Map([['m5', { id: 'm5', codigo: 'MT-0005', especie_id: 'ipe', situacao_validacao: 'pendente' }]]);
     expect(verificarLote('ipe', [{ id: 'c5', matriz_id: 'm5' }], m, new Set(), 1).bloqueios).toEqual([]);
   });

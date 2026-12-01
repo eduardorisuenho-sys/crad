@@ -29,7 +29,8 @@ Nomes no menu principal: **Árvores** (as matrizes), **Sementes** (coleta e
 lotes de sementes), **Viveiro**, **Catálogo**, **Mudas** (pedidos, entrega e
 Plantando Água), **Pós-plantio**, **Relatórios**, **Identificar**,
 **Espécies**, **Viveiros** (cadastro dos viveiros). O app não fala em
-“doação”: as mudas ficam **prontas para ir ao campo**.
+“doação”: as mudas ficam **prontas para ir ao campo**. Nas telas, as
+matrizes aparecem como **árvores** (o código continua MT).
 
 **E-mail para quem pediu, depois da retirada das mudas:** quando a retirada
 chega ao servidor, sai um e-mail para quem pediu (pelo **geprh2023@gmail.com**):
@@ -84,17 +85,19 @@ mudas**:
     (opcional) → canteiro opcional;
   - **várias de uma vez**: lista de espécies com a quantidade ao lado;
   - **planilha** (.xlsx ou .csv), com as colunas Espécie (nome popular ou
-    científico), Quantidade, Canteiro e Observação. Há um botão para
+    científico), Quantidade, **Pronta em**, Canteiro e Observação. Em
+    “Pronta em”, vazio = as mudas já estão prontas; ou o dia (dd/mm/aaaa)
+    ou “3 meses”. Há um botão para
     baixar o modelo, e a prévia mostra as linhas com problema antes de gravar.
 - Cada espécie vira um lote **LM-AAAA-I-NNN** (I de inicial), com plaqueta e
   QR. O código definitivo vem do servidor na sincronização.
-- Entram **prontas para doação** (catálogo, pedidos, reservas e retirada). Como são as mais antigas, saem primeiro nas
+- Entram **prontas para ir ao campo** (catálogo, pedidos, reservas e retirada). Como são as mais antigas, saem primeiro nas
   reservas.
-- **Mudas que ainda não estão prontas** (uma espécie por vez → “Ainda
-  não”): quem registra diz quando ficam prontas (daqui a 1, 2, 3 ou 6
+- **Mudas que ainda não estão prontas** (“Ainda não”, em uma espécie por
+  vez e em várias de uma vez; na planilha, a coluna “Pronta em”): quem registra diz quando ficam prontas (daqui a 1, 2, 3 ou 6
   meses, ou um dia escolhido). Até lá o lote fica no viveiro, **fora da
-  doação**, e o app mostra “Pronta para doação em dd/mm/aaaa”. No dia, o
-  servidor coloca o lote **sozinho** como pronto para doação (confere todo
+  catálogo**, e o app mostra “Pronta para ir ao campo em dd/mm/aaaa”. No dia, o
+  servidor coloca o lote **sozinho** como pronto para ir ao campo (confere todo
   dia de madrugada), com registro no histórico do lote e na auditoria.
 - **Toda muda pronta aparece sozinha no catálogo**, de qualquer espécie
   (inclusive as importadas da lista oficial). Não precisa publicar nem

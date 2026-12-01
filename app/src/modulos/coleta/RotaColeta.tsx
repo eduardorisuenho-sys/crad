@@ -88,7 +88,7 @@ export function RotaColeta() {
         <span>{gps ? `GPS ±${gps.precisao_m} m` : 'Procurando o GPS…'}</span>
       </div>
       {proj ? (
-        <svg className="mapa-rota" viewBox={`0 0 ${L} ${A}`} role="img" aria-label="Mapa das matrizes">
+        <svg className="mapa-rota" viewBox={`0 0 ${L} ${A}`} role="img" aria-label="Mapa das árvores">
           <defs>
             <clipPath id="recorte-mapa">
               <rect width={L} height={A} rx={14} />
@@ -150,7 +150,7 @@ export function RotaColeta() {
           )}
         </svg>
       ) : (
-        <p className="vazio">Nenhuma matriz ativa com GPS neste viveiro.</p>
+        <p className="vazio">Nenhuma árvore ativa com GPS neste viveiro.</p>
       )}
       {escolhida ? (
         <section className="cartao rota-escolhida" data-testid="rota-escolhida">
@@ -169,23 +169,23 @@ export function RotaColeta() {
             <Icone nome="plantio" /> Caminho pelas estradas (Google Maps)
           </a>
           <Link to={`/matrizes/${escolhida.m.id}`} className="botao-secundario">
-            <Icone nome="arvore" /> Ficha da matriz
+            <Icone nome="arvore" /> Ficha da árvore
           </Link>
           <button className="botao-secundario" onClick={() => escolher(null)}>
-            Ver todas as matrizes
+            Ver todas as árvores
           </button>
         </section>
       ) : (
         <>
           <p className="dica">
-            <span className="ponto verde" /> fruto maduro nos últimos {DIAS_FRUTO} dias · <span className="ponto azul" /> outras matrizes · <span className="ponto escuro" /> você
+            <span className="ponto verde" /> fruto maduro nos últimos {DIAS_FRUTO} dias · <span className="ponto azul" /> outras árvores · <span className="ponto escuro" /> você
           </p>
-          <p className="pergunta">Toque na matriz para ver a rota até ela</p>
+          <p className="pergunta">Toque na árvore para ver a rota até ela</p>
           <ul className="lista">
             {pontos.map((p) => (
               <li key={p.m.id}>
                 <button className="item-lista botao-lista" onClick={() => escolher(p.m.id)}>
-                  <FotoDaLista foto={escolherFoto(fotosMatrizes, [p.m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da matriz ${String(p.m.codigo)}`} />
+                  <FotoDaLista foto={escolherFoto(fotosMatrizes, [p.m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da árvore ${String(p.m.codigo)}`} />
                   <div>
                     <strong>{String(p.m.codigo)}</strong>
                     <small>{nomes?.get(String(p.m.especie_id)) ?? ''}</small>

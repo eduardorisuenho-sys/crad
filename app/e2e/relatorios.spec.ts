@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { entrarComoGestora, entrarComoSolicitante, PB } from './apoio';
 
-test('gestora vê os indicadores e baixa planilha e mapa sem internet; rastreia uma doação até a matriz', async ({ browser }) => {
+test('gestora vê os indicadores e baixa planilha e mapa sem internet; rastreia uma doação até a árvore', async ({ browser }) => {
   const ctx = await browser.newContext();
   const g = await ctx.newPage();
   await entrarComoGestora(g);
@@ -12,7 +12,7 @@ test('gestora vê os indicadores e baixa planilha e mapa sem internet; rastreia 
   await g.goto('/relatorios');
   await g.getByRole('button', { name: 'Tudo' }).click();
   const cartoes = g.getByTestId('indicadores');
-  await expect(cartoes).toContainText('Matrizes');
+  await expect(cartoes).toContainText('Árvores');
   await expect(cartoes.locator('li', { hasText: 'Mudas entregues' }).locator('strong')).not.toHaveText('0');
 
   await g.getByRole('button', { name: 'Só Plantando Água' }).click();

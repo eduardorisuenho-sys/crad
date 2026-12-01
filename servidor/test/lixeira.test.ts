@@ -35,7 +35,7 @@ describe.skipIf(!temPocketBase)('lixeira e exclusão pelo administrador', () => 
   });
   afterAll(() => s?.parar());
 
-  it('matriz reprovada vai para a lixeira; o administrador restaura ou apaga de vez (com fenologia e fotos)', async () => {
+  it('árvore reprovada vai para a lixeira; o administrador restaura ou apaga de vez (com fenologia e fotos)', async () => {
     const m = gerarId();
     const feno = gerarId();
     const foto = gerarId();
@@ -52,7 +52,7 @@ describe.skipIf(!temPocketBase)('lixeira e exclusão pelo administrador', () => 
     // gestor não vê a lixeira; administrador vê
     expect((await chamar(s, gestor.token, 'GET', '/api/crads/lixeira')).status).toBe(400);
     const lix = (await chamar(s, admin.token, 'GET', '/api/crads/lixeira')).dados.itens;
-    expect(lix.find((i: { id: string }) => i.id === m)).toMatchObject({ colecao: 'matriz', tipo: 'Matrizes' });
+    expect(lix.find((i: { id: string }) => i.id === m)).toMatchObject({ colecao: 'matriz', tipo: 'Árvores' });
 
     // restaurar e excluir de novo
     expect((await chamar(s, admin.token, 'POST', `/api/crads/lixeira/matriz/${m}/restaurar`)).status).toBe(200);
@@ -73,7 +73,7 @@ describe.skipIf(!temPocketBase)('lixeira e exclusão pelo administrador', () => 
     expect(lapides.map((x: { colecao: string; registro: { excluido: boolean } }) => [x.colecao, x.registro.excluido]).sort()).toEqual([['fenologia', true], ['foto', true], ['matriz', true]]);
   });
 
-  it('não apaga de vez o que ainda tem registros ativos ligados (ex.: matriz com coleta)', async () => {
+  it('não apaga de vez o que ainda tem registros ativos ligados (ex.: árvore com coleta)', async () => {
     const m = gerarId();
     await enviar(coletor.token, [
       op({ colecao: 'matriz', registro_id: m, tipo: 'criar', dados: { codigo: 'MT-P-LIX-2', grau_certeza: 'certo', viveiro_id: VIV } }),

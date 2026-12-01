@@ -80,7 +80,7 @@ describe('catálogo público', () => {
 });
 
 describe('rastreio público', () => {
-  it('mostra nº de matrizes e municípios, nunca coordenada, proprietário ou coletor', () => {
+  it('mostra nº de árvores e municípios, nunca coordenada, proprietário ou coletor', () => {
     const r = montarRastreio(
       { id: 'lm', codigo: 'LM-2026-001-A', viveiro_id: 'pal', lote_sementes_id: 'ls', data_semeadura: '2026-03-01', fase_atual: 'pronta' },
       {

@@ -40,11 +40,11 @@ export function ListaMatrizes() {
   // foto do tronco no começo de cada matriz (sem foto, o desenho)
   const fotos = useFotosDe(lista.map((m) => m.id));
   return (
-    <Tela titulo="Matrizes">
+    <Tela titulo="Árvores">
       <div className="acoes">
         {pode('cadastrar_matriz') && (
           <Link to="/matrizes/nova" className="botao-principal">
-            <Icone nome="mais" /> Cadastrar matriz
+            <Icone nome="mais" /> Cadastrar árvore
           </Link>
         )}
         <Link to="/ler-qr" className="botao-secundario" aria-label="Ler QR code">
@@ -65,7 +65,7 @@ export function ListaMatrizes() {
 
       {filtro === 'metas' ? (
         <ul className="lista">
-          <li className="dica">Meta: {meta} matrizes por espécie.</li>
+          <li className="dica">Meta: {meta} árvores por espécie.</li>
           {metas.map((m) => (
             <li key={m.especie_id} className="item-lista">
               <div>
@@ -77,16 +77,16 @@ export function ListaMatrizes() {
               </span>
             </li>
           ))}
-          {!metas.length && <li className="vazio">Nenhuma matriz com espécie definida.</li>}
+          {!metas.length && <li className="vazio">Nenhuma árvore com espécie definida.</li>}
         </ul>
       ) : (
         <>
-          <input className="campo-busca" type="search" placeholder="Código ou espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar matriz" />
+          <input className="campo-busca" type="search" placeholder="Código ou espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar árvore" />
           <ul className="lista">
             {lista.map((m) => (
               <li key={m.id}>
                 <Link to={`/matrizes/${m.id}`} className="item-lista">
-                  <FotoDaLista foto={escolherFoto(fotos, [m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da matriz ${String(m.codigo)}`} />
+                  <FotoDaLista foto={escolherFoto(fotos, [m.id], PARTES_MATRIZ)} icone="arvore" alt={`Tronco da árvore ${String(m.codigo)}`} />
                   <div>
                     <strong>{String(m.codigo)}</strong>
                     <small>{m.especie_id ? nome(m.especie_id) : 'a identificar'}</small>
@@ -95,7 +95,7 @@ export function ListaMatrizes() {
                 </Link>
               </li>
             ))}
-            {!lista.length && <li className="vazio">Nenhuma matriz aqui.</li>}
+            {!lista.length && <li className="vazio">Nenhuma árvore aqui.</li>}
           </ul>
         </>
       )}

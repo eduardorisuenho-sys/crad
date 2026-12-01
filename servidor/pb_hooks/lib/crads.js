@@ -122,7 +122,7 @@ Autorizo vistorias t\xE9cnicas para verifica\xE7\xE3o do plantio e sobreviv\xEAn
 
 Assumo total responsabilidade civil e administrativa por descumprimento deste compromisso, sujeitando-me \xE0s san\xE7\xF5es previstas na Lei Federal n\xBA 9.605/1998 (Crimes Ambientais), C\xF3digo Florestal (Lei n\xBA 12.651/2012) e legisla\xE7\xF5es estaduais aplic\xE1veis.
 
-As mudas n\xE3o poder\xE3o ser comercializadas, doadas ou destinadas a outros fins.
+As mudas n\xE3o poder\xE3o ser comercializadas ou destinadas a outros fins.
 
 Declaro estar ciente de que fornecer informa\xE7\xF5es falsas ou n\xE3o cumprir este compromisso configura falsidade ideol\xF3gica (art. 299 do C\xF3digo Penal) e sujeita a perdas de benef\xEDcios futuros.
 
@@ -567,14 +567,14 @@ function nomesCampos(c) {
 }
 var PARAMETROS_PADRAO = {
   termo_compromisso: { valor: TERMO_COMPROMISSO_PADRAO, descricao: "Termo de compromisso e declara\xE7\xE3o que quem pede mudas aceita (s\xF3 o administrador muda)" },
-  meta_matrizes_por_especie: { valor: 12, descricao: "Meta de matrizes por esp\xE9cie" },
-  min_matrizes_por_lote: { valor: 12, descricao: "M\xEDnimo de matrizes num lote de sementes antes do alerta de diversidade" },
-  distancia_min_matrizes_m: { valor: 100, descricao: "Dist\xE2ncia m\xEDnima entre matrizes da mesma esp\xE9cie (metros)" },
+  meta_matrizes_por_especie: { valor: 12, descricao: "Meta de \xE1rvores por esp\xE9cie" },
+  min_matrizes_por_lote: { valor: 12, descricao: "M\xEDnimo de \xE1rvores num lote de sementes antes do alerta de diversidade" },
+  distancia_min_matrizes_m: { valor: 100, descricao: "Dist\xE2ncia m\xEDnima entre \xE1rvores da mesma esp\xE9cie (metros)" },
   prazo_retirada_dias: { valor: 30, descricao: "Dias para retirar as mudas depois da aprova\xE7\xE3o" },
   endereco_app: { valor: "https://crad.geprh2023.workers.dev", descricao: "Endere\xE7o do app (vai no e-mail para quem retirou as mudas)" },
   perfis_aprovadores: { valor: ["gestor"], descricao: "Perfis que podem aprovar pedidos de mudas" },
   dias_sessao_offline: { valor: 30, descricao: "Dias que o aparelho pode ficar sem entrar na internet antes de pedir login de novo" },
-  fotos_obrigatorias_matriz: { valor: ["arvore", "folha"], descricao: "Fotos que o coletor precisa tirar para salvar a matriz" },
+  fotos_obrigatorias_matriz: { valor: ["arvore", "folha"], descricao: "Fotos que o coletor precisa tirar para salvar a \xE1rvore" },
   precisao_gps_maxima_m: { valor: 30, descricao: "Precis\xE3o do GPS (metros) a partir da qual o app aceita o ponto sem perguntar" },
   aviso_validade_sementes_dias: { valor: 60, descricao: "Avisar quando faltar este n\xFAmero de dias para a validade de um lote de sementes" },
   distancia_max_foto_plantio_m: { valor: 500, descricao: "Fotos do plantio mais longe que isto (metros) ficam marcadas para confer\xEAncia" },
@@ -660,9 +660,9 @@ function ehProvisorio(codigo) {
 
 // ../dominio/src/permissoes.ts
 var FUNCIONALIDADES = [
-  { chave: "cadastrar_matriz", grupo: "Matrizes", rotulo: "Cadastrar matriz e rota de campo", padrao: ["coletor", "gestor"], escrita: ["matriz", "rota_campo"] },
-  { chave: "fenologia", grupo: "Matrizes", rotulo: "Registrar flor e fruto", padrao: ["coletor", "viveirista", "gestor"], escrita: ["fenologia"] },
-  { chave: "validar_matriz", grupo: "Matrizes", rotulo: "Confirmar ou corrigir a esp\xE9cie da matriz", padrao: ["gestor"] },
+  { chave: "cadastrar_matriz", grupo: "\xC1rvores", rotulo: "Cadastrar \xE1rvore e rota de campo", padrao: ["coletor", "gestor"], escrita: ["matriz", "rota_campo"] },
+  { chave: "fenologia", grupo: "\xC1rvores", rotulo: "Registrar flor e fruto", padrao: ["coletor", "viveirista", "gestor"], escrita: ["fenologia"] },
+  { chave: "validar_matriz", grupo: "\xC1rvores", rotulo: "Confirmar ou corrigir a esp\xE9cie da \xE1rvore", padrao: ["gestor"] },
   { chave: "registrar_coleta", grupo: "Coleta e sementes", rotulo: "Registrar coleta de sementes", padrao: ["coletor", "viveirista", "gestor"], escrita: ["coleta"] },
   { chave: "lotes_sementes", grupo: "Coleta e sementes", rotulo: "Formar lotes e guardar sementes", padrao: ["viveirista", "gestor"], escrita: ["lote_sementes", "lote_sementes_coleta", "movimento_sementes", "endereco_armazenamento"] },
   { chave: "producao", grupo: "Viveiro", rotulo: "Semear e cuidar das mudas", padrao: ["viveirista", "gestor"], escrita: ["lote_mudas", "evento_lote_mudas", "movimento_estoque_mudas"] },
@@ -817,7 +817,7 @@ function soSolicitante(ctx, reg) {
 function violacaoRegra(col, antes, depois, ctx) {
   var _a, _b;
   if (col.nome === "matriz" && mudou(antes, depois, "situacao_validacao") && !(antes === null && depois.situacao_validacao === "pendente")) {
-    if (!temPermissao(ctx, "validar_matriz", depois.viveiro_id)) return "Voc\xEA n\xE3o tem permiss\xE3o para aprovar matrizes.";
+    if (!temPermissao(ctx, "validar_matriz", depois.viveiro_id)) return "Voc\xEA n\xE3o tem permiss\xE3o para aprovar \xE1rvores.";
   }
   if (col.nome === "monitoramento" && depois.tipo === "vistoria" && mudou(antes, depois, "tipo")) {
     if (!temPermissao(ctx, "vistoria", depois.viveiro_id)) return "Voc\xEA n\xE3o tem permiss\xE3o para registrar vistoria.";
@@ -830,7 +830,7 @@ function violacaoRegra(col, antes, depois, ctx) {
       if (!antes && !depois.lote_sementes_id) return "Informe o lote de sementes da semeadura.";
     }
   }
-  if (col.nome === "coleta" && !depois.matriz_id && !depois.especie_id) return "Informe a matriz ou, se a \xE1rvore n\xE3o tem matriz cadastrada, a esp\xE9cie.";
+  if (col.nome === "coleta" && !depois.matriz_id && !depois.especie_id) return "Informe a \xE1rvore cadastrada ou, se ela n\xE3o foi cadastrada, a esp\xE9cie.";
   if (col.nome === "movimento_estoque_mudas") {
     const tarefa = !antes && depois.tipo === "entrada" && depois.referencia === "estoque inicial" ? "estoque_inicial" : depois.tipo === "saida_doacao" ? "retirada" : depois.tipo === "ajuste_inventario" ? "inventario" : "producao";
     if (!temPermissao(ctx, tarefa, depois.viveiro_id) && !temPermissao(ctx, "producao", depois.viveiro_id)) return "Voc\xEA n\xE3o tem permiss\xE3o para este movimento de mudas.";
@@ -1520,7 +1520,7 @@ function lotesParaLiberar(lotes, hoje) {
 
 // ../dominio/src/lixeira.ts
 var COLECOES_LIXEIRA = [
-  { nome: "matriz", rotulo: "Matrizes" },
+  { nome: "matriz", rotulo: "\xC1rvores" },
   { nome: "coleta", rotulo: "Coletas" },
   { nome: "lote_sementes", rotulo: "Lotes de sementes" },
   { nome: "lote_mudas", rotulo: "Lotes de mudas" },
