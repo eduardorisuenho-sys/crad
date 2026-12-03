@@ -20,7 +20,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(aviso).toContainText('As mudas do CRAD são para plantar em Área de Preservação Permanente (APP)');
   await expect(aviso.getByRole('img', { name: /beira do rio/ })).toBeVisible();
   if (process.env.CRADS_FOTO_AVISO) await s.screenshot({ path: process.env.CRADS_FOTO_AVISO, fullPage: true });
-  await aviso.getByRole('button', { name: 'Entendi: vou plantar em APP' }).click();
+  await aviso.getByRole('button', { name: 'Vou plantar em APP' }).click();
   // um viveiro só no catálogo: vai direto para as mudas
   await s.getByLabel(`Quantidade de ${ESPECIE}`).fill('200');
   await s.getByRole('button', { name: /Continuar/ }).click();

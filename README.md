@@ -419,8 +419,7 @@ O que o Módulo 5 entrega:
   - **mudas só para Área de Preservação Permanente (APP)**: os CRADs são
     instrumento da Gerência de Revitalização de Bacias Hidrográficas. O
     pedido começa com a tela “Mudas para beira de rio e nascente” (com um
-    desenho e o botão “Entendi: vou plantar em APP”; no balcão, “A pessoa
-    vai plantar em APP”). A finalidade é só de APP — margem de rio ou
+    desenho e o botão “Vou plantar em APP”). A finalidade é só de APP — margem de rio ou
     córrego, nascente ou olho d'água, lago ou represa, vereda (pode marcar
     mais de uma) — e o termo de compromisso traz a declaração de plantio em
     APP (Lei nº 12.651/2012). O app confia na declaração (não há conferência

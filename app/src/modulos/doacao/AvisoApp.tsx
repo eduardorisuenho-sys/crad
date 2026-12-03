@@ -35,7 +35,7 @@ function DesenhoApp() {
   );
 }
 
-export function AvisoApp({ equipe, aoContinuar }: { equipe: boolean; aoContinuar: () => void }) {
+export function AvisoApp({ aoContinuar }: { equipe?: boolean; aoContinuar: () => void }) {
   return (
     <div className="assistente" data-testid="aviso-app">
       <h2 className="pergunta">Mudas para beira de rio e nascente</h2>
@@ -43,10 +43,8 @@ export function AvisoApp({ equipe, aoContinuar }: { equipe: boolean; aoContinuar
       <p>
         As mudas do CRAD são para plantar em <strong>Área de Preservação Permanente (APP)</strong>: na <strong>beira de rio, córrego, lago ou represa</strong>, em volta de <strong>nascente ou olho d'água</strong>, ou em <strong>vereda</strong>.
       </p>
-      <p className="dica">Os CRADs são da Gerência de Revitalização de Bacias Hidrográficas: o plantio protege a água.</p>
-      <p className="dica">{equipe ? 'Leia para quem está pedindo. Ao pedir, a pessoa declara que vai plantar em APP.' : 'Ao pedir, você declara que vai plantar em APP.'}</p>
       <button type="button" className="botao-principal" onClick={aoContinuar}>
-        <Icone nome="certo" /> {equipe ? 'A pessoa vai plantar em APP' : 'Entendi: vou plantar em APP'}
+        <Icone nome="certo" /> Vou plantar em APP
       </button>
     </div>
   );
