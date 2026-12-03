@@ -55,6 +55,7 @@ __export(crads_exports, {
   contextoDe: () => contextoDe,
   criarConta: () => criarConta,
   enviar: () => enviar,
+  enviarEmailDoacaoAgora: () => enviarEmailDoacaoAgora,
   enviarEmailsPendentes: () => enviarEmailsPendentes,
   enviosPush: () => enviosPush,
   equipe: () => equipe,
@@ -62,6 +63,7 @@ __export(crads_exports, {
   equipeRemover: () => equipeRemover,
   equipeResponder: () => equipeResponder,
   especiePublica: () => especiePublica,
+  estadoEmailDoacao: () => estadoEmailDoacao,
   eu: () => eu,
   exigirPermissaoEspecies: () => exigirPermissaoEspecies,
   expirarPrazos: () => expirarPrazos,
@@ -102,6 +104,8 @@ COMPROMETIDO(A), eu me responsabilizo por:
 
 Utilizar as mudas nativas solicitadas ([ESP\xC9CIES E QUANTITATIVO]) EXCLUSIVAMENTE no plantio indicado nas coordenadas [COORDENADAS UTM/DECIMAIS] e \xE1rea de [\xC1REA TOTAL], conforme justificativa e metodologia descritas.
 
+Declaro que o plantio ser\xE1 em \xC1rea de Preserva\xE7\xE3o Permanente (margem de curso d'\xE1gua e/ou entorno de nascente), conforme a Lei n\xBA 12.651/2012.
+
 Realizar o plantio conforme boas pr\xE1ticas silviculturais, garantindo preparo adequado do solo, espa\xE7amento correto e prote\xE7\xE3o inicial das mudas.
 
 Monitorar e manter as mudas por 12 (doze) meses ap\xF3s o plantio, controle de pragas, capina e prote\xE7\xE3o contra inc\xEAndios e pastejo.
@@ -127,6 +131,11 @@ As mudas n\xE3o poder\xE3o ser comercializadas ou destinadas a outros fins.
 Declaro estar ciente de que fornecer informa\xE7\xF5es falsas ou n\xE3o cumprir este compromisso configura falsidade ideol\xF3gica (art. 299 do C\xF3digo Penal) e sujeita a perdas de benef\xEDcios futuros.
 
 Palmas/TO, [DATA]`;
+var CLAUSULA_APP = "\nDeclaro que o plantio ser\xE1 em \xC1rea de Preserva\xE7\xE3o Permanente (margem de curso d'\xE1gua e/ou entorno de nascente), conforme a Lei n\xBA 12.651/2012.\n";
+var TERMOS_ANTERIORES = [
+  TERMO_COMPROMISSO_PADRAO.replace(CLAUSULA_APP, ""),
+  TERMO_COMPROMISSO_PADRAO.replace(CLAUSULA_APP, "").replace("comercializadas ou destinadas", "comercializadas, doadas ou destinadas")
+];
 
 // ../dominio/src/esquema.ts
 var t = (nome, obrigatorio = false) => ({ nome, tipo: "texto", obrigatorio });
@@ -1672,6 +1681,7 @@ function emailRetirada(d2) {
     ...d2.recebedor ? [["Quem recebeu", d2.recebedor]] : []
   ];
   const comoFazer = `No app CRAD, abra P\xF3s-plantio, toque no pedido ${d2.codigo} e registre o plantio com fotos.`;
+  const lembreteApp = "Lembramos que as mudas devem ser plantadas em \xC1rea de Preserva\xE7\xE3o Permanente (beira de rio, c\xF3rrego, lago ou represa, nascente ou vereda), como declarado no termo de compromisso.";
   const [saudacao, corpo, agradecimento, despedida] = TEXTO_EMAIL_RETIRADA;
   const p = (t2) => `<p style="margin:0 0 12px">${t2}</p>`;
   const html = [
@@ -1686,6 +1696,7 @@ function emailRetirada(d2) {
     ...d2.itens.map((i) => `<tr><td>${escapar(i.especie)}</td><td align="right">${i.quantidade}</td></tr>`),
     `<tr><td><b>Total</b></td><td align="right"><b>${total}</b></td></tr>`,
     `</table>`,
+    p(escapar(lembreteApp)),
     p(`<b>Como enviar as fotos do plantio:</b> ${escapar(comoFazer)} <a href="${escapar(d2.linkApp)}" style="color:#259ad4">Abrir o app CRAD</a>`),
     d2.comTermo ? p("Segue anexo o termo de entrega das mudas.") : "",
     p(escapar(agradecimento)),
@@ -1703,6 +1714,8 @@ function emailRetirada(d2) {
     "Mudas entregues:",
     ...d2.itens.map((i) => `- ${i.especie}: ${i.quantidade}`),
     `Total: ${total}`,
+    "",
+    lembreteApp,
     "",
     `Como enviar as fotos do plantio: ${comoFazer} ${d2.linkApp}`,
     ...d2.comTermo ? ["", "Segue anexo o termo de entrega das mudas."] : [],
@@ -1904,7 +1917,7 @@ function enviar(app, auth, corpo) {
         if (col && d2.gravar) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
-          if (op.colecao === "retirada" && !atual && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
+          if (op.colecao === "retirada" && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
         }
         if (d2.auditoria) {
           auditar(tx, {
@@ -2939,7 +2952,7 @@ function mandarEmail(app, para, conteudo, logo, anexos = []) {
     fsys.close();
   }
 }
-function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "") {
+function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar = false) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i;
   const r2 = { enviados: 0, dispensados: 0, sem_email: 0, falhas: 0, aguardando: 0 };
   const fila = app.findRecordsByFilter("email_fila", soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'", "created", 50, 0, { r: soRetirada });
@@ -2974,11 +2987,11 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "") {
     }
     const termo = ret.getString("termo_pdf");
     const criada = new Date(String(ret.getString("created")).replace(" ", "T")).getTime();
-    if (new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
+    if (!forcar && new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
       marcar("cancelado", { erro: "Retirada com mais de 15 dias: o e-mail n\xE3o foi mandado." });
       continue;
     }
-    if (!termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
+    if (!forcar && !termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
       r2.aguardando++;
       continue;
     }
@@ -3051,4 +3064,70 @@ function testarEmail(app, auth) {
   const logo = logomarcaEmBytes(app);
   mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
   return { ok: true, para };
+}
+var ROTULO_EMAIL = {
+  sem_retirada: "O pedido ainda n\xE3o tem a retirada registrada no servidor.",
+  sem_registro: "Esta retirada n\xE3o entrou na fila de e-mail (foi registrada antes da atualiza\xE7\xE3o do servidor). Toque em \u201CEnviar o e-mail agora\u201D.",
+  aguardando: "Na fila: sai em at\xE9 5 minutos (espera o termo em PDF chegar do aparelho por at\xE9 6 horas).",
+  enviado: "E-mail enviado.",
+  sem_email: "Quem pediu n\xE3o tem e-mail registrado. Escreva o e-mail e toque em \u201CEnviar o e-mail agora\u201D.",
+  dispensado: "Plantando \xC1gua: este pedido n\xE3o recebe o e-mail (n\xE3o precisa comprovar o plantio).",
+  cancelado: "N\xE3o foi mandado.",
+  falhou: "O envio falhou v\xE1rias vezes."
+};
+var mascarar = (e) => e.replace(/^(.{2}).*(@.*)$/, "$1***$2");
+function retiradaDoPedido(app, doacaoId) {
+  var _a;
+  return (_a = app.findRecordsByFilter("retirada", "doacao_id = {:d} && excluido = false", "-created", 1, 0, { d: doacaoId })[0]) != null ? _a : null;
+}
+function estadoEmailDoacao(app, auth, id) {
+  var _a;
+  const ctx = contextoDe(app, auth);
+  const rec = buscar(app, "doacao", id);
+  if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
+  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id"))) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para ver o e-mail deste pedido.");
+  const ret = retiradaDoPedido(app, id);
+  const configurado = mailerConfigurado(app);
+  if (!ret) return { situacao: "sem_retirada", texto: ROTULO_EMAIL.sem_retirada, configurado };
+  const item = app.findRecordsByFilter("email_fila", "retirada_id = {:r}", "", 1, 0, { r: ret.id })[0];
+  if (!item) return { situacao: "sem_registro", texto: ROTULO_EMAIL.sem_registro, configurado };
+  const situacao = item.getString("situacao");
+  const para = item.getString("para");
+  const erro = item.getString("erro");
+  return {
+    situacao,
+    texto: [(_a = ROTULO_EMAIL[situacao]) != null ? _a : situacao, situacao !== "enviado" && erro ? `Motivo: ${erro}` : ""].filter(Boolean).join(" "),
+    para: para ? ctx.gestorGeral ? para : mascarar(para) : "",
+    enviado_em: item.getString("enviado_em"),
+    tentativas: item.getInt("tentativas"),
+    configurado
+  };
+}
+function enviarEmailDoacaoAgora(app, auth, id, corpo) {
+  var _a, _b;
+  const ctx = contextoDe(app, auth);
+  const rec = buscar(app, "doacao", id);
+  if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
+  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id"))) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para mandar o e-mail deste pedido.");
+  if (marcadaNoPrograma(todos(app, "doacao_programa_historico"), id, PROGRAMA_SEM_COMPROVACAO)) throw new Error(ROTULO_EMAIL.dispensado);
+  if (!mailerConfigurado(app)) throw new Error("O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
+  const ret = retiradaDoPedido(app, id);
+  if (!ret) throw new Error(ROTULO_EMAIL.sem_retirada);
+  const email = String((_a = corpo.email) != null ? _a : "").trim();
+  if (email) {
+    if (!emailValido(email)) throw new Error("Confira o e-mail.");
+    const pessoaId = rec.getString("solicitante_pessoa_id");
+    const dp = app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p} && excluido = false", "-created", 1, 0, { p: pessoaId })[0];
+    const base = dp ? paraObjeto(colecao("dados_pessoais"), dp) : { id: novoId(), versao: 0, excluido: false, criado_por: ctx.id, criado_no_aparelho_em: hojeISO(), pessoa_id: pessoaId };
+    gravar(app, colecao("dados_pessoais"), __spreadProps(__spreadValues({}, base), { email, versao: Number((_b = base.versao) != null ? _b : 0) + 1, atualizado_por: ctx.id }));
+  }
+  enfileirarEmailRetirada(app, paraObjeto(colecao("retirada"), ret));
+  const item = app.findRecordsByFilter("email_fila", "retirada_id = {:r}", "", 1, 0, { r: ret.id })[0];
+  item.set("situacao", "aguardando");
+  item.set("tentativas", 0);
+  item.set("erro", "");
+  app.save(item);
+  auditar(app, { colecao: "doacao", registro_id: id, acao: "reenviar_email", antes: null, depois: { email_informado: !!email }, usuario_id: ctx.id });
+  enviarEmailsPendentes(app, hojeISO(), ret.id, true);
+  return estadoEmailDoacao(app, auth, id);
 }

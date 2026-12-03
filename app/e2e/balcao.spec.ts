@@ -100,6 +100,10 @@ test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho; quem 
   expect(texto).toContain(`${ESPECIE}: 1`);
   expect(texto).toContain('Gestora');
   expect(m.bruto).toMatch(new RegExp(`filename="?termo-${codigo}\\.pdf`));
+  // na ficha do pedido, a equipe vê que o e-mail saiu (e para quem)
+  await page.reload();
+  await expect(page.getByTestId('situacao-email')).toContainText('E-mail enviado. Para contato@meliponativa.org.br', { timeout: 20_000 });
+  await expect(page.getByTestId('email-retirada').getByRole('button', { name: 'Enviar o e-mail agora' })).toHaveCount(0);
   await configurar({ enabled: false });
   await smtp.parar();
 });

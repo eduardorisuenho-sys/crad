@@ -276,7 +276,8 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
           const salvo = gravar(tx, col, d.gravar);
           d.resultado.registro = paraObjeto(col, salvo);
           // retirada registrada: o e-mail para quem pediu entra na fila (sai quando o termo em PDF chegar)
-          if (op.colecao === 'retirada' && !atual && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
+          // (também quando a retirada é completada ou refeita: o registro já existia)
+          if (op.colecao === 'retirada' && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
         }
         if (d.auditoria) {
           auditar(tx, {
@@ -1493,7 +1494,8 @@ function mandarEmail(app: App, para: string, conteudo: { assunto: string; html: 
  * Manda os e-mails da fila (a cada 5 minutos e quando o termo em PDF chega).
  * Plantando Água não recebe; sem e-mail de quem pediu, fica registrado.
  */
-export function enviarEmailsPendentes(app: App, agora = hojeISO(), soRetirada = '') {
+/** `forcar`: pedido pela equipe na ficha (não espera o termo e vale para retirada antiga). */
+export function enviarEmailsPendentes(app: App, agora = hojeISO(), soRetirada = '', forcar = false) {
   const r = { enviados: 0, dispensados: 0, sem_email: 0, falhas: 0, aguardando: 0 };
   const fila = app.findRecordsByFilter('email_fila', soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'", 'created', 50, 0, { r: soRetirada });
   for (const item of fila) {
@@ -1528,11 +1530,11 @@ export function enviarEmailsPendentes(app: App, agora = hojeISO(), soRetirada = 
     }
     const termo = ret.getString('termo_pdf');
     const criada = new Date(String(ret.getString('created')).replace(' ', 'T')).getTime();
-    if (new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
+    if (!forcar && new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
       marcar('cancelado', { erro: 'Retirada com mais de 15 dias: o e-mail não foi mandado.' });
       continue;
     }
-    if (!termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
+    if (!forcar && !termo && new Date(agora).getTime() - criada < ESPERA_TERMO_MS) {
       r.aguardando++;
       continue;
     }
@@ -1603,4 +1605,83 @@ export function testarEmail(app: App, auth: RecordPB): { ok: boolean; para: stri
   const logo = logomarcaEmBytes(app);
   mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
   return { ok: true, para };
+}
+
+// ---------------------------------------------------------------------------
+// e-mail da retirada, na ficha do pedido (equipe): ver como está e mandar agora
+
+const ROTULO_EMAIL: Record<string, string> = {
+  sem_retirada: 'O pedido ainda não tem a retirada registrada no servidor.',
+  sem_registro: 'Esta retirada não entrou na fila de e-mail (foi registrada antes da atualização do servidor). Toque em “Enviar o e-mail agora”.',
+  aguardando: 'Na fila: sai em até 5 minutos (espera o termo em PDF chegar do aparelho por até 6 horas).',
+  enviado: 'E-mail enviado.',
+  sem_email: 'Quem pediu não tem e-mail registrado. Escreva o e-mail e toque em “Enviar o e-mail agora”.',
+  dispensado: 'Plantando Água: este pedido não recebe o e-mail (não precisa comprovar o plantio).',
+  cancelado: 'Não foi mandado.',
+  falhou: 'O envio falhou várias vezes.',
+};
+
+/** e-mail pela metade (LGPD): quem não é gestor vê só o começo e o domínio */
+const mascarar = (e: string) => e.replace(/^(.{2}).*(@.*)$/, '$1***$2');
+
+function retiradaDoPedido(app: App, doacaoId: string): RecordPB | null {
+  return app.findRecordsByFilter('retirada', 'doacao_id = {:d} && excluido = false', '-created', 1, 0, { d: doacaoId })[0] ?? null;
+}
+
+/** GET /api/crads/doacao/{id}/email — como está o e-mail da retirada deste pedido. */
+export function estadoEmailDoacao(app: App, auth: RecordPB, id: string) {
+  const ctx = contextoDe(app, auth);
+  const rec = buscar(app, 'doacao', id);
+  if (!rec || rec.getBool('excluido')) throw new Error('Pedido não encontrado.');
+  if (!temPermissao(ctx, 'retirada', rec.getString('viveiro_id'))) throw new Error('Você não tem permissão para ver o e-mail deste pedido.');
+  const ret = retiradaDoPedido(app, id);
+  const configurado = mailerConfigurado(app);
+  if (!ret) return { situacao: 'sem_retirada', texto: ROTULO_EMAIL.sem_retirada, configurado };
+  const item = app.findRecordsByFilter('email_fila', 'retirada_id = {:r}', '', 1, 0, { r: ret.id })[0];
+  if (!item) return { situacao: 'sem_registro', texto: ROTULO_EMAIL.sem_registro, configurado };
+  const situacao = item.getString('situacao');
+  const para = item.getString('para');
+  const erro = item.getString('erro');
+  return {
+    situacao,
+    texto: [ROTULO_EMAIL[situacao] ?? situacao, situacao !== 'enviado' && erro ? `Motivo: ${erro}` : ''].filter(Boolean).join(' '),
+    para: para ? (ctx.gestorGeral ? para : mascarar(para)) : '',
+    enviado_em: item.getString('enviado_em'),
+    tentativas: item.getInt('tentativas'),
+    configurado,
+  };
+}
+
+/**
+ * POST /api/crads/doacao/{id}/email/enviar — a equipe manda agora (retirada
+ * antiga, sem e-mail, ou que falhou). Pode informar o e-mail de quem pediu
+ * (fica com o CPF e o telefone, que só o gestor vê). Plantando Água não recebe.
+ */
+export function enviarEmailDoacaoAgora(app: App, auth: RecordPB, id: string, corpo: { email?: string }) {
+  const ctx = contextoDe(app, auth);
+  const rec = buscar(app, 'doacao', id);
+  if (!rec || rec.getBool('excluido')) throw new Error('Pedido não encontrado.');
+  if (!temPermissao(ctx, 'retirada', rec.getString('viveiro_id'))) throw new Error('Você não tem permissão para mandar o e-mail deste pedido.');
+  if (marcadaNoPrograma(todos(app, 'doacao_programa_historico'), id, PROGRAMA_SEM_COMPROVACAO)) throw new Error(ROTULO_EMAIL.dispensado);
+  if (!mailerConfigurado(app)) throw new Error('O envio de e-mail ainda não está configurado no servidor (Settings → Mail settings).');
+  const ret = retiradaDoPedido(app, id);
+  if (!ret) throw new Error(ROTULO_EMAIL.sem_retirada);
+  const email = String(corpo.email ?? '').trim();
+  if (email) {
+    if (!emailValido(email)) throw new Error('Confira o e-mail.');
+    const pessoaId = rec.getString('solicitante_pessoa_id');
+    const dp = app.findRecordsByFilter('dados_pessoais', 'pessoa_id = {:p} && excluido = false', '-created', 1, 0, { p: pessoaId })[0];
+    const base = dp ? paraObjeto(colecao('dados_pessoais'), dp) : { id: novoId(), versao: 0, excluido: false, criado_por: ctx.id, criado_no_aparelho_em: hojeISO(), pessoa_id: pessoaId };
+    gravar(app, colecao('dados_pessoais'), { ...base, email, versao: Number(base.versao ?? 0) + 1, atualizado_por: ctx.id });
+  }
+  enfileirarEmailRetirada(app, paraObjeto(colecao('retirada'), ret));
+  const item = app.findRecordsByFilter('email_fila', 'retirada_id = {:r}', '', 1, 0, { r: ret.id })[0];
+  // de novo: volta para a fila e tenta já
+  item.set('situacao', 'aguardando');
+  item.set('tentativas', 0);
+  item.set('erro', '');
+  app.save(item);
+  auditar(app, { colecao: 'doacao', registro_id: id, acao: 'reenviar_email', antes: null, depois: { email_informado: !!email }, usuario_id: ctx.id });
+  enviarEmailsPendentes(app, hojeISO(), ret.id, true);
+  return estadoEmailDoacao(app, auth, id);
 }

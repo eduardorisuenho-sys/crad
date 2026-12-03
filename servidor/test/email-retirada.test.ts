@@ -161,4 +161,52 @@ describe.skipIf(!temPocketBase)('e-mail para quem pediu, depois da retirada', ()
     expect(m.bruto).not.toMatch(/termo-DO-2026-706\.pdf/);
     expect(textoDoEmail(m.bruto)).not.toContain('Segue anexo');
   });
+
+  it('na ficha do pedido: a equipe vê como está o e-mail e manda agora (retirada antiga, fora da fila)', async () => {
+    // retirada gravada direto, como as de antes da atualização do servidor: não entrou na fila
+    const pessoa = await criar('pessoa', { nome: 'Maria' });
+    const d = await criar('doacao', { codigo: 'DO-2026-708', solicitante_pessoa_id: pessoa.id, solicitante_usuario_id: sol.id, situacao: 'retirada', viveiro_id: VIV, versao: 1 });
+    await criar('doacao_item', { doacao_id: d.id, especie_id: ESP, qtd_pedida: 3, qtd_aprovada: 3, qtd_entregue: 3, viveiro_id: VIV, versao: 1 });
+    await criar('retirada', { doacao_id: d.id, data: '2026-10-01', recebedor_nome: 'Maria', viveiro_id: VIV, versao: 1 });
+    const estado = (await chamar(s, viveirista.token, 'GET', `/api/crads/doacao/${d.id}/email`)).dados;
+    expect(estado).toMatchObject({ situacao: 'sem_registro', configurado: true });
+    expect(estado.texto).toMatch(/não entrou na fila/);
+    // quem pediu não vê
+    expect((await chamar(s, sol.token, 'GET', `/api/crads/doacao/${d.id}/email`)).status).toBe(400);
+    const antes = smtp.mensagens.length;
+    const r = (await chamar(s, viveirista.token, 'POST', `/api/crads/doacao/${d.id}/email/enviar`, {})).dados;
+    expect(r).toMatchObject({ situacao: 'enviado', para: 'ma***@exemplo.com.br' });
+    expect(smtp.mensagens.length).toBe(antes + 1);
+    expect(textoDoEmail(smtp.mensagens[smtp.mensagens.length - 1].bruto)).toContain('Pedido: DO-2026-708');
+  });
+
+  it('sem e-mail: a equipe escreve o e-mail na ficha e manda; Plantando Água não recebe', async () => {
+    const pessoa = await criar('pessoa', { nome: 'Sem E-mail Ainda' });
+    const { doacao, retirada } = await retirar('DO-2026-709', { pessoa: pessoa.id });
+    await anexarTermo(retirada);
+    await expect.poll(async () => (await fila(retirada)).situacao).toBe('sem_email');
+    expect((await chamar(s, viveirista.token, 'GET', `/api/crads/doacao/${doacao}/email`)).dados.texto).toMatch(/^Quem pediu não tem e-mail registrado/);
+    expect((await chamar(s, viveirista.token, 'POST', `/api/crads/doacao/${doacao}/email/enviar`, { email: 'errado@' })).dados.message).toBe('Confira o e-mail.');
+    const r = (await chamar(s, gestor.token, 'POST', `/api/crads/doacao/${doacao}/email/enviar`, { email: 'ana@exemplo.org' })).dados;
+    expect(r).toMatchObject({ situacao: 'enviado', para: 'ana@exemplo.org' });
+    expect(smtp.mensagens[smtp.mensagens.length - 1].para).toEqual(['ana@exemplo.org']);
+    const dp = (await chamar(s, s.admin, 'GET', `/api/collections/dados_pessoais/records?filter=${encodeURIComponent(`pessoa_id='${pessoa.id}'`)}`)).dados.items;
+    expect(dp[0].email).toBe('ana@exemplo.org');
+
+    const p2 = await criar('pessoa', { nome: 'Maria' });
+    const d2 = await criar('doacao', { codigo: 'DO-2026-710', solicitante_pessoa_id: p2.id, solicitante_usuario_id: sol.id, situacao: 'retirada', viveiro_id: VIV, versao: 1 });
+    await criar('doacao_programa_historico', { doacao_id: d2.id, programa_id: 'plantandoagua01', acao: 'marcou', viveiro_id: VIV });
+    await criar('retirada', { doacao_id: d2.id, data: '2026-11-30', viveiro_id: VIV, versao: 1 });
+    expect((await chamar(s, viveirista.token, 'POST', `/api/crads/doacao/${d2.id}/email/enviar`, {})).dados.message).toMatch(/^Plantando Água/);
+  });
+
+  it('retirada completada depois (o registro já existia): também entra na fila', async () => {
+    const pessoa = await criar('pessoa', { nome: 'Maria' });
+    const d = await criar('doacao', { codigo: 'DO-2026-711', solicitante_pessoa_id: pessoa.id, solicitante_usuario_id: sol.id, situacao: 'aprovada', viveiro_id: VIV, versao: 1 });
+    const ret = await criar('retirada', { doacao_id: d.id, data: '2026-11-30', viveiro_id: VIV, versao: 1 });
+    expect(await fila(ret.id)).toBeUndefined();
+    const r = await enviar(viveirista.token, [op({ colecao: 'retirada', registro_id: ret.id, tipo: 'atualizar', base_versao: 1, base: { recebedor_nome: '' }, dados: { recebedor_nome: 'Maria da Silva' } })]);
+    expect(r.dados.resultados[0].status, JSON.stringify(r.dados)).toBe('aplicada');
+    expect((await fila(ret.id)).situacao).toBe('aguardando');
+  });
 });

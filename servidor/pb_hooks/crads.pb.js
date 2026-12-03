@@ -146,6 +146,24 @@ routerAdd("POST", "/api/crads/manutencao/emails", (e) => {
   return e.json(200, crads.enviarEmailsPendentes($app, agora || undefined));
 }, $apis.requireSuperuserAuth());
 
+routerAdd("GET", "/api/crads/doacao/{id}/email", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.estadoEmailDoacao($app, e.auth, e.request.pathValue("id")));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/doacao/{id}/email/enviar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.enviarEmailDoacaoAgora($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
 routerAdd("GET", "/api/crads/minha-assinatura", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {

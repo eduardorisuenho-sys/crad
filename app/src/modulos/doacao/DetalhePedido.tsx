@@ -9,6 +9,7 @@ import { useApp } from '../../contexto';
 import { nomesEspecies } from '../coleta/dados';
 import { BotaoPlantandoAgua } from './BotaoPlantandoAgua';
 import { CombinarRetirada } from './CombinarRetirada';
+import { EmailRetirada } from './EmailRetirada';
 import { BotaoPdf } from '../../componentes/BotaoPdf';
 import { gerarFichasPdf } from '../catalogo/fichasPdf';
 import { servidorPublico } from '../catalogo/api';
@@ -318,6 +319,8 @@ export function DetalhePedido() {
           </button>
         )}
       </div>
+
+      {situacao === 'retirada' && pode('retirada', doacao.viveiro_id) && doacao.versao !== 0 && <EmailRetirada doacaoId={doacao.id} />}
 
       {situacao === 'retirada' && (
         <Link to={plantio ? `/pos-plantio/${plantio.id}` : `/pos-plantio/novo/${doacao.id}`} className="botao-secundario">

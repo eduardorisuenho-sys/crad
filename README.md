@@ -52,6 +52,16 @@ chega ao servidor, sai um e-mail para quem pediu (pelo **geprh2023@gmail.com**):
   não manda retirada com mais de 15 dias, e cada envio fica na auditoria. O
   e-mail não leva CPF, CNPJ nem telefone.
 
+- **Na ficha do pedido retirado** (equipe do viveiro, com internet), o
+  quadro **“E-mail para quem pediu”** mostra se o e-mail saiu (para quem e
+  quando) ou o motivo: ainda na fila, sem e-mail de quem pediu, Plantando
+  Água, retirada de antes da atualização do servidor, falha do Gmail. O
+  botão **“Enviar o e-mail agora”** manda na hora (não espera o termo e vale
+  para retirada antiga); sem e-mail, dá para escrever o e-mail ali (fica com
+  o CPF e o telefone, que só o gestor vê). Quem não é gestor vê o e-mail pela
+  metade.
+- Retirada completada ou refeita (o registro já existia) também entra na fila.
+
 Ligar o Gmail (uma vez, pelo administrador; a senha fica só no servidor):
 
 1. Na conta geprh2023@gmail.com, ative a **Verificação em duas etapas** e
