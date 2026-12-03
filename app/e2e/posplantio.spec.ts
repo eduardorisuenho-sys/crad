@@ -97,6 +97,6 @@ test('com o plantio registrado com fotos, o pedido DO-2026-901 deixa de travar p
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
   await page.goto('/doacao/novo');
   // pode ainda haver outros pedidos retirados nos testes anteriores; o 901 já não aparece
-  await expect(page.getByRole('heading', { name: /Primeiro, mostre o plantio|De qual viveiro\?|Quais mudas e quantas\?/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Primeiro, mostre o plantio|Mudas para beira de rio e nascente/ })).toBeVisible();
   await expect(page.getByText('DO-2026-901')).toHaveCount(0);
 });

@@ -90,6 +90,7 @@ export function emailRetirada(d: DadosEmailRetirada): { assunto: string; html: s
     ...(d.recebedor ? ([['Quem recebeu', d.recebedor]] as [string, string][]) : []),
   ];
   const comoFazer = `No app CRAD, abra Pós-plantio, toque no pedido ${d.codigo} e registre o plantio com fotos.`;
+  const lembreteApp = 'Lembramos que as mudas devem ser plantadas em Área de Preservação Permanente (beira de rio, córrego, lago ou represa, nascente ou vereda), como declarado no termo de compromisso.';
   const [saudacao, corpo, agradecimento, despedida] = TEXTO_EMAIL_RETIRADA;
 
   const p = (t: string) => `<p style="margin:0 0 12px">${t}</p>`;
@@ -105,6 +106,7 @@ export function emailRetirada(d: DadosEmailRetirada): { assunto: string; html: s
     ...d.itens.map((i) => `<tr><td>${escapar(i.especie)}</td><td align="right">${i.quantidade}</td></tr>`),
     `<tr><td><b>Total</b></td><td align="right"><b>${total}</b></td></tr>`,
     `</table>`,
+    p(escapar(lembreteApp)),
     p(`<b>Como enviar as fotos do plantio:</b> ${escapar(comoFazer)} <a href="${escapar(d.linkApp)}" style="color:#259ad4">Abrir o app CRAD</a>`),
     d.comTermo ? p('Segue anexo o termo de entrega das mudas.') : '',
     p(escapar(agradecimento)),
@@ -123,6 +125,8 @@ export function emailRetirada(d: DadosEmailRetirada): { assunto: string; html: s
     'Mudas entregues:',
     ...d.itens.map((i) => `- ${i.especie}: ${i.quantidade}`),
     `Total: ${total}`,
+    '',
+    lembreteApp,
     '',
     `Como enviar as fotos do plantio: ${comoFazer} ${d.linkApp}`,
     ...(d.comTermo ? ['', 'Segue anexo o termo de entrega das mudas.'] : []),

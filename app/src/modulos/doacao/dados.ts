@@ -19,7 +19,14 @@ export const ROTULO_SITUACAO: Record<string, string> = {
   cancelada: 'cancelado',
 };
 
-export const FINALIDADES = ['Beira de rio ou nascente', 'Recuperar área degradada', 'Reserva legal', 'Arborização urbana', 'Escola ou quintal', 'Sistema agroflorestal', 'Outra'];
+/**
+ * Onde as mudas vão ser plantadas: só Área de Preservação Permanente (APP),
+ * porque os CRADs são da Gerência de Revitalização de Bacias Hidrográficas.
+ * Pode escolher mais de uma (ficam juntas, separadas por "; ").
+ */
+export const FINALIDADES = ['Margem de rio ou córrego', "Nascente ou olho d'água", 'Lago ou represa', 'Vereda'];
+export const SEPARADOR_FINALIDADE = '; ';
+export const finalidadesDe = (v: string) => v.split(SEPARADOR_FINALIDADE).map((x) => x.trim()).filter(Boolean);
 
 const ativos = (rs: Registro[]) => rs.filter((r) => !r.excluido);
 

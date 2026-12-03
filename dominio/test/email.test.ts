@@ -39,6 +39,7 @@ describe('e-mail depois da retirada', () => {
     expect(e.texto).toContain('Total: 25');
     expect(e.texto).toContain('No app CRAD, abra Pós-plantio, toque no pedido DO-2026-123 e registre o plantio com fotos. https://crad.geprh2023.workers.dev');
     expect(e.texto).toContain('Segue anexo o termo de entrega das mudas.');
+    expect(e.texto).toContain('Lembramos que as mudas devem ser plantadas em Área de Preservação Permanente (beira de rio, córrego, lago ou represa, nascente ou vereda), como declarado no termo de compromisso.');
   });
 
   it('assinatura de quem registrou a retirada, com a logomarca e o site', () => {

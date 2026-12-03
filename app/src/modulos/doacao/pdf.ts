@@ -1,4 +1,5 @@
 import { logomarcaNoPdf } from '../../plataforma/logomarca';
+import { FINALIDADES, finalidadesDe } from './dados';
 /**
  * PDFs do Módulo 5, gerados no próprio aparelho (funcionam sem internet):
  * solicitação de mudas (o próprio documento do pedido, não precisa de ofício)
@@ -138,7 +139,7 @@ export function textoSolicitacao(d: Pick<DadosPdf, 'solicitante' | 'instituicao'
   const onde = [d.local, d.municipio].filter(Boolean).join(', ');
   return (
     `Eu, ${quem} solicito ao Centro de Recuperação de Áreas Degradadas (CRAD)${d.viveiro ? `, ${d.viveiro},` : ''} o fornecimento das mudas nativas relacionadas acima` +
-    `${d.finalidade ? `, para ${d.finalidade.toLowerCase()}` : ''}${onde ? `, no local: ${onde}` : ''}. ` +
+    `${d.finalidade ? (finalidadesDe(d.finalidade).every((f) => FINALIDADES.includes(f)) ? `, para plantio em Área de Preservação Permanente (${finalidadesDe(d.finalidade).join(' e ').toLowerCase()})` : `, para ${d.finalidade.toLowerCase()}`) : ''}${onde ? `, no local: ${onde}` : ''}. ` +
     'Comprometo-me a plantar e cuidar das mudas no local informado e a informar o plantio e o acompanhamento quando solicitado. ' +
     'Declaro estar ciente de que a quantidade fornecida depende da análise do órgão ambiental e do estoque disponível no momento da aprovação.'
   );

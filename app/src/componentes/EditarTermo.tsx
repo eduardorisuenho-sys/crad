@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { TERMO_COMPROMISSO_PADRAO } from '@crads/dominio';
+import { TERMO_COMPROMISSO_PADRAO, termoEmVigor } from '@crads/dominio';
 import { useApp } from '../contexto';
 import { Icone } from './Icone';
 
@@ -15,10 +15,10 @@ export function EditarTermo() {
   const [texto, setTexto] = useState<string | null>(null);
   const [msg, setMsg] = useState('');
   useEffect(() => {
-    if (texto === null && atual !== undefined) setTexto(String(atual?.valor ?? TERMO_COMPROMISSO_PADRAO));
+    if (texto === null && atual !== undefined) setTexto(termoEmVigor(atual?.valor));
   }, [atual, texto]);
   // ainda carregando do aparelho
-  const valor = texto ?? String(atual?.valor ?? TERMO_COMPROMISSO_PADRAO);
+  const valor = texto ?? termoEmVigor(atual?.valor);
 
   async function salvar(novo: string) {
     setMsg('');

@@ -32,9 +32,11 @@ test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho; quem 
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
   const antes = await noCatalogo(ESPECIE);
   await page.goto('/doacao/novo');
+  // primeiro o aviso: as mudas são para plantar em APP
+  await page.getByTestId('aviso-app').getByRole('button').click();
   await page.getByLabel(`Quantidade de ${ESPECIE}`).fill('1');
   await page.getByRole('button', { name: /Continuar/ }).click();
-  await page.getByRole('button', { name: 'Reserva legal' }).click();
+  await page.getByRole('button', { name: 'Margem de rio ou córrego' }).click();
   await page.getByLabel('Município').fill('Palmas');
   await page.getByLabel('Endereço ou como chegar').fill('Sítio Boa Vista');
   await page.getByLabel('Área aproximada (hectares)').fill('0,5');

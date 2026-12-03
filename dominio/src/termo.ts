@@ -15,6 +15,8 @@ COMPROMETIDO(A), eu me responsabilizo por:
 
 Utilizar as mudas nativas solicitadas ([ESPÉCIES E QUANTITATIVO]) EXCLUSIVAMENTE no plantio indicado nas coordenadas [COORDENADAS UTM/DECIMAIS] e área de [ÁREA TOTAL], conforme justificativa e metodologia descritas.
 
+Declaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.
+
 Realizar o plantio conforme boas práticas silviculturais, garantindo preparo adequado do solo, espaçamento correto e proteção inicial das mudas.
 
 Monitorar e manter as mudas por 12 (doze) meses após o plantio, controle de pragas, capina e proteção contra incêndios e pastejo.
@@ -40,6 +42,25 @@ As mudas não poderão ser comercializadas ou destinadas a outros fins.
 Declaro estar ciente de que fornecer informações falsas ou não cumprir este compromisso configura falsidade ideológica (art. 299 do Código Penal) e sujeita a perdas de benefícios futuros.
 
 Palmas/TO, [DATA]`;
+
+const CLAUSULA_APP = "\nDeclaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.\n";
+
+/** Textos-padrão de antes (sem a cláusula de APP; antes, também com "doadas"). */
+const TERMOS_ANTERIORES = [
+  TERMO_COMPROMISSO_PADRAO.replace(CLAUSULA_APP, ''),
+  TERMO_COMPROMISSO_PADRAO.replace(CLAUSULA_APP, '').replace('comercializadas ou destinadas', 'comercializadas, doadas ou destinadas'),
+];
+
+/**
+ * O termo que vale agora: o que o administrador escreveu ou, se ele nunca
+ * mudou (o texto guardado é um padrão antigo), o padrão atual, com a
+ * declaração de plantio em APP.
+ */
+export function termoEmVigor(guardado: unknown): string {
+  const t = typeof guardado === 'string' ? guardado : '';
+  if (!t.trim() || TERMOS_ANTERIORES.includes(t)) return TERMO_COMPROMISSO_PADRAO;
+  return t;
+}
 
 export interface DadosTermo {
   nome?: string;

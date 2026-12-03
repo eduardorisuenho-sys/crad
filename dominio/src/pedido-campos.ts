@@ -38,7 +38,7 @@ export interface CamposPlantio {
 
 export function faltaNoPlantio(p: CamposPlantio): string[] {
   const f: string[] = [];
-  if (!p.finalidade.trim()) f.push('Escolha para quê são as mudas.');
+  if (!p.finalidade.trim()) f.push('Escolha em qual Área de Preservação Permanente vai plantar (beira de rio, nascente…).');
   if (!p.municipio.trim()) f.push('Escreva o município.');
   if (!p.local.trim()) f.push('Escreva o endereço ou como chegar.');
   if (p.area === null || !Number.isFinite(p.area) || p.area <= 0) f.push('Escreva a área aproximada em hectares (ex.: 0,5).');

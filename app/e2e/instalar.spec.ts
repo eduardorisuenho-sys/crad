@@ -9,6 +9,7 @@ test('botão "Baixar o app" na entrada leva à instalação, mesmo sem login', a
   // Sem o aviso de instalação do navegador (como neste teste), abre o passo a passo.
   await expect(page).toHaveURL(/\/instalar$/);
   await expect(page.getByRole('heading', { name: 'Baixar o CRAD' })).toBeVisible();
+  await expect(page.getByTestId('aviso-app-instalar')).toContainText('As mudas são para plantar em beira de rio, córrego, lago e nascente (Área de Preservação Permanente).');
 });
 
 test('o link do WhatsApp abre a página de baixar: o passo a passo do aparelho vem primeiro', async ({ browser }) => {

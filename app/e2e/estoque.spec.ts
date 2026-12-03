@@ -117,13 +117,15 @@ test('mudas que já estavam no viveiro: foto, aparecem sozinhas no catálogo, pe
   const s = await cs.newPage();
   await entrarComoSolicitante(s);
   await s.goto('/doacao/novo');
+  // primeiro o aviso: as mudas são para plantar em APP
+  await s.getByTestId('aviso-app').getByRole('button').click();
   // sem limite por espécie, mas nunca mais do que o estoque
   await s.getByLabel('Quantidade de Árvore-do-estoque').fill('41');
   await s.getByRole('button', { name: /Continuar/ }).click();
   await expect(s.getByText('Há 40 mudas de Árvore-do-estoque disponíveis.')).toBeVisible();
   await s.getByLabel('Quantidade de Árvore-do-estoque').fill('10');
   await s.getByRole('button', { name: 'Continuar (10 mudas)' }).click();
-  await s.getByRole('button', { name: 'Escola ou quintal' }).click();
+  await s.getByRole('button', { name: "Nascente ou olho d'água" }).click();
   await s.getByLabel('Município').fill('Palmas');
   await s.getByLabel('Endereço ou como chegar').fill('Sítio Boa Vista');
   await s.getByLabel('Área aproximada (hectares)').fill('0,5');

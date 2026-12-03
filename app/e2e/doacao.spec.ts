@@ -15,13 +15,27 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await entrarComoSolicitante(s);
   await abrirModulo(s, 'Mudas');
   await s.getByRole('link', { name: 'Pedir mudas' }).click();
+  // primeiro o aviso: as mudas são para plantar em APP (beira de rio, nascente…)
+  const aviso = s.getByTestId('aviso-app');
+  await expect(aviso).toContainText('As mudas do CRAD são para plantar em Área de Preservação Permanente (APP)');
+  await expect(aviso.getByRole('img', { name: /beira do rio/ })).toBeVisible();
+  if (process.env.CRADS_FOTO_AVISO) await s.screenshot({ path: process.env.CRADS_FOTO_AVISO, fullPage: true });
+  await aviso.getByRole('button', { name: 'Entendi: vou plantar em APP' }).click();
   // um viveiro só no catálogo: vai direto para as mudas
   await s.getByLabel(`Quantidade de ${ESPECIE}`).fill('200');
   await s.getByRole('button', { name: /Continuar/ }).click();
   await expect(s.getByText(`Há 100 mudas de ${ESPECIE} disponíveis.`)).toBeVisible();
   await s.getByLabel(`Quantidade de ${ESPECIE}`).fill('30');
   await s.getByRole('button', { name: 'Continuar (30 mudas)' }).click();
-  await s.getByRole('button', { name: 'Beira de rio ou nascente' }).click();
+  // só Área de Preservação Permanente; sem escolher, não passa; pode marcar mais de uma
+  await s.getByLabel('Município').fill('Palmas');
+  await s.getByLabel('Endereço ou como chegar').fill('Sítio Boa Vista');
+  await s.getByLabel('Área aproximada (hectares)').fill('0,5');
+  await s.getByRole('button', { name: 'Continuar' }).click();
+  await expect(s.getByTestId('faltas')).toContainText('Escolha em qual Área de Preservação Permanente vai plantar (beira de rio, nascente…).');
+  await expect(s.getByTestId('finalidade').getByRole('button')).toHaveText(['Margem de rio ou córrego', "Nascente ou olho d'água", 'Lago ou represa', 'Vereda']);
+  await s.getByRole('button', { name: 'Margem de rio ou córrego' }).click();
+  await s.getByRole('button', { name: "Nascente ou olho d'água" }).click();
   await s.getByLabel('Município').fill('Palmas');
   await s.getByLabel('Endereço ou como chegar').fill('Sítio Boa Vista');
   await s.getByLabel('Área aproximada (hectares)').fill('0,5');
@@ -45,6 +59,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(texto).toContainText('Eu, Solicitante Teste, declaro');
   await expect(texto).toContainText(`(${ESPECIE}: 30; total 30 mudas)`);
   await expect(texto).toContainText('NATURATINS');
+  await expect(texto).toContainText("Declaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.");
   if (process.env.CRADS_FOTO_TERMO) await s.screenshot({ path: process.env.CRADS_FOTO_TERMO, fullPage: true });
   await termo.getByLabel('Li e aceito o termo de compromisso e declaração').check();
   await s.getByRole('button', { name: 'Enviar pedido' }).click();
@@ -170,9 +185,11 @@ test('o administrador muda o texto do termo e os próximos pedidos usam o novo',
   const s = await cs.newPage();
   await entrarComoSolicitante(s);
   await s.goto('/doacao/novo');
+  // primeiro o aviso: as mudas são para plantar em APP
+  await s.getByTestId('aviso-app').getByRole('button').click();
   await s.getByLabel(`Quantidade de ${ESPECIE}`).fill('2');
   await s.getByRole('button', { name: /Continuar/ }).click();
-  await s.getByRole('button', { name: 'Escola ou quintal' }).click();
+  await s.getByRole('button', { name: "Nascente ou olho d'água" }).click();
   await s.getByLabel('Município').fill('Palmas');
   await s.getByLabel('Endereço ou como chegar').fill('Sítio Boa Vista');
   await s.getByLabel('Área aproximada (hectares)').fill('0,5');

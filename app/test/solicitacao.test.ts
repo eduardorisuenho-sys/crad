@@ -12,4 +12,9 @@ describe('solicitação de mudas (substitui o ofício)', () => {
   it('sem instituição nem local, o texto continua correto', () => {
     expect(textoSolicitacao({ solicitante: 'João', viveiro: '' })).toMatch(/^Eu, João solicito ao Centro de Recuperação de Áreas Degradadas \(CRAD\) o fornecimento das mudas/);
   });
+  it('finalidade de APP: diz que o plantio é em Área de Preservação Permanente', () => {
+    expect(textoSolicitacao({ solicitante: 'João', viveiro: '', finalidade: "Margem de rio ou córrego; Nascente ou olho d'água" })).toContain("para plantio em Área de Preservação Permanente (margem de rio ou córrego e nascente ou olho d'água)");
+    // pedido antigo, com finalidade de antes
+    expect(textoSolicitacao({ solicitante: 'João', viveiro: '', finalidade: 'Escola ou quintal' })).toContain(', para escola ou quintal');
+  });
 });

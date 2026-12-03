@@ -19,8 +19,10 @@ test.use({ actionTimeout: 20_000 });
 const NOVA = 'Árvore-do-circuito';
 const IMPORTADA = 'Árvore-importada-do-circuito';
 
-async function pedir(s: Page, itens: [string, number][], finalidade = 'Escola ou quintal') {
+async function pedir(s: Page, itens: [string, number][], finalidade = "Nascente ou olho d'água") {
   await s.goto('/doacao/novo');
+  // primeiro o aviso: as mudas são para plantar em APP
+  await s.getByTestId('aviso-app').getByRole('button').click();
   for (const [nome, q] of itens) await s.getByLabel(`Quantidade de ${nome}`).fill(String(q));
   await s.getByRole('button', { name: /Continuar/ }).click();
   await s.getByRole('button', { name: finalidade }).click();
@@ -154,13 +156,15 @@ test('circuito completo: da semente ao plantio, com casos simples e difíceis', 
   const s = await cs.newPage();
   await entrarComoSolicitante(s);
   await s.goto('/doacao/novo');
+  // primeiro o aviso: as mudas são para plantar em APP
+  await s.getByTestId('aviso-app').getByRole('button').click();
   // não há limite por espécie, só o estoque: pedir mais do que há é bloqueado
   await s.getByLabel(`Quantidade de ${NOVA}`).fill('86');
   await s.getByRole('button', { name: /Continuar/ }).click();
   await expect(s.getByText(`Há 85 mudas de ${NOVA} disponíveis.`)).toBeVisible();
   const pedidoA = await pedir(s, [[NOVA, 30], [IMPORTADA, 20]]);
   // e um segundo pedido, que vai ser recusado
-  const pedidoB = await pedir(s, [[IMPORTADA, 5]], 'Beira de rio ou nascente');
+  const pedidoB = await pedir(s, [[IMPORTADA, 5]], 'Margem de rio ou córrego');
   await expect.poll(async () => (await lerDoServidor('doacao')).filter((d) => [pedidoA, pedidoB].includes(String(d.codigo))).length, { timeout: 20_000 }).toBe(2);
 
   // ---- 7. gestora: recusa sem motivo é bloqueada; recusa com motivo; aprova o outro em parte

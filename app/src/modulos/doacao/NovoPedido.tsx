@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
-import { bloqueiosPedido, faltaNaPessoa, faltaNoPlantio, parametro, preencherTermo } from '@crads/dominio';
+import { bloqueiosPedido, faltaNaPessoa, faltaNoPlantio, parametro, preencherTermo, termoEmVigor } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -17,15 +17,17 @@ import { listaMunicipios, municipioDoNome, municipioDoPonto } from '../municipio
 import { IconeAgua } from './BotaoPlantandoAgua';
 import { consultarComprovacao, type Consulta } from './comprovacao';
 import { useLogomarca } from '../../plataforma/logomarca';
-import { disponivelLocal, disponivelPublico, FINALIDADES, marcarPrograma } from './dados';
+import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
+import { AvisoApp } from './AvisoApp';
 
-type Etapa = 'viveiro' | 'mudas' | 'plantio' | 'pessoa' | 'conferir';
+type Etapa = 'aviso' | 'viveiro' | 'mudas' | 'plantio' | 'pessoa' | 'conferir';
 
 export function NovoPedido() {
   const { db, repo, perfis, sessao, viveiroId } = useApp();
   const navegar = useNavigate();
   const equipe = perfis.includes('viveirista') || perfis.includes('gestor');
-  const [etapa, setEtapa] = useState<Etapa>(equipe ? 'mudas' : 'viveiro');
+  // primeiro o aviso: as mudas são para plantar em APP (beira de rio, nascente…)
+  const [etapa, setEtapa] = useState<Etapa>('aviso');
   const [viveiro, setViveiro] = useState<string | undefined>(equipe ? viveiroId : undefined);
   const [quantidades, setQuantidades] = useState<Record<string, string>>({});
   const [plantio, setPlantio] = useState({ finalidade: '', municipio: '', local: '', area: '', lat: null as number | null, lon: null as number | null });
@@ -64,7 +66,8 @@ export function NovoPedido() {
         setPublico(p);
         if (p.viveiros.length === 1) {
           setViveiro(p.viveiros[0].id);
-          setEtapa('mudas');
+          // depois do aviso: um viveiro só, vai direto para as mudas
+          setEtapa((e) => (e === 'viveiro' ? 'mudas' : e));
         }
       })
       .catch((e) => setErroCatalogo((e as Error).message));
@@ -79,7 +82,7 @@ export function NovoPedido() {
   const itens = useMemo(() => Object.entries(quantidades).map(([especie_id, q]) => ({ especie_id, quantidade: lerNumero(q) ?? 0 })).filter((i) => i.quantidade > 0), [quantidades]);
   const total = itens.reduce((s, i) => s + i.quantidade, 0);
   const hoje = new Date().toLocaleDateString('sv-SE');
-  const termo = preencherTermo(parametro<string>(parametros, 'termo_compromisso'), {
+  const termo = preencherTermo(termoEmVigor(parametro<string>(parametros, 'termo_compromisso')), {
     nome: pessoa.nome,
     itens: itens.map((i) => ({ especie: nomes?.get(i.especie_id) ?? i.especie_id, quantidade: i.quantidade })),
     lat: plantio.lat,
@@ -150,6 +153,8 @@ export function NovoPedido() {
         </div>
       ) : (
         <>
+      {etapa === 'aviso' && <AvisoApp equipe={equipe} aoContinuar={() => setEtapa(equipe || (publico?.viveiros.length === 1 && viveiro) ? 'mudas' : 'viveiro')} />}
+
       {etapa === 'viveiro' && (
         <div className="assistente">
           <h2 className="pergunta">De qual viveiro?</h2>
@@ -233,13 +238,23 @@ export function NovoPedido() {
           }}
         >
           <h2 className="pergunta">Onde vão ser plantadas?</h2>
-          <fieldset className="meses">
-            <legend>Para quê</legend>
-            {FINALIDADES.map((f) => (
-              <button type="button" key={f} className={`chip ${plantio.finalidade === f ? 'ativo' : ''}`} onClick={() => setPlantio({ ...plantio, finalidade: f })}>
-                {f}
-              </button>
-            ))}
+          <fieldset className="meses" data-testid="finalidade">
+            <legend>Em qual Área de Preservação Permanente? (pode marcar mais de uma)</legend>
+            {FINALIDADES.map((f) => {
+              const marcadas = finalidadesDe(plantio.finalidade);
+              const ativa = marcadas.includes(f);
+              return (
+                <button
+                  type="button"
+                  key={f}
+                  className={`chip ${ativa ? 'ativo' : ''}`}
+                  aria-pressed={ativa}
+                  onClick={() => setPlantio({ ...plantio, finalidade: FINALIDADES.filter((x) => (x === f ? !ativa : marcadas.includes(x))).join(SEPARADOR_FINALIDADE) })}
+                >
+                  {f}
+                </button>
+              );
+            })}
           </fieldset>
           <label>
             Município

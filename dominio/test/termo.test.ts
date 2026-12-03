@@ -35,3 +35,15 @@ describe('termo de compromisso e declaração', () => {
     expect(t).toBe('não informadas (local: Sítio Boa Vista) · não informada · ______________________________');
   });
 });
+
+describe('termo em vigor: declaração de plantio em APP', () => {
+  it('o padrão traz a declaração; o padrão antigo guardado vira o atual; o texto do administrador fica', async () => {
+    const { termoEmVigor, TERMO_COMPROMISSO_PADRAO: padrao } = await import('../src/termo');
+    expect(padrao).toContain("Declaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.");
+    const antigo = padrao.replace("\nDeclaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.\n", '');
+    expect(termoEmVigor(antigo)).toBe(padrao);
+    expect(termoEmVigor(antigo.replace('comercializadas ou destinadas', 'comercializadas, doadas ou destinadas'))).toBe(padrao);
+    expect(termoEmVigor(undefined)).toBe(padrao);
+    expect(termoEmVigor('TERMO DO VIVEIRO X')).toBe('TERMO DO VIVEIRO X');
+  });
+});

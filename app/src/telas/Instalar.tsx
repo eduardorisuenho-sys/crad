@@ -65,6 +65,7 @@ export function Instalar() {
         <small>Centro de Recuperação de Áreas Degradadas</small>
       </div>
       <p className="dica centro">Mudas nativas do Tocantins, da árvore ao plantio. Funciona sem internet.</p>
+      <p className="dica centro" data-testid="aviso-app-instalar">As mudas são para plantar em <strong>beira de rio, córrego, lago e nascente</strong> (Área de Preservação Permanente).</p>
 
       {instalado ? (
         <div className="mensagem">

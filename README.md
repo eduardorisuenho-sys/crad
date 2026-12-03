@@ -406,6 +406,16 @@ O que o Módulo 6 entrega (tudo funciona sem internet):
 O que o Módulo 5 entrega:
 
 - **Pedido de mudas**, uma coisa por tela, inclusive sem internet:
+  - **mudas só para Área de Preservação Permanente (APP)**: os CRADs são
+    instrumento da Gerência de Revitalização de Bacias Hidrográficas. O
+    pedido começa com a tela “Mudas para beira de rio e nascente” (com um
+    desenho e o botão “Entendi: vou plantar em APP”; no balcão, “A pessoa
+    vai plantar em APP”). A finalidade é só de APP — margem de rio ou
+    córrego, nascente ou olho d'água, lago ou represa, vereda (pode marcar
+    mais de uma) — e o termo de compromisso traz a declaração de plantio em
+    APP (Lei nº 12.651/2012). O app confia na declaração (não há conferência
+    por mapa). O aviso também aparece no catálogo, na página de baixar o
+    app e no e-mail depois da retirada;
   - **todos os campos são obrigatórios**: finalidade, município, endereço,
     área (hectares), nome completo, instituição (ou “particular”), CPF ou
     CNPJ (conferido pelos dígitos) e telefone com DDD. Falta algo, a tela

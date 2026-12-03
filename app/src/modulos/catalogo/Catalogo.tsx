@@ -64,7 +64,7 @@ export function Catalogo() {
 
   return (
     <Pagina titulo="Catálogo de mudas">
-      <p className="dica">Mudas nativas prontas para ir ao campo. A quantidade já desconta as mudas reservadas para pedidos aprovados.</p>
+      <p className="dica">Mudas nativas prontas para ir ao campo, para plantar em <strong>beira de rio, córrego, lago e nascente</strong> (Área de Preservação Permanente). A quantidade já desconta as mudas reservadas para pedidos aprovados.</p>
       {guardado && (
         <p className="mensagem alerta">
           <Icone nome="semSinal" tamanho={20} /> Sem internet: mostrando o catálogo de {new Date(guardado).toLocaleString('pt-BR')}.
