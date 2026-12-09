@@ -523,7 +523,7 @@ O que o Módulo 3 entrega (tudo funciona sem internet):
 - **Transferência entre viveiros** (sementes e mudas), em **Sementes → Outros viveiros** e **Viveiro → Outros viveiros**:
   - o viveirista **vê o que os outros viveiros têm** (lotes, gramas, mudas disponíveis) e o **telefone/WhatsApp** de cada um, para combinar;
   - **Pedir**: quem precisa pede um lote do outro viveiro, com quantidade e mensagem;
-  - **Enviar**: o viveiro de origem registra o envio (do pedido ou direto da ficha do lote, em "Enviar para outro viveiro"). **Um passo só:** o saldo sai do lote e já nasce um **lote novo** no outro viveiro, ligado ao de origem (validade, germinação e rastreio até as árvores seguem junto). O outro viveiro não precisa aceitar nem confirmar: recebe só o aviso;
+  - **Enviar, sem pedido** (só a transferência do material): em **"Transferir para outro viveiro"**, a parte "Enviar daqui" lista os lotes do viveiro; também dá pela ficha do lote ("Enviar para outro viveiro") ou respondendo a um pedido. Sementes em **kg, g ou unidades**, à escolha. **Um passo só:** o saldo sai do lote e já nasce um **lote novo** no outro viveiro, ligado ao de origem (validade, germinação e rastreio até as árvores seguem junto). O outro viveiro não precisa aceitar nem confirmar: recebe só o aviso;
   - recusar (com motivo) e cancelar; avisos e número vermelho para quem tem algo a fazer; tudo na auditoria;
   - precisa de internet (os dois viveiros mexem no mesmo registro);
   - **Equilíbrio dos bancos de sementes**: tabela espécie × viveiro, o que falta em cada um e onde sobra; PDF e planilha.

@@ -519,3 +519,4 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .manual p { margin: 0; color: var(--azul-escuro); }
 .manual .guardado { display: flex; gap: 4px; align-items: center; }
 .link.perigo { color: var(--azul-escuro); align-self: flex-start; }
+.campo-com-unidade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
