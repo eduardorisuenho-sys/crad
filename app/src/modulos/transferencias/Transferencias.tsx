@@ -1,20 +1,26 @@
 /**
- * Transferências entre viveiros: o que espera o meu viveiro (pedidos para
- * enviar, envios para receber), o que os outros viveiros têm (para pedir, com
- * o telefone para conversar) e o histórico.
+ * Transferências entre viveiros: enviar daqui para outro viveiro (sem pedido),
+ * ver o que os outros viveiros têm (com o telefone para conversar), comparar e
+ * o histórico.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router-dom';
-import { descreverQuantidade, fmtG, normalizarBusca, numBR, ROTULO_TRANSFERENCIA, transferenciasPendentes, type Registro, type SituacaoTransferencia, type TipoTransferencia } from '@crads/dominio';
+import { descreverMaterial, descreverQuantidade, fmtG, normalizarBusca, numBR, ROTULO_TRANSFERENCIA, type Registro, type SituacaoTransferencia, type TipoTransferencia } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { lerEstoques, whatsapp, type Estoques } from './api';
 
 /** Quanto o lote de sementes tem; o lote ainda sem peso aparece "a pesar", com o que foi coletado. */
-const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string }) =>
-  l.a_pesar ? `falta pesar ou contar as sementes${l.nota ? ` (${l.nota})` : ''}` : [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ');
+const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string; material?: string; unidade?: string; quantidade?: number }) =>
+  l.a_pesar
+    ? Number(l.quantidade ?? 0) > 0
+      ? `${descreverMaterial(l.material ?? 'fruto', l.unidade ?? 'frutos', Number(l.quantidade))} (ainda sem pesar)`
+      : `falta pesar ou contar as sementes${l.nota ? ` (${l.nota})` : ''}`
+    : l.unidade
+      ? descreverMaterial('semente', l.unidade, Number(l.quantidade ?? 0))
+      : [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ');
 
 const dataBR = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -57,7 +63,6 @@ export function Transferencias() {
       .catch((e) => setErro(e.message));
   }, [online, sessao?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pend = transferenciasPendentes(todas, meu, tipo);
   const historico = todas
     .filter((t) => t.tipo === tipo && (!meu || t.viveiro_origem_id === meu || t.viveiro_destino_id === meu))
     .sort((a, b) => String(b.atualizado_em ?? b.criado_no_aparelho_em ?? '').localeCompare(String(a.atualizado_em ?? a.criado_no_aparelho_em ?? '')));
@@ -94,30 +99,13 @@ export function Transferencias() {
           </button>
         ))}
       </div>
-      <p className="dica">Um viveiro envia para o outro e o material já entra lá, sem pedido nem confirmação. Também dá para pedir ao viveiro que tem. Precisa de internet.</p>
+      <p className="dica">Um viveiro envia para o outro e o material já entra lá, na mesma medida em que foi cadastrado (frutos, litros, kg, g ou unidades), sem pedido nem confirmação. Precisa de internet.</p>
       {!meu && (
         <p className="mensagem alerta">
           Escolha primeiro o seu viveiro. <Link to="/viveiro-atual">Escolher viveiro</Link>
         </p>
       )}
 
-      {(pend.enviar.length > 0 || pend.receber.length > 0) && (
-        <section className="cartao" data-testid="transferencias-a-fazer">
-          <h2>Para fazer</h2>
-          {pend.enviar.length > 0 && <h3 className="subtitulo">Pedidos para enviar ({pend.enviar.length})</h3>}
-          <ul className="lista">
-            {pend.enviar.map((t) => (
-              <ItemTransferencia key={t.id} t={t} viveiroId={meu} />
-            ))}
-          </ul>
-          {pend.receber.length > 0 && <h3 className="subtitulo">A caminho: confira quando chegar ({pend.receber.length})</h3>}
-          <ul className="lista">
-            {pend.receber.map((t) => (
-              <ItemTransferencia key={t.id} t={t} viveiroId={meu} />
-            ))}
-          </ul>
-        </section>
-      )}
 
       {meu && pode(perm, meu) && (
         <section className="cartao" data-testid="enviar-daqui">
@@ -139,12 +127,12 @@ export function Transferencias() {
                     {tipo === 'sementes' ? quantoTem(l) : `${numBR(l.disponiveis)} mudas disponíveis`}
                   </small>
                 </div>
-                {l.a_pesar ? (
+                {l.a_pesar && !(Number(l.quantidade ?? 0) > 0) ? (
                   <Link to={`/coleta/lotes/${l.lote_id}`} className="botao-secundario">
                     Pesar primeiro
                   </Link>
                 ) : (
-                  <Link to={`/transferencias/nova?modo=enviar&tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
+                  <Link to={`/transferencias/nova?tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
                     Enviar
                   </Link>
                 )}
@@ -156,7 +144,7 @@ export function Transferencias() {
 
       <section className="cartao" data-testid="estoque-outros">
         <h2>{tipo === 'sementes' ? 'Sementes dos outros viveiros' : 'Mudas dos outros viveiros'}</h2>
-        <p className="dica">Veja o que cada viveiro tem, converse com eles e peça.</p>
+        <p className="dica">Veja o que cada viveiro tem e converse com eles.</p>
         {!online && <p className="dica">Conecte-se à internet para ver o estoque dos outros viveiros.</p>}
         {erro && <p className="erro">{erro}</p>}
         {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
@@ -196,11 +184,6 @@ export function Transferencias() {
                         {l.validade ? ` · validade ${dataBR(l.validade)}` : ''}
                       </small>
                     </div>
-                    {meu && !l.a_pesar && (
-                      <Link to={`/transferencias/nova?modo=pedir&tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
-                        Pedir
-                      </Link>
-                    )}
                   </li>
                 ))}
               </ul>

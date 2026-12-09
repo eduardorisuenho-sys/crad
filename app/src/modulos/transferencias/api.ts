@@ -37,44 +37,11 @@ async function chamar<T>(sessao: Sessao | null, caminho: string, corpo?: unknown
 
 export const lerEstoques = (s: Sessao | null) => chamar<Estoques>(s, 'estoques');
 
-export interface Quantidades {
-  quantidade_g?: number;
-  quantidade_unid?: number;
-  quantidade_mudas?: number;
-}
-
-export const pedir = (
-  s: Sessao | null,
-  c: Quantidades & {
-    tipo: TipoTransferencia;
-    lote_origem_id: string;
-    viveiro_destino_id: string;
-    mensagem?: string;
-  },
-) => chamar<{ id: string }>(s, 'pedir', c);
+/** Envia do lote para outro viveiro: sementes na medida do lote (`quantidade`), mudas em `quantidade_mudas`. */
 export const enviar = (
   s: Sessao | null,
-  c: Quantidades & {
-    transferencia_id?: string;
-    tipo?: TipoTransferencia;
-    lote_origem_id?: string;
-    viveiro_destino_id?: string;
-    quem_leva?: string;
-    observacao?: string;
-  },
+  c: { tipo: TipoTransferencia; lote_origem_id: string; viveiro_destino_id: string; quantidade?: number; quantidade_mudas?: number; quem_leva?: string; observacao?: string },
 ) => chamar<{ id: string }>(s, 'enviar', c);
-export const recusar = (s: Sessao | null, id: string, motivo: string) => chamar<{ id: string }>(s, `${id}/recusar`, { motivo });
-export const cancelar = (s: Sessao | null, id: string) => chamar<{ id: string }>(s, `${id}/cancelar`, {});
-export const receber = (
-  s: Sessao | null,
-  id: string,
-  c: {
-    recebida_g?: number;
-    recebida_unid?: number;
-    recebida_mudas?: number;
-    observacao?: string;
-  },
-) => chamar<{ id: string; lote_destino_id: string; lote_destino_codigo: string }>(s, `${id}/receber`, c);
 
 /** Link para falar com o outro viveiro pelo WhatsApp (só números; Brasil). */
 export function whatsapp(telefone: string): string | null {

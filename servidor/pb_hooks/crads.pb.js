@@ -174,46 +174,10 @@ routerAdd("GET", "/api/crads/transferencias/estoques", (e) => {
   }
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/crads/transferencias/pedir", (e) => {
-  const crads = require(`${__hooks}/lib/crads.js`);
-  try {
-    return e.json(200, crads.pedirTransferencia($app, e.auth, e.requestInfo().body));
-  } catch (err) {
-    throw new BadRequestError(String(err).replace(/^Error: /, ""));
-  }
-}, $apis.requireAuth("users"));
-
 routerAdd("POST", "/api/crads/transferencias/enviar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {
     return e.json(200, crads.enviarTransferencia($app, e.auth, e.requestInfo().body));
-  } catch (err) {
-    throw new BadRequestError(String(err).replace(/^Error: /, ""));
-  }
-}, $apis.requireAuth("users"));
-
-routerAdd("POST", "/api/crads/transferencias/{id}/recusar", (e) => {
-  const crads = require(`${__hooks}/lib/crads.js`);
-  try {
-    return e.json(200, crads.recusarTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
-  } catch (err) {
-    throw new BadRequestError(String(err).replace(/^Error: /, ""));
-  }
-}, $apis.requireAuth("users"));
-
-routerAdd("POST", "/api/crads/transferencias/{id}/cancelar", (e) => {
-  const crads = require(`${__hooks}/lib/crads.js`);
-  try {
-    return e.json(200, crads.cancelarTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
-  } catch (err) {
-    throw new BadRequestError(String(err).replace(/^Error: /, ""));
-  }
-}, $apis.requireAuth("users"));
-
-routerAdd("POST", "/api/crads/transferencias/{id}/receber", (e) => {
-  const crads = require(`${__hooks}/lib/crads.js`);
-  try {
-    return e.json(200, crads.receberTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
   } catch (err) {
     throw new BadRequestError(String(err).replace(/^Error: /, ""));
   }

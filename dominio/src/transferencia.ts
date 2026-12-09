@@ -1,9 +1,8 @@
 /**
- * Transferência de sementes e de mudas entre viveiros (para equilibrar os
- * bancos de sementes e o estoque). Caminho: pedida (o viveiro que precisa
- * pede) → enviada (o viveiro que tem manda; o saldo sai na hora) → recebida
- * (o viveiro de destino confere; nasce um lote novo ligado ao de origem).
- * Também pode sair direto do lote, sem pedido. Recusada e cancelada fecham.
+ * Transferência de sementes e de mudas entre viveiros: um viveiro envia e o
+ * material já entra no outro, num lote novo ligado ao de origem (sem pedido nem
+ * confirmação). Cada lote vai na medida em que foi cadastrado: frutos em
+ * unidades ou litros, sementes em kg, g ou unidades.
  */
 import { reservaAtiva } from './doacao';
 import { saldoSementes } from './sementes';
@@ -14,6 +13,10 @@ const ativos = <T extends { excluido?: boolean }>(rs: T[]) => rs.filter((r) => !
 
 export type TipoTransferencia = 'sementes' | 'mudas';
 export type SituacaoTransferencia = 'pedida' | 'enviada' | 'recebida' | 'recusada' | 'cancelada';
+
+/** Medidas de cadastro (as mesmas da coleta). */
+export type UnidadeMaterial = 'g' | 'kg' | 'litros' | 'frutos' | 'unidades';
+export type Material = 'fruto' | 'semente';
 
 export const ROTULO_TRANSFERENCIA: Record<SituacaoTransferencia, string> = {
   pedida: 'Pedida: aguardando o envio',
@@ -41,11 +44,18 @@ export interface LoteEstoque {
   a_pesar?: boolean;
   /** o que foi coletado, quando ainda falta pesar ("frutos: 3 litros") */
   nota?: string;
+  /** sementes: a medida em que o lote foi cadastrado e quanto há nela (é nessa medida que se transfere) */
+  material?: Material;
+  unidade?: UnidadeMaterial;
+  quantidade?: number;
 }
 
 export interface DadosEstoqueViveiros {
   lotesSementes: Reg[];
   movimentosSementes: Reg[];
+  /** para os lotes antigos, a medida vem da coleta de origem */
+  coletas?: Reg[];
+  lotesSementesColeta?: Reg[];
   lotesMudas: Reg[];
   movimentosMudas: Reg[];
   reservas: Reg[];
@@ -59,6 +69,8 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
     return m;
   };
   const movS = porLote(d.movimentosSementes, 'lote_sementes_id');
+  const coletas = new Map(ativos(d.coletas ?? []).map((c) => [c.id, c]));
+  const ligacoes = porLote(d.lotesSementesColeta ?? [], 'lote_sementes_id');
   const sementes: LoteEstoque[] = [];
   for (const l of ativos(d.lotesSementes)) {
     if (['esgotado', 'descartado'].includes(String(l.situacao))) continue;
@@ -69,7 +81,20 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
     const nuncaPesado = movs.every((m) => !Number(m.quantidade_g ?? 0) && !Number(m.quantidade_unid ?? 0)) && !Number(l.peso_g ?? 0);
     if (s.g <= 0 && s.unid <= 0 && !nuncaPesado) continue;
     const aPesar = s.g <= 0 && s.unid <= 0;
-    const nota = aPesar ? (String(l.observacao_origem ?? '').match(/\(([^)]*)\)/)?.[1] ?? '') : '';
+    const ligs = ligacoes.get(l.id) ?? [];
+    const col = ligs.map((x) => coletas.get(String(x.coleta_id))).find(Boolean);
+    const medida = medidaDoLote(l, col);
+    let quantidade = 0;
+    if (aPesar) {
+      // ainda sem pesar: o que foi cadastrado (no lote ou nas coletas), menos o que já foi transferido
+      const cadastrado = Number(l.material_qtd ?? 0) || ligs.reduce((t, x) => t + Number(x.quantidade ?? coletas.get(String(x.coleta_id))?.quantidade ?? 0), 0);
+      const saiu = movs.filter((m) => m.tipo === 'transferencia').reduce((t, m) => t + Number(m.quantidade_material ?? 0), 0);
+      quantidade = Math.max(0, Math.round((cadastrado - saiu) * 1000) / 1000);
+      if (cadastrado > 0 && quantidade <= 0) continue; // já foi todo para outros viveiros
+    }
+    const unidade = aPesar ? medida.unidade : medidaDoSaldo(medida, s);
+    if (!aPesar) quantidade = unidade === 'kg' ? s.g / 1000 : unidade === 'g' ? s.g : s.unid;
+    const nota = aPesar ? (medida.conhecida ? descreverMaterial(medida.material, medida.unidade, quantidade) : (String(l.observacao_origem ?? '').match(/\(([^)]*)\)/)?.[1] ?? '')) : '';
     sementes.push({
       lote_id: l.id,
       codigo: String(l.codigo ?? ''),
@@ -82,6 +107,9 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
       fase: '',
       validade: String(l.validade ?? '').slice(0, 10),
       ...(aPesar ? { a_pesar: true, nota } : {}),
+      material: aPesar ? medida.material : 'semente',
+      unidade,
+      quantidade,
     });
   }
   const movM = porLote(d.movimentosMudas, 'lote_mudas_id');
@@ -108,6 +136,47 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
   return { sementes, mudas };
 }
 
+/**
+ * A medida do lote de sementes: a que foi cadastrada (no lote, ou na coleta de
+ * origem). Já pesado ou contado, vai em kg/g (se foi cadastrado assim) ou em
+ * unidades de sementes; ainda sem pesar, na medida da coleta (frutos, litros…).
+ */
+export function medidaDoLote(lote: Reg, coleta?: Reg): { material: Material; unidade: UnidadeMaterial; conhecida: boolean } {
+  const unidade = String(lote.material_unidade ?? coleta?.unidade ?? '') as UnidadeMaterial;
+  const material = String(lote.material ?? coleta?.material ?? 'semente') as Material;
+  const conhecida = ['g', 'kg', 'litros', 'frutos', 'unidades'].includes(unidade);
+  return { material: material === 'fruto' ? 'fruto' : 'semente', unidade: conhecida ? unidade : 'g', conhecida };
+}
+
+/** Medida do lote já pesado ou contado: kg/g se foi cadastrado assim e tem peso; senão a que o saldo tem. */
+function medidaDoSaldo(m: { material: Material; unidade: UnidadeMaterial }, s: { g: number; unid: number }): UnidadeMaterial {
+  if (m.material === 'semente' && m.unidade === 'unidades' && s.unid > 0) return 'unidades';
+  if (s.g > 0) return m.material === 'semente' && m.unidade === 'kg' ? 'kg' : 'g';
+  return 'unidades';
+}
+
+/** "20 frutos", "3 litros de frutos", "1,5 kg de sementes", "300 sementes". */
+export function descreverMaterial(material: Material | string, unidade: UnidadeMaterial | string, quantidade: number): string {
+  const n = numBR(quantidade, 3);
+  const de = material === 'fruto' ? 'frutos' : 'sementes';
+  if (unidade === 'frutos' || (unidade === 'unidades' && material === 'fruto')) return `${n} frutos`;
+  if (unidade === 'unidades') return `${n} sementes`;
+  if (unidade === 'litros') return `${n} ${quantidade === 1 ? 'litro' : 'litros'} de ${de}`;
+  return `${n} ${unidade} de ${de}`;
+}
+
+/** Rótulo do campo da quantidade, na medida do lote. */
+export function perguntaQuantidade(material: Material | string, unidade: UnidadeMaterial | string): string {
+  if (unidade === 'frutos' || (unidade === 'unidades' && material === 'fruto')) return 'Quantos frutos';
+  if (unidade === 'unidades') return 'Quantas sementes';
+  if (unidade === 'litros') return 'Quantos litros';
+  if (unidade === 'kg') return 'Quantos kg';
+  return 'Quantos gramas';
+}
+
+/** A medida conta coisas inteiras (frutos, sementes)? */
+export const medidaInteira = (unidade: UnidadeMaterial | string) => unidade === 'frutos' || unidade === 'unidades';
+
 /** Quanto do lote pode sair agora (sementes: o saldo; mudas: o que não está reservado). */
 export function podeSair(lote: LoteEstoque, tipo: TipoTransferencia): { g: number; unid: number; mudas: number } {
   return tipo === 'sementes' ? { g: lote.g, unid: lote.unid, mudas: 0 } : { g: 0, unid: 0, mudas: lote.disponiveis };
@@ -130,6 +199,25 @@ export function bloqueioQuantidade(tipo: TipoTransferencia, q: { g?: number | nu
   if (limite && mudas > limite.mudas)
     return limite.mudas > 0 ? `Podem sair ${numBR(limite.mudas)} mudas deste lote (as outras estão reservadas para pedidos).` : 'As mudas deste lote estão reservadas para pedidos.';
   return null;
+}
+
+/** Sementes: a quantidade na medida do lote; não passa do que há. */
+export function bloqueioMaterial(lote: Pick<LoteEstoque, 'material' | 'unidade' | 'quantidade' | 'a_pesar'>, quantidade: number): string | null {
+  const unidade = lote.unidade ?? 'g';
+  const tem = Number(lote.quantidade ?? 0);
+  if (!Number.isFinite(quantidade) || quantidade <= 0) return `Diga ${perguntaQuantidade(lote.material ?? 'semente', unidade).toLowerCase()} vão.`;
+  if (medidaInteira(unidade) && !Number.isInteger(quantidade)) return 'Use um número inteiro.';
+  if (tem <= 0) return 'Falta pesar ou contar as sementes deste lote.';
+  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial(lote.material ?? 'semente', unidade, tem)}.`;
+  return null;
+}
+
+/** O que sai do lote, para o servidor: gramas, sementes contadas, ou o material ainda sem pesar (na medida da coleta). */
+export function quantidadesDoEnvio(lote: Pick<LoteEstoque, 'unidade' | 'a_pesar'>, quantidade: number): { quantidade_g: number; quantidade_unid: number; quantidade_material: number } {
+  if (lote.a_pesar) return { quantidade_g: 0, quantidade_unid: 0, quantidade_material: quantidade };
+  if (lote.unidade === 'kg') return { quantidade_g: Math.round(quantidade * 1000 * 1000) / 1000, quantidade_unid: 0, quantidade_material: 0 };
+  if (lote.unidade === 'g') return { quantidade_g: quantidade, quantidade_unid: 0, quantidade_material: 0 };
+  return { quantidade_g: 0, quantidade_unid: quantidade, quantidade_material: 0 };
 }
 
 export interface CelulaComparacao {
@@ -201,19 +289,7 @@ export const fmtG = (g: number) => (g >= 1000 ? `${numBR(g / 1000)} kg` : `${num
 /** Descrição curta da quantidade ("250 g e 1.200 sementes", "40 mudas"). */
 export function descreverQuantidade(t: Record<string, unknown>): string {
   if (t.tipo === 'mudas') return `${numBR(Number(t.quantidade_mudas ?? 0))} mudas`;
+  if (t.unidade && Number(t.quantidade ?? 0) > 0) return descreverMaterial(String(t.material ?? 'semente'), String(t.unidade), Number(t.quantidade));
   const partes = [Number(t.quantidade_g ?? 0) > 0 ? fmtG(Number(t.quantidade_g)) : '', Number(t.quantidade_unid ?? 0) > 0 ? `${numBR(Number(t.quantidade_unid))} sementes` : ''].filter(Boolean);
   return partes.join(' e ') || '—';
-}
-
-/**
- * O que espera o viveiro: pedidos que ele precisa responder (enviar ou
- * recusar) e envios que ele precisa receber.
- */
-export function transferenciasPendentes<T extends Reg>(transferencias: T[], viveiroId: string | undefined, tipo?: TipoTransferencia): { enviar: T[]; receber: T[] } {
-  const doTipo = ativos(transferencias).filter((t) => !tipo || t.tipo === tipo);
-  const meu = (v: unknown) => !viveiroId || v === viveiroId;
-  return {
-    enviar: doTipo.filter((t) => t.situacao === 'pedida' && meu(t.viveiro_origem_id)),
-    receber: doTipo.filter((t) => t.situacao === 'enviada' && meu(t.viveiro_destino_id)),
-  };
 }

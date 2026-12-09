@@ -52,9 +52,6 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
     const perm = depois.tipo === 'mudas' ? 'producao' : 'lotes_sementes';
     const oque = `${descreverQuantidade(depois)} de ${String(depois.especie_nome ?? (depois.tipo === 'mudas' ? 'mudas' : 'sementes'))}`;
     const rota = `/transferencias/${id}`;
-    if (!antes && depois.situacao === 'pedida' && temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: 'Pedido de transferência', texto: `${String(depois.viveiro_destino_nome ?? 'Outro viveiro')} pede ${oque}.`, rota };
-    if (mudou(antes, depois, 'situacao') && depois.situacao === 'enviada' && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: depois.tipo === 'mudas' ? 'Mudas a caminho' : 'Sementes a caminho', texto: `${String(depois.viveiro_origem_nome ?? 'Outro viveiro')} enviou ${oque}. Confira quando chegar.`, rota };
-    if (mudou(antes, depois, 'situacao') && depois.situacao === 'recusada' && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: 'Pedido de transferência recusado', texto: `${String(depois.viveiro_origem_nome ?? 'O viveiro')} não pôde enviar ${oque}. Veja o motivo.`, rota };
     // o envio já entra no outro viveiro: avisa quem recebeu (quem enviou foi quem fez)
     if (mudou(antes, depois, 'situacao') && depois.situacao === 'recebida' && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === 'mudas' ? 'Chegaram mudas de outro viveiro' : 'Chegaram sementes de outro viveiro', texto: `${String(depois.viveiro_origem_nome ?? 'Outro viveiro')} enviou ${oque}. Já estão no lote ${String(depois.lote_destino_codigo ?? 'novo')} deste viveiro.`, rota };
     return null;

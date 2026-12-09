@@ -144,8 +144,8 @@ export function DetalheLote() {
           <Icone nome="muda" /> Semear deste lote
         </Link>
       )}
-      {(saldo.g > 0 || saldo.unid > 0) && pode('lotes_sementes', lote.viveiro_id) && (
-        <Link to={`/transferencias/nova?modo=enviar&tipo=sementes&lote=${id}`} className="botao-secundario nao-imprimir">
+      {(saldo.g > 0 || saldo.unid > 0 || Number(lote.material_qtd ?? 0) > 0) && pode('lotes_sementes', lote.viveiro_id) && (
+        <Link to={`/transferencias/nova?tipo=sementes&lote=${id}`} className="botao-secundario nao-imprimir">
           <Icone nome="compartilhar" /> Enviar para outro viveiro
         </Link>
       )}

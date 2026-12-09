@@ -397,6 +397,11 @@ export const COLECOES: Colecao[] = [
       t('observacao_origem'),
       // transferência: o lote de outro viveiro de onde vieram as sementes
       r('lote_origem_id', 'lote_sementes'),
+      // a medida em que o lote foi cadastrado (da coleta): é nela que se transfere;
+      // material_qtd = o que foi coletado, enquanto as sementes não são pesadas
+      o('material', ['fruto', 'semente']),
+      o('material_unidade', ['g', 'kg', 'litros', 'frutos', 'unidades']),
+      n('material_qtd'),
       d('data_formacao'),
       n('peso_g'),
       n('sementes_estimadas'),
@@ -432,6 +437,10 @@ export const COLECOES: Colecao[] = [
       n('quantidade_g'),
       n('quantidade_unid'),
       n('quantidade_mudas'),
+      // sementes: a quantidade na medida do lote ("20 frutos", "1,5 kg")
+      n('quantidade'),
+      t('unidade'),
+      t('material'),
       n('recebida_g'),
       n('recebida_unid'),
       n('recebida_mudas'),
@@ -461,7 +470,7 @@ export const COLECOES: Colecao[] = [
     nome: 'movimento_sementes',
     natureza: 'evento',
     porViveiro: true,
-    campos: [r('lote_sementes_id', 'lote_sementes', true), o('tipo', ['entrada', 'semeadura', 'teste', 'descarte', 'mudanca_endereco', 'ajuste', 'transferencia'], true), n('quantidade_g'), n('quantidade_unid'), d('data', true), r('lote_mudas_id', 'lote_mudas'), r('endereco_id', 'endereco_armazenamento'), t('observacao')],
+    campos: [r('lote_sementes_id', 'lote_sementes', true), o('tipo', ['entrada', 'semeadura', 'teste', 'descarte', 'mudanca_endereco', 'ajuste', 'transferencia'], true), n('quantidade_g'), n('quantidade_unid'), n('quantidade_material'), d('data', true), r('lote_mudas_id', 'lote_mudas'), r('endereco_id', 'endereco_armazenamento'), t('observacao')],
     indices: ['lote_sementes_id'],
     leitura: TODOS_EXCETO_SOLICITANTE,
     escrita: EQUIPE_VIVEIRO,

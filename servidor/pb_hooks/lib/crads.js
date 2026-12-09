@@ -49,7 +49,6 @@ __export(crads_exports, {
   atualizarPerfis: () => atualizarPerfis,
   auditarPainel: () => auditarPainel,
   avisarPush: () => avisarPush,
-  cancelarTransferencia: () => cancelarTransferencia,
   catalogoPublico: () => catalogoPublico,
   consultarPendenciasPlantio: () => consultarPendenciasPlantio,
   contatoDoacao: () => contatoDoacao,
@@ -81,13 +80,10 @@ __export(crads_exports, {
   lotesAutomaticosPendentes: () => lotesAutomaticosPendentes,
   minhaAssinatura: () => minhaAssinatura,
   paraObjeto: () => paraObjeto,
-  pedirTransferencia: () => pedirTransferencia,
   pendenciasPlantio: () => pendenciasPlantio,
   rastreioPublico: () => rastreioPublico,
   receber: () => receber,
   receberArquivo: () => receberArquivo,
-  receberTransferencia: () => receberTransferencia,
-  recusarTransferencia: () => recusarTransferencia,
   reservarFaixas: () => reservarFaixas,
   sairPush: () => sairPush,
   semearManuais: () => semearManuais,
@@ -450,6 +446,11 @@ var COLECOES = [
       t("observacao_origem"),
       // transferência: o lote de outro viveiro de onde vieram as sementes
       r("lote_origem_id", "lote_sementes"),
+      // a medida em que o lote foi cadastrado (da coleta): é nela que se transfere;
+      // material_qtd = o que foi coletado, enquanto as sementes não são pesadas
+      o("material", ["fruto", "semente"]),
+      o("material_unidade", ["g", "kg", "litros", "frutos", "unidades"]),
+      n("material_qtd"),
       d("data_formacao"),
       n("peso_g"),
       n("sementes_estimadas"),
@@ -485,6 +486,10 @@ var COLECOES = [
       n("quantidade_g"),
       n("quantidade_unid"),
       n("quantidade_mudas"),
+      // sementes: a quantidade na medida do lote ("20 frutos", "1,5 kg")
+      n("quantidade"),
+      t("unidade"),
+      t("material"),
       n("recebida_g"),
       n("recebida_unid"),
       n("recebida_mudas"),
@@ -514,7 +519,7 @@ var COLECOES = [
     nome: "movimento_sementes",
     natureza: "evento",
     porViveiro: true,
-    campos: [r("lote_sementes_id", "lote_sementes", true), o("tipo", ["entrada", "semeadura", "teste", "descarte", "mudanca_endereco", "ajuste", "transferencia"], true), n("quantidade_g"), n("quantidade_unid"), d("data", true), r("lote_mudas_id", "lote_mudas"), r("endereco_id", "endereco_armazenamento"), t("observacao")],
+    campos: [r("lote_sementes_id", "lote_sementes", true), o("tipo", ["entrada", "semeadura", "teste", "descarte", "mudanca_endereco", "ajuste", "transferencia"], true), n("quantidade_g"), n("quantidade_unid"), n("quantidade_material"), d("data", true), r("lote_mudas_id", "lote_mudas"), r("endereco_id", "endereco_armazenamento"), t("observacao")],
     indices: ["lote_sementes_id"],
     leitura: TODOS_EXCETO_SOLICITANTE,
     escrita: EQUIPE_VIVEIRO
@@ -1678,7 +1683,7 @@ function mensagemDependentes(d2) {
 // ../dominio/src/transferencia.ts
 var ativos5 = (rs) => rs.filter((r2) => !r2.excluido);
 function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString()) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
   const porLote = (movs, campo) => {
     var _a2;
     const m = /* @__PURE__ */ new Map();
@@ -1686,54 +1691,106 @@ function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString(
     return m;
   };
   const movS = porLote(d2.movimentosSementes, "lote_sementes_id");
+  const coletas = new Map(ativos5((_a = d2.coletas) != null ? _a : []).map((c) => [c.id, c]));
+  const ligacoes = porLote((_b = d2.lotesSementesColeta) != null ? _b : [], "lote_sementes_id");
   const sementes = [];
   for (const l of ativos5(d2.lotesSementes)) {
     if (["esgotado", "descartado"].includes(String(l.situacao))) continue;
-    const movs = (_a = movS.get(l.id)) != null ? _a : [];
+    const movs = (_c = movS.get(l.id)) != null ? _c : [];
     const s = saldoSementes(movs);
     const nuncaPesado = movs.every((m) => {
       var _a2, _b2;
       return !Number((_a2 = m.quantidade_g) != null ? _a2 : 0) && !Number((_b2 = m.quantidade_unid) != null ? _b2 : 0);
-    }) && !Number((_b = l.peso_g) != null ? _b : 0);
+    }) && !Number((_d = l.peso_g) != null ? _d : 0);
     if (s.g <= 0 && s.unid <= 0 && !nuncaPesado) continue;
     const aPesar = s.g <= 0 && s.unid <= 0;
-    const nota = aPesar ? (_e = (_d = String((_c = l.observacao_origem) != null ? _c : "").match(/\(([^)]*)\)/)) == null ? void 0 : _d[1]) != null ? _e : "" : "";
-    sementes.push(__spreadValues({
+    const ligs = (_e = ligacoes.get(l.id)) != null ? _e : [];
+    const col = ligs.map((x) => coletas.get(String(x.coleta_id))).find(Boolean);
+    const medida = medidaDoLote(l, col);
+    let quantidade = 0;
+    if (aPesar) {
+      const cadastrado = Number((_f = l.material_qtd) != null ? _f : 0) || ligs.reduce((t2, x) => {
+        var _a2, _b2, _c2;
+        return t2 + Number((_c2 = (_b2 = x.quantidade) != null ? _b2 : (_a2 = coletas.get(String(x.coleta_id))) == null ? void 0 : _a2.quantidade) != null ? _c2 : 0);
+      }, 0);
+      const saiu = movs.filter((m) => m.tipo === "transferencia").reduce((t2, m) => {
+        var _a2;
+        return t2 + Number((_a2 = m.quantidade_material) != null ? _a2 : 0);
+      }, 0);
+      quantidade = Math.max(0, Math.round((cadastrado - saiu) * 1e3) / 1e3);
+      if (cadastrado > 0 && quantidade <= 0) continue;
+    }
+    const unidade = aPesar ? medida.unidade : medidaDoSaldo(medida, s);
+    if (!aPesar) quantidade = unidade === "kg" ? s.g / 1e3 : unidade === "g" ? s.g : s.unid;
+    const nota = aPesar ? medida.conhecida ? descreverMaterial(medida.material, medida.unidade, quantidade) : (_i = (_h = String((_g = l.observacao_origem) != null ? _g : "").match(/\(([^)]*)\)/)) == null ? void 0 : _h[1]) != null ? _i : "" : "";
+    sementes.push(__spreadProps(__spreadValues({
       lote_id: l.id,
-      codigo: String((_f = l.codigo) != null ? _f : ""),
-      viveiro_id: String((_g = l.viveiro_id) != null ? _g : ""),
-      especie_id: String((_h = l.especie_id) != null ? _h : ""),
+      codigo: String((_j = l.codigo) != null ? _j : ""),
+      viveiro_id: String((_k = l.viveiro_id) != null ? _k : ""),
+      especie_id: String((_l = l.especie_id) != null ? _l : ""),
       g: s.g,
       unid: s.unid,
       mudas: 0,
       disponiveis: 0,
       fase: "",
-      validade: String((_i = l.validade) != null ? _i : "").slice(0, 10)
-    }, aPesar ? { a_pesar: true, nota } : {}));
+      validade: String((_m = l.validade) != null ? _m : "").slice(0, 10)
+    }, aPesar ? { a_pesar: true, nota } : {}), {
+      material: aPesar ? medida.material : "semente",
+      unidade,
+      quantidade
+    }));
   }
   const movM = porLote(d2.movimentosMudas, "lote_mudas_id");
   const reservado = /* @__PURE__ */ new Map();
-  for (const r2 of d2.reservas) if (reservaAtiva(r2, hoje)) reservado.set(String(r2.lote_mudas_id), ((_j = reservado.get(String(r2.lote_mudas_id))) != null ? _j : 0) + Number((_k = r2.quantidade) != null ? _k : 0));
+  for (const r2 of d2.reservas) if (reservaAtiva(r2, hoje)) reservado.set(String(r2.lote_mudas_id), ((_n = reservado.get(String(r2.lote_mudas_id))) != null ? _n : 0) + Number((_o = r2.quantidade) != null ? _o : 0));
   const mudas = [];
   for (const l of ativos5(d2.lotesMudas)) {
     if (l.situacao === "encerrado") continue;
-    const saldo = saldoMudas((_l = movM.get(l.id)) != null ? _l : []);
+    const saldo = saldoMudas((_p = movM.get(l.id)) != null ? _p : []);
     if (saldo <= 0) continue;
     mudas.push({
       lote_id: l.id,
-      codigo: String((_m = l.codigo) != null ? _m : ""),
-      viveiro_id: String((_n = l.viveiro_id) != null ? _n : ""),
-      especie_id: String((_o = l.especie_id) != null ? _o : ""),
+      codigo: String((_q = l.codigo) != null ? _q : ""),
+      viveiro_id: String((_r = l.viveiro_id) != null ? _r : ""),
+      especie_id: String((_s = l.especie_id) != null ? _s : ""),
       g: 0,
       unid: 0,
       mudas: saldo,
-      disponiveis: Math.max(0, saldo - ((_p = reservado.get(l.id)) != null ? _p : 0)),
-      fase: String((_q = l.fase_atual) != null ? _q : ""),
+      disponiveis: Math.max(0, saldo - ((_t = reservado.get(l.id)) != null ? _t : 0)),
+      fase: String((_u = l.fase_atual) != null ? _u : ""),
       validade: ""
     });
   }
   return { sementes, mudas };
 }
+function medidaDoLote(lote, coleta) {
+  var _a, _b, _c, _d;
+  const unidade = String((_b = (_a = lote.material_unidade) != null ? _a : coleta == null ? void 0 : coleta.unidade) != null ? _b : "");
+  const material = String((_d = (_c = lote.material) != null ? _c : coleta == null ? void 0 : coleta.material) != null ? _d : "semente");
+  const conhecida = ["g", "kg", "litros", "frutos", "unidades"].includes(unidade);
+  return { material: material === "fruto" ? "fruto" : "semente", unidade: conhecida ? unidade : "g", conhecida };
+}
+function medidaDoSaldo(m, s) {
+  if (m.material === "semente" && m.unidade === "unidades" && s.unid > 0) return "unidades";
+  if (s.g > 0) return m.material === "semente" && m.unidade === "kg" ? "kg" : "g";
+  return "unidades";
+}
+function descreverMaterial(material, unidade, quantidade) {
+  const n2 = numBR(quantidade, 3);
+  const de = material === "fruto" ? "frutos" : "sementes";
+  if (unidade === "frutos" || unidade === "unidades" && material === "fruto") return `${n2} frutos`;
+  if (unidade === "unidades") return `${n2} sementes`;
+  if (unidade === "litros") return `${n2} ${quantidade === 1 ? "litro" : "litros"} de ${de}`;
+  return `${n2} ${unidade} de ${de}`;
+}
+function perguntaQuantidade(material, unidade) {
+  if (unidade === "frutos" || unidade === "unidades" && material === "fruto") return "Quantos frutos";
+  if (unidade === "unidades") return "Quantas sementes";
+  if (unidade === "litros") return "Quantos litros";
+  if (unidade === "kg") return "Quantos kg";
+  return "Quantos gramas";
+}
+var medidaInteira = (unidade) => unidade === "frutos" || unidade === "unidades";
 function podeSair(lote, tipo) {
   return tipo === "sementes" ? { g: lote.g, unid: lote.unid, mudas: 0 } : { g: 0, unid: 0, mudas: lote.disponiveis };
 }
@@ -1755,6 +1812,22 @@ function bloqueioQuantidade(tipo, q, limite) {
     return limite.mudas > 0 ? `Podem sair ${numBR(limite.mudas)} mudas deste lote (as outras est\xE3o reservadas para pedidos).` : "As mudas deste lote est\xE3o reservadas para pedidos.";
   return null;
 }
+function bloqueioMaterial(lote, quantidade) {
+  var _a, _b, _c, _d;
+  const unidade = (_a = lote.unidade) != null ? _a : "g";
+  const tem = Number((_b = lote.quantidade) != null ? _b : 0);
+  if (!Number.isFinite(quantidade) || quantidade <= 0) return `Diga ${perguntaQuantidade((_c = lote.material) != null ? _c : "semente", unidade).toLowerCase()} v\xE3o.`;
+  if (medidaInteira(unidade) && !Number.isInteger(quantidade)) return "Use um n\xFAmero inteiro.";
+  if (tem <= 0) return "Falta pesar ou contar as sementes deste lote.";
+  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial((_d = lote.material) != null ? _d : "semente", unidade, tem)}.`;
+  return null;
+}
+function quantidadesDoEnvio(lote, quantidade) {
+  if (lote.a_pesar) return { quantidade_g: 0, quantidade_unid: 0, quantidade_material: quantidade };
+  if (lote.unidade === "kg") return { quantidade_g: Math.round(quantidade * 1e3 * 1e3) / 1e3, quantidade_unid: 0, quantidade_material: 0 };
+  if (lote.unidade === "g") return { quantidade_g: quantidade, quantidade_unid: 0, quantidade_material: 0 };
+  return { quantidade_g: 0, quantidade_unid: quantidade, quantidade_material: 0 };
+}
 function numBR(n2, casas = 2) {
   const neg = n2 < 0;
   const [int, dec] = String(Math.round(Math.abs(n2) * 10 ** casas) / 10 ** casas).split(".");
@@ -1763,9 +1836,10 @@ function numBR(n2, casas = 2) {
 }
 var fmtG = (g) => g >= 1e3 ? `${numBR(g / 1e3)} kg` : `${numBR(g)} g`;
 function descreverQuantidade(t2) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d, _e;
   if (t2.tipo === "mudas") return `${numBR(Number((_a = t2.quantidade_mudas) != null ? _a : 0))} mudas`;
-  const partes = [Number((_b = t2.quantidade_g) != null ? _b : 0) > 0 ? fmtG(Number(t2.quantidade_g)) : "", Number((_c = t2.quantidade_unid) != null ? _c : 0) > 0 ? `${numBR(Number(t2.quantidade_unid))} sementes` : ""].filter(Boolean);
+  if (t2.unidade && Number((_b = t2.quantidade) != null ? _b : 0) > 0) return descreverMaterial(String((_c = t2.material) != null ? _c : "semente"), String(t2.unidade), Number(t2.quantidade));
+  const partes = [Number((_d = t2.quantidade_g) != null ? _d : 0) > 0 ? fmtG(Number(t2.quantidade_g)) : "", Number((_e = t2.quantidade_unid) != null ? _e : 0) > 0 ? `${numBR(Number(t2.quantidade_unid))} sementes` : ""].filter(Boolean);
   return partes.join(" e ") || "\u2014";
 }
 
@@ -1775,7 +1849,7 @@ var APROVADA = ["aprovada", "aprovada_parcial"];
 var dia3 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
 var mudou2 = (antes, depois, campo) => (antes ? antes[campo] : void 0) !== depois[campo];
 function notificacaoPara(colecao2, antes, depois, ctx) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+  var _a, _b, _c, _d, _e, _f, _g;
   if (depois.excluido && colecao2 !== "matriz") return null;
   if (depois.atualizado_por === ctx.id || !antes && depois.criado_por === ctx.id) return null;
   const id = String((_a = depois.id) != null ? _a : "");
@@ -1802,14 +1876,11 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     const perm = depois.tipo === "mudas" ? "producao" : "lotes_sementes";
     const oque = `${descreverQuantidade(depois)} de ${String((_c = depois.especie_nome) != null ? _c : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
     const rota = `/transferencias/${id}`;
-    if (!antes && depois.situacao === "pedida" && temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: "Pedido de transfer\xEAncia", texto: `${String((_d = depois.viveiro_destino_nome) != null ? _d : "Outro viveiro")} pede ${oque}.`, rota };
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "enviada" && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: depois.tipo === "mudas" ? "Mudas a caminho" : "Sementes a caminho", texto: `${String((_e = depois.viveiro_origem_nome) != null ? _e : "Outro viveiro")} enviou ${oque}. Confira quando chegar.`, rota };
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recusada" && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: "Pedido de transfer\xEAncia recusado", texto: `${String((_f = depois.viveiro_origem_nome) != null ? _f : "O viveiro")} n\xE3o p\xF4de enviar ${oque}. Veja o motivo.`, rota };
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_g = depois.viveiro_origem_nome) != null ? _g : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_h = depois.lote_destino_codigo) != null ? _h : "novo")} deste viveiro.`, rota };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_d = depois.viveiro_origem_nome) != null ? _d : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_e = depois.lote_destino_codigo) != null ? _e : "novo")} deste viveiro.`, rota };
     return null;
   }
   if (colecao2 === "pedido_acesso" && !antes && depois.situacao === "pendente" && temPermissao(ctx, "equipe", depois.viveiro_id)) {
-    return { titulo: "Novo pedido de acesso", texto: `${String((_i = depois.nome) != null ? _i : "Algu\xE9m")} quer entrar na equipe como ${String((_j = depois.perfil) != null ? _j : "")}.`, rota: "/equipe" };
+    return { titulo: "Novo pedido de acesso", texto: `${String((_f = depois.nome) != null ? _f : "Algu\xE9m")} quer entrar na equipe como ${String((_g = depois.perfil) != null ? _g : "")}.`, rota: "/equipe" };
   }
   return null;
 }
@@ -3410,6 +3481,10 @@ function loteAutomatico(app, coletaId) {
       observacao_origem: l.observacao,
       data_formacao: l.data_formacao,
       peso_g: l.peso_g,
+      // a medida da coleta: é nela que o lote é transferido
+      material: coleta.material === "fruto" ? "fruto" : "semente",
+      material_unidade: ["g", "kg", "litros", "frutos", "unidades"].includes(String(coleta.unidade)) ? coleta.unidade : null,
+      material_qtd: Number(coleta.quantidade) || null,
       situacao: "armazenado"
     });
     gravar(tx, colecao("lote_sementes"), lote);
@@ -3844,6 +3919,8 @@ function estoqueAgora(app) {
     {
       lotesSementes: todos(app, "lote_sementes"),
       movimentosSementes: todos(app, "movimento_sementes"),
+      coletas: todos(app, "coleta"),
+      lotesSementesColeta: todos(app, "lote_sementes_coleta"),
       lotesMudas: todos(app, "lote_mudas"),
       movimentosMudas: todos(app, "movimento_estoque_mudas"),
       reservas: todos(app, "reserva")
@@ -3878,20 +3955,6 @@ function loteParaTransferir(app, tipo, loteId) {
   if (!lote) throw new Error(tipo === "sementes" ? "Este lote de sementes n\xE3o tem saldo (ou n\xE3o existe)." : "Este lote de mudas n\xE3o tem mudas (ou n\xE3o existe).");
   return lote;
 }
-function conferirQuantidades(tipo, q, limite) {
-  var _a, _b, _c;
-  const erro = bloqueioQuantidade(tipo, { g: q.quantidade_g, unid: q.quantidade_unid, mudas: q.quantidade_mudas }, limite);
-  if (erro) throw new Error(erro);
-  return tipo === "sementes" ? {
-    quantidade_g: Number((_a = q.quantidade_g) != null ? _a : 0),
-    quantidade_unid: Number((_b = q.quantidade_unid) != null ? _b : 0),
-    quantidade_mudas: 0
-  } : {
-    quantidade_g: 0,
-    quantidade_unid: 0,
-    quantidade_mudas: Number((_c = q.quantidade_mudas) != null ? _c : 0)
-  };
-}
 var controleDe = (ctx, viveiroId) => __spreadValues({
   versao: 1,
   excluido: false,
@@ -3899,88 +3962,33 @@ var controleDe = (ctx, viveiroId) => __spreadValues({
   atualizado_por: ctx.id,
   criado_no_aparelho_em: hojeISO()
 }, viveiroId ? { viveiro_id: viveiroId } : {});
-function lerTransferencia(app, id) {
-  const rec = buscar(app, "transferencia", id);
-  if (!rec || rec.getBool("excluido")) throw new Error("Transfer\xEAncia n\xE3o encontrada.");
-  return paraObjeto(colecao("transferencia"), rec);
-}
-function salvarTransferencia(app, t2, mudancas, ctx, acao) {
-  var _a;
-  const novo = __spreadProps(__spreadValues(__spreadValues({}, t2), mudancas), {
-    versao: Number((_a = t2.versao) != null ? _a : 0) + 1,
-    atualizado_por: ctx.id
-  });
-  const salvo = gravar(app, colecao("transferencia"), novo);
-  auditar(app, {
-    colecao: "transferencia",
-    registro_id: t2.id,
-    acao,
-    antes: { situacao: t2.situacao },
-    depois: mudancas,
-    usuario_id: ctx.id
-  });
-  return paraObjeto(colecao("transferencia"), salvo);
-}
-function pedirTransferencia(app, auth, corpo) {
-  var _a, _b;
-  const ctx = contextoDe(app, auth);
-  const tipo = corpo.tipo === "mudas" ? "mudas" : "sementes";
-  const destino = String((_a = corpo.viveiro_destino_id) != null ? _a : "");
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para pedir para este viveiro.");
-  const lote = loteParaTransferir(app, tipo, String((_b = corpo.lote_origem_id) != null ? _b : ""));
-  if (lote.viveiro_id === destino) throw new Error("O lote j\xE1 \xE9 deste viveiro.");
-  const q = conferirQuantidades(tipo, corpo, podeSair(lote, tipo));
-  let r2 = {};
-  app.runInTransaction((tx) => {
-    var _a2;
-    const t2 = __spreadProps(__spreadValues(__spreadProps(__spreadValues({
-      id: novoId()
-    }, controleDe(ctx)), {
-      tipo,
-      situacao: "pedida",
-      viveiro_origem_id: lote.viveiro_id,
-      viveiro_destino_id: destino,
-      especie_id: lote.especie_id,
-      especie_nome: nomesDasEspecies(app)(lote.especie_id),
-      viveiro_origem_nome: nomeViveiro(app, lote.viveiro_id),
-      viveiro_destino_nome: nomeViveiro(app, destino),
-      lote_origem_id: lote.lote_id,
-      lote_origem_codigo: lote.codigo
-    }), q), {
-      pedido_por: ctx.id,
-      pedido_por_nome: auth.getString("name"),
-      pedido_em: hojeISO(),
-      mensagem_pedido: String((_a2 = corpo.mensagem) != null ? _a2 : "").trim().slice(0, 1e3)
-    });
-    r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
-    auditar(tx, {
-      colecao: "transferencia",
-      registro_id: t2.id,
-      acao: "pedir",
-      antes: null,
-      depois: __spreadProps(__spreadValues({ tipo, lote: lote.codigo }, q), { destino }),
-      usuario_id: ctx.id
-    });
-  });
-  return r2;
-}
 function enviarTransferencia(app, auth, corpo) {
   var _a, _b, _c, _d, _e;
   const ctx = contextoDe(app, auth);
-  const pedido = corpo.transferencia_id ? lerTransferencia(app, corpo.transferencia_id) : null;
-  if (pedido && pedido.situacao !== "pedida") throw new Error("Este pedido j\xE1 foi respondido.");
-  const tipo = (_a = pedido == null ? void 0 : pedido.tipo) != null ? _a : corpo.tipo === "mudas" ? "mudas" : "sementes";
-  const lote = loteParaTransferir(app, tipo, String((_c = (_b = pedido == null ? void 0 : pedido.lote_origem_id) != null ? _b : corpo.lote_origem_id) != null ? _c : ""));
+  const tipo = corpo.tipo === "mudas" ? "mudas" : "sementes";
+  const lote = loteParaTransferir(app, tipo, String((_a = corpo.lote_origem_id) != null ? _a : ""));
   if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], lote.viveiro_id)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para enviar deste viveiro.");
-  const destino = String((_e = (_d = pedido == null ? void 0 : pedido.viveiro_destino_id) != null ? _d : corpo.viveiro_destino_id) != null ? _e : "");
+  const destino = String((_b = corpo.viveiro_destino_id) != null ? _b : "");
   if (!buscar(app, "viveiro", destino)) throw new Error("Escolha o viveiro de destino.");
   if (destino === lote.viveiro_id) throw new Error("Escolha outro viveiro (o lote j\xE1 \xE9 deste).");
-  const q = conferirQuantidades(tipo, corpo, podeSair(lote, tipo));
+  let q;
+  if (tipo === "sementes") {
+    const n2 = Number((_c = corpo.quantidade) != null ? _c : 0);
+    const erro = bloqueioMaterial(lote, n2);
+    if (erro) throw new Error(erro);
+    q = __spreadProps(__spreadValues({}, quantidadesDoEnvio(lote, n2)), { quantidade_mudas: 0 });
+  } else {
+    const erro = bloqueioQuantidade("mudas", { mudas: corpo.quantidade_mudas }, podeSair(lote, "mudas"));
+    if (erro) throw new Error(erro);
+    q = { quantidade_g: 0, quantidade_unid: 0, quantidade_material: 0, quantidade_mudas: Number(corpo.quantidade_mudas) };
+  }
+  const medida = tipo === "sementes" ? { quantidade: Number(corpo.quantidade), unidade: (_d = lote.unidade) != null ? _d : "g", material: (_e = lote.material) != null ? _e : "semente" } : {};
   const nomeDestino = nomeViveiro(app, destino);
+  const nomeOrigem = nomeViveiro(app, lote.viveiro_id);
   const hoje = hojeISO().slice(0, 10);
   let r2 = {};
   app.runInTransaction((tx) => {
-    var _a2, _b2;
+    var _a2, _b2, _c2, _d2;
     if (tipo === "sementes")
       gravar(tx, colecao("movimento_sementes"), __spreadProps(__spreadValues({
         id: novoId()
@@ -3989,8 +3997,9 @@ function enviarTransferencia(app, auth, corpo) {
         tipo: "transferencia",
         quantidade_g: q.quantidade_g || null,
         quantidade_unid: q.quantidade_unid || null,
+        quantidade_material: q.quantidade_material || null,
         data: hoje,
-        observacao: `Enviado para ${nomeDestino}`
+        observacao: `Enviado para ${nomeDestino}: ${descreverMaterial((_a2 = lote.material) != null ? _a2 : "semente", (_b2 = lote.unidade) != null ? _b2 : "g", Number(corpo.quantidade))}`
       }));
     else
       gravar(tx, colecao("movimento_estoque_mudas"), __spreadProps(__spreadValues({
@@ -4002,82 +4011,41 @@ function enviarTransferencia(app, auth, corpo) {
         data: hoje,
         referencia: `transfer\xEAncia para ${nomeDestino}`
       }));
-    const nomeOrigem = nomeViveiro(app, lote.viveiro_id);
-    const novo = criarLoteNoDestino(
-      tx,
-      ctx,
-      {
-        tipo,
-        viveiro_destino_id: destino,
-        especie_id: lote.especie_id,
-        lote_origem_id: lote.lote_id,
-        lote_origem_codigo: lote.codigo
-      },
-      q,
-      nomeOrigem
-    );
+    const novo = criarLoteNoDestino(tx, ctx, { tipo, viveiro_destino_id: destino, especie_id: lote.especie_id, lote_origem_id: lote.lote_id, lote_origem_codigo: lote.codigo }, lote, q, nomeOrigem);
     const agora = hojeISO();
-    const envio = __spreadProps(__spreadValues({}, q), {
+    const t2 = __spreadProps(__spreadValues(__spreadProps(__spreadValues({
+      id: novoId()
+    }, controleDe(ctx)), {
+      tipo,
       situacao: "recebida",
+      viveiro_origem_id: lote.viveiro_id,
+      viveiro_destino_id: destino,
+      especie_id: lote.especie_id,
+      especie_nome: nomesDasEspecies(app)(lote.especie_id),
+      viveiro_origem_nome: nomeOrigem,
+      viveiro_destino_nome: nomeDestino,
+      lote_origem_id: lote.lote_id,
+      lote_origem_codigo: lote.codigo,
+      quantidade_g: q.quantidade_g || null,
+      quantidade_unid: q.quantidade_unid || null,
+      quantidade_mudas: q.quantidade_mudas || null
+    }), medida), {
       enviado_por: ctx.id,
       enviado_por_nome: auth.getString("name"),
       enviado_em: agora,
-      quem_leva: String((_a2 = corpo.quem_leva) != null ? _a2 : "").trim().slice(0, 200),
-      observacao_envio: String((_b2 = corpo.observacao) != null ? _b2 : "").trim().slice(0, 1e3),
-      recebida_g: q.quantidade_g || null,
-      recebida_unid: q.quantidade_unid || null,
-      recebida_mudas: q.quantidade_mudas || null,
+      quem_leva: String((_c2 = corpo.quem_leva) != null ? _c2 : "").trim().slice(0, 200),
+      observacao_envio: String((_d2 = corpo.observacao) != null ? _d2 : "").trim().slice(0, 1e3),
       recebido_em: agora,
       lote_destino_id: novo.loteId,
       lote_destino_codigo: novo.codigo
     });
-    if (pedido) r2 = salvarTransferencia(tx, pedido, envio, ctx, "enviar");
-    else {
-      const t2 = __spreadValues(__spreadProps(__spreadValues({
-        id: novoId()
-      }, controleDe(ctx)), {
-        tipo,
-        viveiro_origem_id: lote.viveiro_id,
-        viveiro_destino_id: destino,
-        especie_id: lote.especie_id,
-        especie_nome: nomesDasEspecies(app)(lote.especie_id),
-        viveiro_origem_nome: nomeOrigem,
-        viveiro_destino_nome: nomeDestino,
-        lote_origem_id: lote.lote_id,
-        lote_origem_codigo: lote.codigo
-      }), envio);
-      r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
-      auditar(tx, {
-        colecao: "transferencia",
-        registro_id: t2.id,
-        acao: "enviar",
-        antes: null,
-        depois: __spreadProps(__spreadValues({ tipo, lote: lote.codigo }, q), { destino }),
-        usuario_id: ctx.id
-      });
-    }
+    r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
+    auditar(tx, { colecao: "transferencia", registro_id: t2.id, acao: "enviar", antes: null, depois: __spreadProps(__spreadValues(__spreadValues({ tipo, lote: lote.codigo }, q), medida), { destino, lote_destino: novo.codigo }), usuario_id: ctx.id });
   });
   return r2;
 }
-function recusarTransferencia(app, auth, id, corpo) {
-  var _a;
-  const ctx = contextoDe(app, auth);
-  const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "pedida") throw new Error("Este pedido j\xE1 foi respondido.");
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[t2.tipo], t2.viveiro_origem_id)) throw new Error("S\xF3 o viveiro que tem as sementes ou mudas responde o pedido.");
-  const motivo = String((_a = corpo.motivo) != null ? _a : "").trim();
-  if (!motivo) throw new Error("Diga o motivo, para o outro viveiro saber.");
-  return salvarTransferencia(app, t2, { situacao: "recusada", motivo_recusa: motivo.slice(0, 1e3) }, ctx, "recusar");
-}
-function cancelarTransferencia(app, auth, id) {
-  const ctx = contextoDe(app, auth);
-  const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "pedida") throw new Error("S\xF3 d\xE1 para cancelar antes do envio.");
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[t2.tipo], t2.viveiro_destino_id)) throw new Error("S\xF3 o viveiro que pediu cancela.");
-  return salvarTransferencia(app, t2, { situacao: "cancelada" }, ctx, "cancelar");
-}
-function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
-  var _a, _b, _c, _d, _e, _f, _g, _h;
+function criarLoteNoDestino(tx, ctx, t2, lote, q, nomeOrigem) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   const tipo = t2.tipo;
   const destino = String(t2.viveiro_destino_id);
   const hoje = hojeISO().slice(0, 10);
@@ -4088,6 +4056,9 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
     const o2 = origem ? paraObjeto(colecao("lote_sementes"), origem) : {};
     const ano = (/* @__PURE__ */ new Date()).getFullYear();
     codigo = formatarCodigo("LS", ano, reservarNumeros(tx, "LS", ano, 1).inicio);
+    const aPesar = !!lote.a_pesar;
+    const material = aPesar ? (_a = lote.material) != null ? _a : "fruto" : "semente";
+    const unidade = (_b = lote.unidade) != null ? _b : "g";
     gravar(tx, colecao("lote_sementes"), __spreadProps(__spreadValues({
       id: loteId
     }, controleDe(ctx, destino)), {
@@ -4095,13 +4066,16 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
       especie_id: t2.especie_id,
       origem: "transferencia",
       lote_origem_id: t2.lote_origem_id,
-      observacao_origem: `Veio do lote ${String(t2.lote_origem_codigo)} do ${nomeOrigem} (transfer\xEAncia).`,
-      data_formacao: (_a = o2.data_formacao) != null ? _a : hoje,
+      observacao_origem: `Veio do lote ${String(t2.lote_origem_codigo)} do ${nomeOrigem} (transfer\xEAncia).${aPesar ? " Pesar as sementes limpas e lan\xE7ar como ajuste." : ""}`,
+      data_formacao: (_c = o2.data_formacao) != null ? _c : hoje,
+      material,
+      material_unidade: unidade,
+      material_qtd: aPesar ? q.quantidade_material : null,
       peso_g: q.quantidade_g || null,
       sementes_estimadas: q.quantidade_unid || null,
-      umidade_pct: (_b = o2.umidade_pct) != null ? _b : null,
-      germinacao_teste_pct: (_c = o2.germinacao_teste_pct) != null ? _c : null,
-      validade: (_d = o2.validade) != null ? _d : null,
+      umidade_pct: (_d = o2.umidade_pct) != null ? _d : null,
+      germinacao_teste_pct: (_e = o2.germinacao_teste_pct) != null ? _e : null,
+      validade: (_f = o2.validade) != null ? _f : null,
       situacao: "armazenado"
     }));
     gravar(tx, colecao("movimento_sementes"), __spreadProps(__spreadValues({
@@ -4112,25 +4086,14 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
       quantidade_g: q.quantidade_g || null,
       quantidade_unid: q.quantidade_unid || null,
       data: hoje,
-      observacao: `Recebido do ${nomeOrigem} (lote ${String(t2.lote_origem_codigo)})`
+      observacao: `Recebido do ${nomeOrigem} (lote ${String(t2.lote_origem_codigo)}): ${descreverMaterial(material, unidade, aPesar ? q.quantidade_material : unidade === "kg" ? q.quantidade_g / 1e3 : unidade === "g" ? q.quantidade_g : q.quantidade_unid)}`
     }));
     for (const lig of todos(tx, "lote_sementes_coleta").filter((x) => x.lote_sementes_id === t2.lote_origem_id))
-      gravar(tx, colecao("lote_sementes_coleta"), __spreadProps(__spreadValues({
-        id: novoId()
-      }, controleDe(ctx, destino)), {
-        lote_sementes_id: loteId,
-        coleta_id: lig.coleta_id,
-        quantidade: null
-      }));
+      gravar(tx, colecao("lote_sementes_coleta"), __spreadProps(__spreadValues({ id: novoId() }, controleDe(ctx, destino)), { lote_sementes_id: loteId, coleta_id: lig.coleta_id, quantidade: null }));
   } else {
     const origem = buscar(tx, "lote_mudas", String(t2.lote_origem_id));
     const o2 = origem ? paraObjeto(colecao("lote_mudas"), origem) : {};
-    const base = {
-      especie_id: t2.especie_id,
-      lote_sementes_id: o2.lote_sementes_id || null,
-      data_semeadura: (_e = o2.data_semeadura) != null ? _e : hoje,
-      criado_no_aparelho_em: hojeISO()
-    };
+    const base = { especie_id: t2.especie_id, lote_sementes_id: o2.lote_sementes_id || null, data_semeadura: (_g = o2.data_semeadura) != null ? _g : hoje, criado_no_aparelho_em: hojeISO() };
     codigo = porta(tx, "").novoCodigo(colecao("lote_mudas"), o2.lote_sementes_id ? base : __spreadProps(__spreadValues({}, base), { origem: "estoque_inicial" }));
     gravar(tx, colecao("lote_mudas"), __spreadProps(__spreadValues(__spreadValues({
       id: loteId
@@ -4139,9 +4102,9 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
       origem: "transferencia",
       lote_origem_id: t2.lote_origem_id,
       observacao_origem: `Veio do lote ${String(t2.lote_origem_codigo)} do ${nomeOrigem} (transfer\xEAncia).`,
-      recipiente: (_f = o2.recipiente) != null ? _f : null,
-      fase_atual: (_g = o2.fase_atual) != null ? _g : "pronta",
-      pronta_em: o2.fase_atual === "pronta" ? null : (_h = o2.pronta_em) != null ? _h : null,
+      recipiente: (_h = o2.recipiente) != null ? _h : null,
+      fase_atual: (_i = o2.fase_atual) != null ? _i : "pronta",
+      pronta_em: o2.fase_atual === "pronta" ? null : (_j = o2.pronta_em) != null ? _j : null,
       situacao: "ativo"
     }));
     gravar(tx, colecao("movimento_estoque_mudas"), __spreadProps(__spreadValues({
@@ -4155,56 +4118,4 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
     }));
   }
   return { loteId, codigo };
-}
-function receberTransferencia(app, auth, id, corpo) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
-  const ctx = contextoDe(app, auth);
-  const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "enviada") throw new Error(t2.situacao === "recebida" ? "Esta transfer\xEAncia j\xE1 foi recebida." : "Esta transfer\xEAncia ainda n\xE3o foi enviada.");
-  const tipo = t2.tipo;
-  const destino = String(t2.viveiro_destino_id);
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino)) throw new Error("S\xF3 o viveiro de destino recebe.");
-  const rec = {
-    quantidade_g: (_b = corpo.recebida_g) != null ? _b : Number((_a = t2.quantidade_g) != null ? _a : 0),
-    quantidade_unid: (_d = corpo.recebida_unid) != null ? _d : Number((_c = t2.quantidade_unid) != null ? _c : 0),
-    quantidade_mudas: (_f = corpo.recebida_mudas) != null ? _f : Number((_e = t2.quantidade_mudas) != null ? _e : 0)
-  };
-  const q = conferirQuantidades(tipo, rec, {
-    g: Number((_g = t2.quantidade_g) != null ? _g : 0),
-    unid: Number((_h = t2.quantidade_unid) != null ? _h : 0) || Number.MAX_SAFE_INTEGER,
-    mudas: Number((_i = t2.quantidade_mudas) != null ? _i : 0)
-  });
-  if (tipo === "sementes" && Number((_j = t2.quantidade_unid) != null ? _j : 0) > 0 && q.quantidade_unid > Number(t2.quantidade_unid)) throw new Error(`Foram enviadas ${numBR(Number(t2.quantidade_unid))} sementes.`);
-  const nomeOrigem = nomeViveiro(app, String(t2.viveiro_origem_id));
-  let r2 = {};
-  app.runInTransaction((tx) => {
-    var _a2;
-    const { loteId, codigo } = criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem);
-    r2 = salvarTransferencia(
-      tx,
-      t2,
-      {
-        situacao: "recebida",
-        recebida_g: q.quantidade_g || null,
-        recebida_unid: q.quantidade_unid || null,
-        recebida_mudas: q.quantidade_mudas || null,
-        lote_destino_id: loteId,
-        lote_destino_codigo: codigo,
-        recebido_por: ctx.id,
-        recebido_por_nome: auth.getString("name"),
-        recebido_em: hojeISO(),
-        observacao_recebimento: String((_a2 = corpo.observacao) != null ? _a2 : "").trim().slice(0, 1e3)
-      },
-      ctx,
-      "receber"
-    );
-  });
-  return __spreadProps(__spreadValues({}, r2), {
-    descricao: descreverQuantidade({
-      tipo,
-      quantidade_g: r2.recebida_g,
-      quantidade_unid: r2.recebida_unid,
-      quantidade_mudas: r2.recebida_mudas
-    })
-  });
 }

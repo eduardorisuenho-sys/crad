@@ -175,7 +175,7 @@ export function DetalheLoteMudas() {
         </dd>
       </dl>
       {podeCuidar && saldo > 0 && (
-        <Link to={`/transferencias/nova?modo=enviar&tipo=mudas&lote=${lote.id}`} className="botao-secundario">
+        <Link to={`/transferencias/nova?tipo=mudas&lote=${lote.id}`} className="botao-secundario">
           <Icone nome="compartilhar" /> Enviar para outro viveiro
         </Link>
       )}

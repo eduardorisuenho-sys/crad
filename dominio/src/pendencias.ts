@@ -25,7 +25,6 @@ export interface DadosPendencias {
   inventarios: Reg[];
   monitoramentos: Reg[];
   /** transferências de sementes e mudas entre viveiros */
-  transferencias?: Reg[];
   /** hoje (AAAA-MM-DD) */
   hoje: string;
 }
@@ -103,19 +102,9 @@ export function itensPendentes(d: DadosPendencias, q: QuemVe): Partial<Record<Ro
     .filter((m) => m.situacao !== 'morta' && m.situacao !== 'inativa' && (!m.especie_id || m.grau_certeza !== 'certo' || m.situacao_validacao === 'pendente') && doViveiro(m.viveiro_id) && q.pode('validar_matriz', m.viveiro_id))
     .map((m) => `matriz:${m.id}:${m.especie_id ? 'confirmar' : 'identificar'}`);
 
-  // transferências entre viveiros: pedido para este viveiro enviar, ou envio para receber
-  const transf = (tipo: 'sementes' | 'mudas', perm: string) =>
-    ativos(d.transferencias ?? [])
-      .filter((t) => t.tipo === tipo)
-      .flatMap((t) => {
-        if (t.situacao === 'pedida' && doViveiro(t.viveiro_origem_id) && q.pode(perm, t.viveiro_origem_id)) return [`transferencia:${t.id}:enviar`];
-        if (t.situacao === 'enviada' && doViveiro(t.viveiro_destino_id) && q.pode(perm, t.viveiro_destino_id)) return [`transferencia:${t.id}:receber`];
-        return [];
-      });
-
   // sementes: lote sem o peso das sementes limpas, ou vencido ainda com sementes (testar ou descartar)
   const movsSementes = por(d.movimentosSementes, 'lote_sementes_id', (m) => m as never);
-  p['/coleta'] = [...transf('sementes', 'lotes_sementes'), ...ativos(d.lotesSementes).flatMap((l) => {
+  p['/coleta'] = ativos(d.lotesSementes).flatMap((l) => {
     if (!doViveiro(l.viveiro_id) || !q.pode('lotes_sementes', l.viveiro_id)) return [];
     const movs = movsSementes.get(l.id) ?? [];
     const saldo = saldoSementes(movs);
@@ -124,13 +113,12 @@ export function itensPendentes(d: DadosPendencias, q: QuemVe): Partial<Record<Ro
     if (!Number(l.peso_g) && (temSementes || !movs.length)) return [`lote_sementes:${l.id}:pesar`];
     if (temSementes && situacaoValidade(l.validade as string, d.hoje, 0) === 'vencido') return [`lote_sementes:${l.id}:vencido`];
     return [];
-  })];
+  });
 
   // viveiro: lote com mudas e atrasado (passou da data prevista sem ficar pronto) e inventário aberto
   const meses = new Map(ativos(d.especies).map((e) => [e.id, Number(e.meses_ate_pronta ?? 0)]));
   const movsMudas = por(d.movimentosMudas, 'lote_mudas_id', (m) => m as never);
   p['/viveiro'] = [
-    ...transf('mudas', 'producao'),
     ...ativos(d.lotesMudas)
       .filter((l) => doViveiro(l.viveiro_id) && q.pode('producao', l.viveiro_id) && l.situacao !== 'encerrado' && saldoMudas(movsMudas.get(l.id) ?? []) > 0 && atrasado(dataPrevistaPronta(l.data_semeadura as string, meses.get(String(l.especie_id))), l.fase_atual as string, d.hoje))
       .map((l) => `lote_mudas:${l.id}:atrasado`),

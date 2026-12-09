@@ -1,28 +1,26 @@
 /**
- * Pedir sementes ou mudas a outro viveiro, ou enviar do meu lote para outro
- * viveiro (sem pedido). Precisa de internet: o servidor confere o saldo.
+ * Enviar do meu lote para outro viveiro (sem pedido): sementes na medida em
+ * que o lote foi cadastrado (frutos, litros, kg, g ou unidades), mudas em
+ * número. Precisa de internet: o servidor confere o saldo.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { bloqueioQuantidade, fmtG, numBR, podeSair, type TipoTransferencia } from '@crads/dominio';
+import { bloqueioMaterial, bloqueioQuantidade, descreverMaterial, medidaInteira, numBR, perguntaQuantidade, podeSair, type TipoTransferencia } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
-import { CampoQuantidadeSementes, paraQuantidade, type UnidadeSementes } from './QuantidadeSementes';
-import { enviar, lerEstoques, pedir, type Estoques } from './api';
+import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
+import { enviar, lerEstoques, type Estoques } from './api';
 
 export function NovaTransferencia() {
-  const { sessao, online, viveiroId, sincronizar } = useApp();
+  const { sessao, online, sincronizar } = useApp();
   const [params] = useSearchParams();
   const navegar = useNavigate();
-  const modo = params.get('modo') === 'enviar' ? 'enviar' : 'pedir';
   const tipo: TipoTransferencia = params.get('tipo') === 'mudas' ? 'mudas' : 'sementes';
   const loteId = params.get('lote') ?? '';
   const [estoques, setEstoques] = useState<Estoques | null>(null);
   const [erro, setErro] = useState('');
-  const [valor, setValor] = useState('');
-  const [unidade, setUnidade] = useState<UnidadeSementes>('kg');
-  const [mudas, setMudas] = useState('');
+  const [quantidade, setQuantidade] = useState('');
   const [destino, setDestino] = useState('');
   const [texto, setTexto] = useState('');
   const [quemLeva, setQuemLeva] = useState('');
@@ -37,44 +35,30 @@ export function NovaTransferencia() {
 
   const lote = estoques ? (tipo === 'sementes' ? estoques.sementes : estoques.mudas).find((l) => l.lote_id === loteId) : undefined;
   const viveiroDoLote = estoques?.viveiros.find((v) => v.id === lote?.viveiro_id);
-  const limite = lote ? podeSair(lote, tipo) : undefined;
-  // lote contado só em sementes: começa em unidades
-  useEffect(() => {
-    if (lote && tipo === 'sementes' && !(lote.g > 0) && lote.unid > 0) setUnidade('unidades');
-  }, [lote?.lote_id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const titulo = modo === 'pedir' ? (tipo === 'sementes' ? 'Pedir sementes' : 'Pedir mudas') : tipo === 'sementes' ? 'Enviar sementes' : 'Enviar mudas';
+  const material = lote?.material ?? 'semente';
+  const unidade = lote?.unidade ?? 'g';
+  const semMedida = tipo === 'sementes' && lote && !(Number(lote.quantidade ?? 0) > 0);
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
+    if (!lote) return;
     setErro('');
-    const q: { quantidade_g?: number; quantidade_unid?: number; quantidade_mudas?: number } =
-      tipo === 'sementes'
-        ? (({ g, unid }) => ({ quantidade_g: g, quantidade_unid: unid }))(paraQuantidade(valor, unidade))
-        : { quantidade_mudas: Number(mudas) || 0 };
-    const b = bloqueioQuantidade(tipo, { g: q.quantidade_g, unid: q.quantidade_unid, mudas: q.quantidade_mudas }, limite);
+    const n = tipo === 'sementes' ? (lerNumero(quantidade) ?? 0) : Number(quantidade) || 0;
+    const b = tipo === 'sementes' ? bloqueioMaterial(lote, n) : bloqueioQuantidade('mudas', { mudas: n }, podeSair(lote, 'mudas'));
     if (b) return setErro(b);
-    if (modo === 'enviar' && !destino) return setErro('Escolha para qual viveiro vai.');
+    if (!destino) return setErro('Escolha para qual viveiro vai.');
     setEnviando(true);
     try {
-      const t =
-        modo === 'pedir'
-          ? await pedir(sessao, {
-              tipo,
-              lote_origem_id: loteId,
-              viveiro_destino_id: viveiroId!,
-              mensagem: texto,
-              ...q,
-            })
-          : await enviar(sessao, {
-              tipo,
-              lote_origem_id: loteId,
-              viveiro_destino_id: destino,
-              quem_leva: quemLeva,
-              observacao: texto,
-              ...q,
-            });
+      const t = await enviar(sessao, {
+        tipo,
+        lote_origem_id: loteId,
+        viveiro_destino_id: destino,
+        quem_leva: quemLeva,
+        observacao: texto,
+        ...(tipo === 'sementes' ? { quantidade: n } : { quantidade_mudas: n }),
+      });
       await sincronizar();
-      navegar(`/transferencias/${t.id}?${modo === 'pedir' ? 'pedida' : 'enviada'}=1`, { replace: true });
+      navegar(`/transferencias/${t.id}?enviada=1`, { replace: true });
     } catch (x) {
       setErro((x as Error).message);
     }
@@ -82,12 +66,12 @@ export function NovaTransferencia() {
   }
 
   return (
-    <Tela titulo={titulo}>
+    <Tela titulo={tipo === 'sementes' ? 'Enviar sementes' : 'Enviar mudas'}>
       {!online && <p className="mensagem alerta">Precisa de internet.</p>}
       {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
       {estoques && !lote && <p className="mensagem alerta">Este lote não tem mais saldo para transferir.</p>}
-      {lote?.a_pesar && <p className="mensagem alerta">Falta pesar ou contar as sementes deste lote. Pese na ficha do lote e depois envie.</p>}
-      {lote && !lote.a_pesar && (
+      {semMedida && <p className="mensagem alerta">Este lote não tem a quantidade registrada. Pese ou conte as sementes na ficha do lote e depois envie.</p>}
+      {lote && !semMedida && (
         <form className="formulario" onSubmit={salvar} data-testid="nova-transferencia">
           <section className="cartao">
             <h2>{lote.especie}</h2>
@@ -96,42 +80,38 @@ export function NovaTransferencia() {
             </p>
             <p className="dica">
               {tipo === 'sementes'
-                ? `No lote: ${[lote.g > 0 ? fmtG(lote.g) : '', lote.unid > 0 ? `${numBR(lote.unid)} sementes` : ''].filter(Boolean).join(' e ')}.`
+                ? `No lote: ${descreverMaterial(material, unidade, Number(lote.quantidade ?? 0))}${lote.a_pesar ? ' (ainda sem pesar)' : ''}.`
                 : `Podem sair ${numBR(lote.disponiveis)} mudas (as reservadas para pedidos ficam).`}
             </p>
           </section>
-          {modo === 'enviar' && (
-            <label>
-              Para qual viveiro
-              <select required value={destino} onChange={(e) => setDestino(e.target.value)}>
-                <option value="">Escolha</option>
-                {estoques!.viveiros
-                  .filter((v) => v.id !== lote.viveiro_id)
-                  .map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.nome}
-                    </option>
-                  ))}
-              </select>
-            </label>
-          )}
-          {tipo === 'sementes' ? (
-            <CampoQuantidadeSementes valor={valor} unidade={unidade} aoMudarValor={setValor} aoMudarUnidade={setUnidade} />
-          ) : (
-            <label>
-              Quantas mudas
-              <input inputMode="numeric" required value={mudas} onChange={(e) => setMudas(e.target.value.replace(/\D/g, ''))} />
-            </label>
-          )}
-          {modo === 'enviar' && (
-            <label>
-              Quem leva (opcional)
-              <input value={quemLeva} onChange={(e) => setQuemLeva(e.target.value)} placeholder="Ex.: motorista da SEMARH" />
-            </label>
-          )}
           <label>
-            {modo === 'pedir' ? 'Mensagem para o outro viveiro (opcional)' : 'Observação (opcional)'}
-            <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={modo === 'pedir' ? 'Ex.: para o banco daqui ter esta espécie.' : ''} />
+            Para qual viveiro
+            <select required value={destino} onChange={(e) => setDestino(e.target.value)}>
+              <option value="">Escolha</option>
+              {estoques!.viveiros
+                .filter((v) => v.id !== lote.viveiro_id)
+                .map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.nome}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {tipo === 'sementes' ? perguntaQuantidade(material, unidade) : 'Quantas mudas'}
+            {tipo === 'sementes' && !medidaInteira(unidade) ? (
+              <input {...CAMPO_DECIMAL} required value={quantidade} onChange={(e) => setQuantidade(e.target.value)} />
+            ) : (
+              <input inputMode="numeric" required value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, ''))} />
+            )}
+          </label>
+          <label>
+            Quem leva (opcional)
+            <input value={quemLeva} onChange={(e) => setQuemLeva(e.target.value)} placeholder="Ex.: motorista da SEMARH" />
+          </label>
+          <label>
+            Observação (opcional)
+            <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} />
           </label>
           {erro && (
             <p className="erro" role="alert">
@@ -139,9 +119,9 @@ export function NovaTransferencia() {
             </p>
           )}
           <button className="botao-principal" disabled={enviando || !online}>
-            <Icone nome="certo" /> {enviando ? 'Enviando…' : modo === 'pedir' ? 'Fazer o pedido' : 'Registrar o envio'}
+            <Icone nome="certo" /> {enviando ? 'Enviando…' : 'Registrar o envio'}
           </button>
-          {modo === 'enviar' && <p className="dica">O saldo sai deste lote e já entra num lote novo do outro viveiro. O outro viveiro não precisa confirmar.</p>}
+          <p className="dica">Sai deste lote e já entra num lote novo do outro viveiro, na mesma medida. O outro viveiro não precisa confirmar.</p>
         </form>
       )}
       {!lote && erro && <p className="erro">{erro}</p>}

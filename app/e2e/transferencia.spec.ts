@@ -1,7 +1,7 @@
 /**
- * Transferência entre viveiros: o viveirista de um viveiro vê o banco de
- * sementes do outro, pede; o outro envia e já nasce um lote novo no viveiro
- * de quem pediu, ligado ao de origem (sem confirmar). Mudas: envio direto.
+ * Transferência entre viveiros, sem pedido: o viveiro envia e o material já
+ * entra num lote novo do outro, ligado ao de origem e na mesma medida em que o
+ * lote foi cadastrado (gramas, frutos…). Mudas: envio direto da ficha.
  */
 import { expect, test } from '@playwright/test';
 import { criarUsuario } from '../../servidor/test/servidor';
@@ -73,6 +73,8 @@ test.beforeAll(async () => {
     viveiro_id: V2,
     versao: 1,
     situacao: 'armazenado',
+    material: 'semente',
+    material_unidade: 'g',
   });
   const m = await criar('movimento_sementes', {
     lote_sementes_id: ls.id,
@@ -106,6 +108,10 @@ test.beforeAll(async () => {
   const lf = await criar('lote_sementes', { codigo: 'LS-2026-T92', especie_id: ef.id, origem: 'coleta', viveiro_id: V1, versao: 1, situacao: 'armazenado', observacao_origem: 'lote automático da coleta (frutos: 3 litros); pesar as sementes limpas e lançar como ajuste' });
   const mf = await criar('movimento_sementes', { lote_sementes_id: lf.id, tipo: 'entrada', quantidade_g: 0, data: '2026-11-01', viveiro_id: V1, versao: 1 });
   criados.push(['lote_sementes', lf.id], ['movimento_sementes', mf.id]);
+  // aqui: frutos contados (40), ainda sem pesar — vão em frutos
+  const lc = await criar('lote_sementes', { codigo: 'LS-2026-T93', especie_id: ef.id, origem: 'coleta', viveiro_id: V1, versao: 1, situacao: 'armazenado', material: 'fruto', material_unidade: 'frutos', material_qtd: 40 });
+  const mc = await criar('movimento_sementes', { lote_sementes_id: lc.id, tipo: 'entrada', data: '2026-11-01', viveiro_id: V1, versao: 1 });
+  criados.push(['lote_sementes', lc.id], ['movimento_sementes', mc.id]);
 });
 
 test.afterAll(async () => {
@@ -119,78 +125,77 @@ test.afterAll(async () => {
   });
 });
 
-test('sementes: um viveiro vê o banco do outro, pede, o outro envia e já entra num lote novo de quem pediu', async ({ page, browser }) => {
+test('sementes em gramas: o outro viveiro vê o estoque, envia sem pedido e já entra aqui', async ({ page, browser }) => {
+  // aqui: vê o que o outro viveiro tem, com o contato, e não há "Pedir"
   await entrarComoViveirista(page);
   await page.goto('/coleta');
+  await expect(page.getByTestId('botao-transferencias-sementes')).toContainText('Transferir para outro viveiro');
   await page.getByTestId('botao-transferencias-sementes').click();
-  await expect(page).toHaveURL(/\/transferencias\?tipo=sementes/);
-
-  // vê o que o outro viveiro tem, com o contato
   const outro = page.getByTestId('estoque-TRF');
-  await expect(outro).toContainText('Viveiro Distante');
   await expect(outro).toContainText('Árvore-de-longe');
-  await expect(outro).toContainText('2 kg');
+  await expect(outro).toContainText('2.000 g de sementes');
   await expect(outro.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /wa\.me\/5563999990000/);
+  await expect(page.getByRole('link', { name: 'Pedir' })).toHaveCount(0);
 
-  // as sementes daqui aparecem todas, até a coleta de frutos que ainda falta pesar
-  const daqui = page.getByTestId('enviar-daqui');
-  const aPesar = daqui.locator('li', { hasText: 'LS-2026-T92' });
-  await expect(aPesar).toContainText('falta pesar ou contar as sementes (frutos: 3 litros)');
-  await expect(aPesar.getByRole('link', { name: 'Pesar primeiro' })).toBeVisible();
-
-  // comparar: aqui a espécie não está; a de frutos aparece "a pesar"
-  await page.getByRole('link', { name: /Comparar viveiros/ }).click();
-  const tabela = page.getByTestId('tabela-comparar');
-  await expect(tabela.locator('tr', { hasText: 'Árvore-de-longe' })).toContainText('falta');
-  await expect(tabela.locator('tr', { hasText: 'Árvore-de-frutos' })).toContainText('lote a pesar');
-  await expect(page.getByText('Sugestões')).toHaveCount(0);
-  await page.goBack();
-
-  await outro.locator('.item-lista, li', { hasText: 'LS-2026-T91' }).getByRole('link', { name: /Pedir/ }).click();
-  const form = page.getByTestId('nova-transferencia');
-  await form.getByLabel('Quanto vai').fill('0,6');
-  await expect(form.getByLabel('Medida')).toHaveValue('kg');
-  await form.getByLabel(/Mensagem para o outro viveiro/).fill('Para o banco daqui ter esta espécie.');
-  await form.getByRole('button', { name: 'Fazer o pedido' }).click();
-  await expect(page.getByTestId('situacao-transferencia')).toContainText(/Pedid/);
-  const idT = page.url().split('/transferencias/')[1].split('?')[0];
-
-  // o outro viveirista vê a pendência e registra o envio
+  // o outro viveirista envia, em gramas (a medida do lote)
   const c2 = await browser.newContext();
   const p2 = await c2.newPage();
   await entrar(p2, 'viveirista2@teste.local', 'Olá, Viveirista');
   await p2.goto('/transferencias?tipo=sementes');
-  const aFazer = p2.getByTestId('transferencias-a-fazer');
-  await expect(aFazer).toContainText('Árvore-de-longe', { timeout: 20_000 });
-  await aFazer.getByRole('link').first().click();
-  await expect(p2.getByTestId('resumo-transferencia')).toContainText('600 g');
-  await expect(p2.getByTestId('resumo-transferencia')).toContainText('Para o banco daqui ter esta espécie.');
-  const responder = p2.getByTestId('responder-pedido');
-  await responder.getByLabel('Quem leva (opcional)').fill('Motorista da SEMARH');
-  await responder.getByRole('button', { name: 'Registrar o envio' }).click();
+  await p2.getByTestId('enviar-daqui').locator('li', { hasText: 'LS-2026-T91' }).getByRole('link', { name: 'Enviar' }).click();
+  const form = p2.getByTestId('nova-transferencia');
+  await form.getByLabel('Para qual viveiro').selectOption({ label: 'Viveiro Teste' });
+  await form.getByLabel('Quantos gramas').fill('600');
+  await form.getByLabel('Quem leva (opcional)').fill('Motorista da SEMARH');
+  await form.getByRole('button', { name: 'Registrar o envio' }).click();
   await expect(p2.getByTestId('situacao-transferencia')).toContainText('já está no outro viveiro');
+  await expect(p2.getByTestId('resumo-transferencia')).toContainText('600 g de sementes');
+  const idT = p2.url().split('/transferencias/')[1].split('?')[0];
   await c2.close();
 
-  // saiu do lote de origem
-  const movs = (await lerDoServidor('movimento_sementes')).filter((m) => m.tipo === 'transferencia');
-  expect(movs.some((m) => m.quantidade_g === 600)).toBe(true);
-
-  // e já entrou aqui, sem precisar confirmar
+  // já entrou aqui, sem confirmar
   await page.goto(`/transferencias/${idT}`);
-  await expect(page.getByTestId('situacao-transferencia')).toContainText('já está no outro viveiro', { timeout: 20_000 });
-  await expect(page.getByTestId('receber-transferencia')).toHaveCount(0);
   await page.getByRole('link', { name: /Abrir o lote novo/ }).click();
-  await expect(page.getByTestId('saldo')).toContainText('600 g', {
-    timeout: 20_000,
-  });
+  await expect(page.getByTestId('saldo')).toContainText('600 g', { timeout: 20_000 });
   await expect(page.getByTestId('veio-de')).toContainText('LS-2026-T91');
-
   const t = (await lerDoServidor('transferencia')).find((x) => x.id === idT)!;
-  expect(t.situacao).toBe('recebida');
-  expect(t.recebida_g).toBe(600);
+  expect(t).toMatchObject({ situacao: 'recebida', quantidade: 600, unidade: 'g', quantidade_g: 600, viveiro_destino_id: V1 });
+});
+
+test('frutos: vão em frutos, antes de pesar; o lote sem quantidade pede "Pesar primeiro"; comparar', async ({ page }) => {
+  await entrarComoViveirista(page);
+  await page.goto('/transferencias?tipo=sementes');
+  const daqui = page.getByTestId('enviar-daqui');
+  const semQtd = daqui.locator('li', { hasText: 'LS-2026-T92' });
+  await expect(semQtd).toContainText('falta pesar ou contar as sementes (frutos: 3 litros)');
+  await expect(semQtd.getByRole('link', { name: 'Pesar primeiro' })).toBeVisible();
+  const frutos = daqui.locator('li', { hasText: 'LS-2026-T93' });
+  await expect(frutos).toContainText('40 frutos (ainda sem pesar)');
+
+  // comparar: aqui a espécie de longe não está; a de frutos aparece "a pesar"
+  await page.getByRole('link', { name: /Comparar viveiros/ }).click();
+  const tabela = page.getByTestId('tabela-comparar');
+  await expect(tabela.locator('tr', { hasText: 'Árvore-de-frutos' })).toContainText('lotes a pesar');
+  await page.goBack();
+
+  await frutos.getByRole('link', { name: 'Enviar' }).click();
+  const form = page.getByTestId('nova-transferencia');
+  await expect(form).toContainText('No lote: 40 frutos (ainda sem pesar).');
+  await form.getByLabel('Para qual viveiro').selectOption({ label: 'Viveiro Distante' });
+  await form.getByLabel('Quantos frutos').fill('50');
+  await form.getByRole('button', { name: 'Registrar o envio' }).click();
+  await expect(form.getByRole('alert')).toHaveText('O lote tem 40 frutos.');
+  await form.getByLabel('Quantos frutos').fill('15');
+  await form.getByRole('button', { name: 'Registrar o envio' }).click();
+  await expect(page.getByTestId('resumo-transferencia')).toContainText('15 frutos de Árvore-de-frutos');
+  const idT = page.url().split('/transferencias/')[1].split('?')[0];
+  const t = (await lerDoServidor('transferencia')).find((x) => x.id === idT)!;
+  expect(t).toMatchObject({ quantidade: 15, unidade: 'frutos', material: 'fruto' });
   const novo = (await lerDoServidor('lote_sementes')).find((l) => l.id === t.lote_destino_id)!;
-  expect(novo.viveiro_id).toBe(V1);
-  expect(novo.origem).toBe('transferencia');
+  expect(novo).toMatchObject({ viveiro_id: V2, material: 'fruto', material_unidade: 'frutos', material_qtd: 15 });
+  await page.goto('/transferencias?tipo=sementes');
+  await expect(page.getByTestId('enviar-daqui').locator('li', { hasText: 'LS-2026-T93' })).toContainText('25 frutos', { timeout: 20_000 });
+  for (const l of await lerDoServidor('lote_sementes')) if (l.lote_origem_id === t.lote_origem_id) await apagar('lote_sementes', String(l.id));
 });
 
 test('mudas: o viveiro envia direto da ficha do lote e já entra no outro', async ({ page, browser }) => {
@@ -205,43 +210,16 @@ test('mudas: o viveiro envia direto da ficha do lote e já entra no outro', asyn
   await expect(page.getByTestId('situacao-transferencia')).toContainText('já está no outro viveiro');
   const idT = page.url().split('/transferencias/')[1].split('?')[0];
 
-  // o outro viveiro já tem o lote, sem confirmar nada
   const c1 = await browser.newContext();
   const p1 = await c1.newPage();
   await entrarComoViveirista(p1);
   await p1.goto(`/transferencias/${idT}`);
   await p1.getByRole('link', { name: /Abrir o lote novo/ }).click();
-  await expect(p1.getByTestId('saldo-mudas')).toHaveText('20', {
-    timeout: 20_000,
-  });
+  await expect(p1.getByTestId('saldo-mudas')).toHaveText('20', { timeout: 20_000 });
   await c1.close();
 
   const t = (await lerDoServidor('transferencia')).find((x) => x.id === idT)!;
   const novo = (await lerDoServidor('lote_mudas')).find((l) => l.id === t.lote_destino_id)!;
   expect(novo.viveiro_id).toBe(V1);
   expect(novo.lote_origem_id).toBe(lm.id);
-});
-
-test('sementes sem pedido: na tela de transferências, escolhe o lote daqui, a medida (g) e envia', async ({ page }) => {
-  await entrar(page, 'viveirista2@teste.local', 'Olá, Viveirista');
-  await page.goto('/coleta');
-  await expect(page.getByTestId('botao-transferencias-sementes')).toContainText('Transferir para outro viveiro');
-  await page.getByTestId('botao-transferencias-sementes').click();
-  const daqui = page.getByTestId('enviar-daqui');
-  await expect(daqui).toContainText('1,4 kg', { timeout: 20_000 });
-  await daqui.locator('li', { hasText: 'LS-2026-T91' }).getByRole('link', { name: 'Enviar' }).click();
-  const form = page.getByTestId('nova-transferencia');
-  await form.getByLabel('Para qual viveiro').selectOption({ label: 'Viveiro Teste' });
-  await form.getByLabel('Medida').selectOption('g');
-  await form.getByLabel('Quanto vai').fill('2000');
-  await form.getByRole('button', { name: 'Registrar o envio' }).click();
-  await expect(form.getByRole('alert')).toContainText('O lote tem');
-  await form.getByLabel('Quanto vai').fill('250');
-  await form.getByRole('button', { name: 'Registrar o envio' }).click();
-  await expect(page.getByTestId('situacao-transferencia')).toContainText('já está no outro viveiro');
-  await expect(page.getByTestId('resumo-transferencia')).toContainText('250 g');
-  const idT = page.url().split('/transferencias/')[1].split('?')[0];
-  const t = (await lerDoServidor('transferencia')).find((x) => x.id === idT)!;
-  expect(t).toMatchObject({ situacao: 'recebida', quantidade_g: 250, viveiro_destino_id: V1 });
-  expect(t.pedido_em ?? '').toBeFalsy();
 });

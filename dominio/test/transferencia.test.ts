@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bloqueioQuantidade, descreverQuantidade, compararViveiros, estoqueDosViveiros, podeSair, transferenciasPendentes } from '../src/transferencia';
+import { bloqueioQuantidade, descreverQuantidade, compararViveiros, estoqueDosViveiros, podeSair, quantidadesDoEnvio, bloqueioMaterial, perguntaQuantidade } from '../src/transferencia';
 import { saldoSementes } from '../src/sementes';
 
 const d = {
@@ -124,108 +124,78 @@ describe('transferência entre viveiros', () => {
     expect(r.especies_por_viveiro).toEqual({ ara: 1, pal: 2, gur: 1 });
   });
 
-  it('pendências: pedidos para o meu viveiro enviar e envios para receber', () => {
-    const t = [
-      {
-        id: '1',
-        tipo: 'sementes',
-        situacao: 'pedida',
-        viveiro_origem_id: 'ara',
-        viveiro_destino_id: 'gur',
-      },
-      {
-        id: '2',
-        tipo: 'mudas',
-        situacao: 'enviada',
-        viveiro_origem_id: 'pal',
-        viveiro_destino_id: 'ara',
-      },
-      {
-        id: '3',
-        tipo: 'sementes',
-        situacao: 'recebida',
-        viveiro_origem_id: 'ara',
-        viveiro_destino_id: 'pal',
-      },
-    ];
-    const p = transferenciasPendentes(t, 'ara');
-    expect(p.enviar.map((x) => x.id)).toEqual(['1']);
-    expect(p.receber.map((x) => x.id)).toEqual(['2']);
-    expect(transferenciasPendentes(t, 'ara', 'sementes').receber).toEqual([]);
-    expect(
-      descreverQuantidade({
-        tipo: 'sementes',
-        quantidade_g: 1500,
-        quantidade_unid: 300,
-      }),
-    ).toBe('1,5 kg e 300 sementes');
+  it('cada lote vai na medida em que foi cadastrado: frutos, litros, kg, g ou unidades', () => {
+    const dados = {
+      lotesSementes: [
+        { id: 'k', codigo: 'LS-1', viveiro_id: 'pal', especie_id: 'baru', material: 'semente', material_unidade: 'kg', peso_g: 1500 },
+        { id: 'f', codigo: 'LS-2', viveiro_id: 'pal', especie_id: 'baru', material: 'fruto', material_unidade: 'frutos', material_qtd: 40 },
+        { id: 'l', codigo: 'LS-3', viveiro_id: 'pal', especie_id: 'baru' }, // antigo: a medida vem da coleta
+        { id: 'u', codigo: 'LS-4', viveiro_id: 'pal', especie_id: 'baru', material: 'semente', material_unidade: 'unidades' },
+        { id: 'z', codigo: 'LS-5', viveiro_id: 'pal', especie_id: 'baru', material: 'fruto', material_unidade: 'frutos', material_qtd: 10 },
+      ],
+      movimentosSementes: [
+        { id: '1', lote_sementes_id: 'k', tipo: 'entrada', quantidade_g: 1500 },
+        { id: '2', lote_sementes_id: 'f', tipo: 'entrada', quantidade_g: 0 },
+        { id: '3', lote_sementes_id: 'f', tipo: 'transferencia', quantidade_material: 15 },
+        { id: '4', lote_sementes_id: 'l', tipo: 'entrada', quantidade_g: 0 },
+        { id: '5', lote_sementes_id: 'u', tipo: 'entrada', quantidade_unid: 300 },
+        { id: '6', lote_sementes_id: 'z', tipo: 'entrada' },
+        { id: '7', lote_sementes_id: 'z', tipo: 'transferencia', quantidade_material: 10 },
+      ],
+      coletas: [{ id: 'c', material: 'fruto', unidade: 'litros', quantidade: 3 }],
+      lotesSementesColeta: [{ id: 'x', lote_sementes_id: 'l', coleta_id: 'c', quantidade: 3 }],
+      lotesMudas: [],
+      movimentosMudas: [],
+      reservas: [],
+    };
+    const e = estoqueDosViveiros(dados, '2026-12-09').sementes;
+    const por = (c: string) => e.find((x) => x.codigo === c)!;
+    expect(por('LS-1')).toMatchObject({ unidade: 'kg', quantidade: 1.5, material: 'semente' });
+    expect(por('LS-2')).toMatchObject({ unidade: 'frutos', quantidade: 25, material: 'fruto', a_pesar: true, nota: '25 frutos' });
+    expect(por('LS-3')).toMatchObject({ unidade: 'litros', quantidade: 3, a_pesar: true, nota: '3 litros de frutos' });
+    expect(por('LS-4')).toMatchObject({ unidade: 'unidades', quantidade: 300 });
+    expect(e.find((x) => x.codigo === 'LS-5')).toBeUndefined(); // todo já transferido
+    expect(perguntaQuantidade('fruto', 'frutos')).toBe('Quantos frutos');
+    expect(perguntaQuantidade('semente', 'kg')).toBe('Quantos kg');
+    expect(bloqueioMaterial(por('LS-2'), 30)).toBe('O lote tem 25 frutos.');
+    expect(bloqueioMaterial(por('LS-2'), 2.5)).toBe('Use um número inteiro.');
+    expect(bloqueioMaterial(por('LS-1'), 1.2)).toBeNull();
+    expect(quantidadesDoEnvio(por('LS-1'), 1.2)).toEqual({ quantidade_g: 1200, quantidade_unid: 0, quantidade_material: 0 });
+    expect(quantidadesDoEnvio(por('LS-2'), 20)).toEqual({ quantidade_g: 0, quantidade_unid: 0, quantidade_material: 20 });
+    expect(quantidadesDoEnvio(por('LS-4'), 100)).toEqual({ quantidade_g: 0, quantidade_unid: 100, quantidade_material: 0 });
+    expect(descreverQuantidade({ tipo: 'sementes', quantidade: 2, unidade: 'litros', material: 'fruto' })).toBe('2 litros de frutos');
+    expect(descreverQuantidade({ tipo: 'sementes', quantidade_g: 1500, quantidade_unid: 300 })).toBe('1,5 kg e 300 sementes');
     expect(descreverQuantidade({ tipo: 'mudas', quantidade_mudas: 40 })).toBe('40 mudas');
   });
 });
 
 describe('avisos da transferência', () => {
-  it('pedido para quem tem; a caminho e recusa para quem pediu; chegou para quem recebeu', async () => {
+  it('chegou: avisa o viveiro que recebeu, não quem enviou', async () => {
     const { notificacaoPara } = await import('../src/notificacoes');
-    const vivA = {
-      id: 'a',
-      gestorGeral: false,
-      solicitante: false,
-      perfisPorViveiro: { ara: ['viveirista' as const] },
-    };
-    const vivP = {
-      id: 'p',
-      gestorGeral: false,
-      solicitante: false,
-      perfisPorViveiro: { pal: ['viveirista' as const] },
-    };
-    const base = {
+    const vivA = { id: 'a', gestorGeral: false, solicitante: false, perfisPorViveiro: { ara: ['viveirista' as const] } };
+    const vivP = { id: 'p', gestorGeral: false, solicitante: false, perfisPorViveiro: { pal: ['viveirista' as const] } };
+    const feita = {
       id: 't1',
       tipo: 'sementes',
+      situacao: 'recebida',
       viveiro_origem_id: 'ara',
       viveiro_destino_id: 'pal',
       viveiro_origem_nome: 'CRAD ARAGUATINS',
       viveiro_destino_nome: 'CRAD PALMAS',
       especie_nome: 'Baru',
-      quantidade_g: 300,
-      criado_por: 'p',
-      atualizado_por: 'p',
-    };
-    const pedida = { ...base, situacao: 'pedida' };
-    expect(notificacaoPara('transferencia', undefined, pedida, vivA)).toEqual({
-      titulo: 'Pedido de transferência',
-      texto: 'CRAD PALMAS pede 300 g de Baru.',
-      rota: '/transferencias/t1',
-    });
-    expect(notificacaoPara('transferencia', undefined, pedida, vivP)).toBeNull();
-    const enviada = { ...pedida, situacao: 'enviada', atualizado_por: 'a' };
-    expect(notificacaoPara('transferencia', pedida, enviada, vivP)?.titulo).toBe('Sementes a caminho');
-    expect(notificacaoPara('transferencia', pedida, { ...enviada, situacao: 'recusada' }, vivP)?.titulo).toBe('Pedido de transferência recusado');
-    // o envio já entra no destino: avisa quem recebeu, não quem enviou
-    const recebida = {
-      ...pedida,
-      situacao: 'recebida',
-      atualizado_por: 'a',
+      quantidade: 20,
+      unidade: 'frutos',
+      material: 'fruto',
       lote_destino_codigo: 'LS-2026-010',
+      criado_por: 'a',
+      atualizado_por: 'a',
     };
-    expect(notificacaoPara('transferencia', pedida, recebida, vivP)).toEqual({
+    expect(notificacaoPara('transferencia', undefined, feita, vivP)).toEqual({
       titulo: 'Chegaram sementes de outro viveiro',
-      texto: 'CRAD ARAGUATINS enviou 300 g de Baru. Já estão no lote LS-2026-010 deste viveiro.',
+      texto: 'CRAD ARAGUATINS enviou 20 frutos de Baru. Já estão no lote LS-2026-010 deste viveiro.',
       rota: '/transferencias/t1',
     });
-    expect(
-      notificacaoPara(
-        'transferencia',
-        undefined,
-        {
-          ...recebida,
-          criado_por: 'a',
-          tipo: 'mudas',
-          quantidade_g: null,
-          quantidade_mudas: 40,
-        },
-        vivP,
-      )?.titulo,
-    ).toBe('Chegaram mudas de outro viveiro');
-    expect(notificacaoPara('transferencia', pedida, recebida, vivA)).toBeNull();
+    expect(notificacaoPara('transferencia', undefined, { ...feita, tipo: 'mudas', quantidade: null, quantidade_mudas: 40 }, vivP)?.titulo).toBe('Chegaram mudas de outro viveiro');
+    expect(notificacaoPara('transferencia', undefined, feita, vivA)).toBeNull();
   });
 });
