@@ -1,11 +1,10 @@
 /**
- * Equilíbrio dos bancos de sementes (e das mudas): espécie × viveiro, o que
- * falta em cada um e quem pode mandar. Planilha e PDF. Precisa de internet
- * (o estoque de todos os viveiros vem do servidor).
+ * Comparar os viveiros: espécie × viveiro (sementes e mudas disponíveis) e onde
+ * a espécie não está. Planilha e PDF. Precisa de internet (o estoque de todos
+ * os viveiros vem do servidor).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { equilibrioBancos, escreverXlsx, fmtG, normalizarBusca, numBR } from '@crads/dominio';
+import { compararViveiros, escreverXlsx, fmtG, normalizarBusca, numBR } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -13,7 +12,7 @@ import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 import { baixar } from '../relatorios/dados';
 import { lerEstoques, type Estoques } from './api';
 
-export function Equilibrio() {
+export function Comparar() {
   const { sessao, online } = useApp();
   const [estoques, setEstoques] = useState<Estoques | null>(null);
   const [erro, setErro] = useState('');
@@ -30,35 +29,32 @@ export function Equilibrio() {
   const r = useMemo(() => {
     if (!estoques) return null;
     const nomes = new Map([...estoques.sementes, ...estoques.mudas].map((l) => [l.especie_id, l.especie]));
-    return equilibrioBancos(estoques, estoques.viveiros, (id) => nomes.get(id) ?? '');
+    return compararViveiros(estoques, estoques.viveiros, (id) => nomes.get(id) ?? '');
   }, [estoques]);
 
   const linhas = (r?.linhas ?? []).filter((l) => (!busca || normalizarBusca(l.especie).includes(normalizarBusca(busca))) && (!soFaltas || l.faltam.length));
   const viveiros = estoques?.viveiros ?? [];
-  const celula = (c: { g: number; mudas: number }) => [c.g > 0 ? fmtG(c.g) : '', c.mudas > 0 ? `${numBR(c.mudas)} mudas` : ''].filter(Boolean).join(' · ');
+  const celula = (c: { g: number; unid: number; mudas: number; a_pesar: number; lotes: number }) =>
+    [c.g > 0 ? fmtG(c.g) : '', c.unid > 0 ? `${numBR(c.unid)} sementes` : '', c.mudas > 0 ? `${numBR(c.mudas)} mudas` : '', c.a_pesar ? (c.a_pesar > 1 ? `${c.a_pesar} lotes a pesar` : 'lote a pesar') : '', c.lotes && !c.g && !c.unid && !c.mudas && !c.a_pesar ? 'tem' : '']
+      .filter(Boolean)
+      .join(' · ');
 
   function planilha() {
-    const cab = ['Espécie', ...viveiros.flatMap((v) => [`${v.nome}: sementes (g)`, `${v.nome}: mudas disponíveis`]), 'Viveiros sem a espécie'];
-    const corpo = (r?.linhas ?? []).map((l) => [l.especie, ...viveiros.flatMap((v) => [l.por[v.id].g, l.por[v.id].mudas]), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]);
-    const bytes = escreverXlsx([
-      { nome: 'Espécie por viveiro', linhas: [cab, ...corpo] },
-      {
-        nome: 'Sugestões',
-        linhas: [['Sugestão'], ...(r?.sugestoes ?? []).map((s) => [s])],
-      },
-    ]);
+    const cab = ['Espécie', ...viveiros.flatMap((v) => [`${v.nome}: sementes (g)`, `${v.nome}: sementes (unidades)`, `${v.nome}: lotes a pesar`, `${v.nome}: mudas disponíveis`]), 'Viveiros sem a espécie'];
+    const corpo = (r?.linhas ?? []).map((l) => [l.especie, ...viveiros.flatMap((v) => [l.por[v.id].g, l.por[v.id].unid, l.por[v.id].a_pesar, l.por[v.id].mudas]), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]);
+    const bytes = escreverXlsx([{ nome: 'Espécie por viveiro', linhas: [cab, ...corpo] }]);
     baixar(
       new Blob([bytes as BlobPart], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       }),
-      `crad-equilibrio-bancos-${new Date().toLocaleDateString('sv-SE')}.xlsx`,
+      `crad-comparar-viveiros-${new Date().toLocaleDateString('sv-SE')}.xlsx`,
     );
   }
 
   async function pdf() {
     if (!r) return;
     const doc = await novoRelatorio({
-      titulo: 'Equilíbrio dos bancos de sementes e mudas',
+      titulo: 'Comparação dos viveiros: sementes e mudas',
       subtitulo: `Situação em ${new Date().toLocaleDateString('pt-BR')} · todos os viveiros`,
       orgao: 'Secretaria do Meio Ambiente e Recursos Hídricos do Tocantins',
       paisagem: true,
@@ -79,18 +75,17 @@ export function Equilibrio() {
         valores: [r.especies_por_viveiro[v.id] ?? 0],
       })),
     });
-    doc.secao('Espécie por viveiro', 'Gramas de sementes em estoque e mudas disponíveis (sem as reservadas). Vazio = o viveiro não tem a espécie.');
+    doc.secao('Espécie por viveiro', 'Sementes em estoque (gramas ou unidades), lotes ainda a pesar e mudas disponíveis (sem as reservadas). Traço = o viveiro não tem a espécie.');
     doc.tabela(
       [{ titulo: 'Espécie', largura: 50 }, ...viveiros.map((v) => ({ titulo: v.nome, largura: 34 })), { titulo: 'Falta em', largura: 40 }],
       r.linhas.map((l) => [l.especie, ...viveiros.map((v) => celula(l.por[v.id]) || '—'), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]),
     );
-    doc.resumo('Sugestões de transferência', r.sugestoes.length ? r.sugestoes : ['Todos os viveiros têm todas as espécies que estão no estoque.']);
-    baixar(doc.fim(), `crad-equilibrio-bancos-${new Date().toLocaleDateString('sv-SE')}.pdf`);
+    baixar(doc.fim(), `crad-comparar-viveiros-${new Date().toLocaleDateString('sv-SE')}.pdf`);
   }
 
   return (
-    <Tela titulo="Equilíbrio dos bancos">
-      <p className="dica">Para todos os bancos terem as mesmas espécies: o que cada viveiro tem de sementes e de mudas, o que falta em cada um e quem pode mandar.</p>
+    <Tela titulo="Comparar viveiros">
+      <p className="dica">O que cada viveiro tem de sementes e de mudas, espécie por espécie.</p>
       {!online && <p className="mensagem alerta">Conecte-se à internet para ver o estoque de todos os viveiros.</p>}
       {erro && <p className="erro">{erro}</p>}
       {online && !r && !erro && <p className="vazio">Carregando…</p>}
@@ -105,18 +100,6 @@ export function Equilibrio() {
               </li>
             ))}
           </ul>
-          <section className="cartao" data-testid="sugestoes-equilibrio">
-            <h2>Sugestões</h2>
-            <ul className="resumo-rapido">
-              {r.sugestoes.map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-              {!r.sugestoes.length && <li>Todos os viveiros têm todas as espécies do estoque.</li>}
-            </ul>
-            <Link to="/transferencias" className="botao-secundario">
-              Pedir a outro viveiro
-            </Link>
-          </section>
           <section className="cartao">
             <h2>Espécie por viveiro</h2>
             <div className="filtros-pedidos">
@@ -130,7 +113,7 @@ export function Equilibrio() {
             </label>
             <p className="dica so-celular">Arraste a tabela para o lado para ver todos os viveiros.</p>
             <div className="rolagem">
-              <table className="tabela tabela-pedidos" data-testid="tabela-equilibrio">
+              <table className="tabela tabela-pedidos" data-testid="tabela-comparar">
                 <thead>
                   <tr>
                     <th className="texto">Espécie</th>

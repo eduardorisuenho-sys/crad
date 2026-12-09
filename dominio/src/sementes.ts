@@ -136,14 +136,18 @@ export function loteDaColeta(coleta: { data?: unknown; material?: unknown; quant
   data_formacao: string;
   peso_g: number | null;
   entrada_g: number;
+  /** sementes contadas na coleta (unidade "unidades") */
+  entrada_unid: number;
   observacao: string;
 } {
   const g = coleta.material === 'semente' ? emGramas(coleta.quantidade as number, coleta.unidade as string) : null;
+  const unid = coleta.material === 'semente' && coleta.unidade === 'unidades' && Number(coleta.quantidade) > 0 ? Math.round(Number(coleta.quantidade)) : 0;
   const qtd = coleta.quantidade ? `${String(coleta.quantidade).replace('.', ',')} ${String(coleta.unidade ?? '')}`.trim() : '';
   return {
     data_formacao: String(coleta.data ?? '').slice(0, 10),
     peso_g: g,
     entrada_g: g ?? 0,
-    observacao: g !== null ? 'lote automático da coleta' : `lote automático da coleta${qtd ? ` (${coleta.material === 'fruto' ? 'frutos' : 'material'}: ${qtd})` : ''}; pesar as sementes limpas e lançar como ajuste`,
+    entrada_unid: unid,
+    observacao: g !== null || unid ? 'lote automático da coleta' : `lote automático da coleta${qtd ? ` (${coleta.material === 'fruto' ? 'frutos' : 'material'}: ${qtd})` : ''}; pesar as sementes limpas e lançar como ajuste`,
   };
 }

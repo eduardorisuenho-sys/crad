@@ -9,7 +9,7 @@ const ESTATICAS = [
   '/', '/ajuda', '/ajuda/3', '/manuais', '/avisos', '/catalogo', '/coleta', '/coleta/nova', '/coleta/relatorio', '/coleta/rota',
   '/configuracoes', '/doacao', '/doacao/novo', '/equipe', '/especies', '/especies/importar', '/identificar', '/instalar', '/lixeira', '/matrizes', '/matrizes/nova',
   '/municipios', '/permissoes', '/pos-plantio', '/relatorios', '/relatorios/rastreio', '/transparencia', '/viveiro', '/viveiro-atual', '/viveiro/estoque-inicial',
-  '/viveiro/inventario', '/viveiro/semeadura', '/viveiros', '/transferencias', '/transferencias?tipo=mudas', '/transferencias/equilibrio',
+  '/viveiro/inventario', '/viveiro/semeadura', '/viveiros', '/transferencias', '/transferencias?tipo=mudas', '/transferencias/comparar',
 ];
 
 async function comIds(): Promise<string[]> {

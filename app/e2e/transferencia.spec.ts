@@ -100,6 +100,12 @@ test.beforeAll(async () => {
     versao: 1,
   });
   criados.push(['lote_sementes', ls.id], ['movimento_sementes', m.id], ['lote_mudas', lm.id], ['movimento_estoque_mudas', mm.id]);
+  // aqui (viveiro do viveirista): coleta de frutos ainda sem pesar
+  const ef = await criar('especie', { nome_cientifico: 'Transferia fructifera', familia: 'Testaceae', publicada: true });
+  await criar('nome_popular', { especie_id: ef.id, nome: 'Árvore-de-frutos', nome_busca: 'arvore de frutos' });
+  const lf = await criar('lote_sementes', { codigo: 'LS-2026-T92', especie_id: ef.id, origem: 'coleta', viveiro_id: V1, versao: 1, situacao: 'armazenado', observacao_origem: 'lote automático da coleta (frutos: 3 litros); pesar as sementes limpas e lançar como ajuste' });
+  const mf = await criar('movimento_sementes', { lote_sementes_id: lf.id, tipo: 'entrada', quantidade_g: 0, data: '2026-11-01', viveiro_id: V1, versao: 1 });
+  criados.push(['lote_sementes', lf.id], ['movimento_sementes', mf.id]);
 });
 
 test.afterAll(async () => {
@@ -126,10 +132,18 @@ test('sementes: um viveiro vê o banco do outro, pede, o outro envia e já entra
   await expect(outro).toContainText('2 kg');
   await expect(outro.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /wa\.me\/5563999990000/);
 
-  // equilíbrio: aqui falta a espécie
-  await page.getByRole('link', { name: /Equilíbrio/ }).click();
-  await expect(page.getByTestId('sugestoes-equilibrio')).toContainText('Árvore-de-longe');
-  await expect(page.getByTestId('tabela-equilibrio').locator('tr', { hasText: 'Árvore-de-longe' })).toContainText('falta');
+  // as sementes daqui aparecem todas, até a coleta de frutos que ainda falta pesar
+  const daqui = page.getByTestId('enviar-daqui');
+  const aPesar = daqui.locator('li', { hasText: 'LS-2026-T92' });
+  await expect(aPesar).toContainText('falta pesar ou contar as sementes (frutos: 3 litros)');
+  await expect(aPesar.getByRole('link', { name: 'Pesar primeiro' })).toBeVisible();
+
+  // comparar: aqui a espécie não está; a de frutos aparece "a pesar"
+  await page.getByRole('link', { name: /Comparar viveiros/ }).click();
+  const tabela = page.getByTestId('tabela-comparar');
+  await expect(tabela.locator('tr', { hasText: 'Árvore-de-longe' })).toContainText('falta');
+  await expect(tabela.locator('tr', { hasText: 'Árvore-de-frutos' })).toContainText('lote a pesar');
+  await expect(page.getByText('Sugestões')).toHaveCount(0);
   await page.goBack();
 
   await outro.locator('.item-lista, li', { hasText: 'LS-2026-T91' }).getByRole('link', { name: /Pedir/ }).click();

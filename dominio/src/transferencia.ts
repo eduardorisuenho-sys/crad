@@ -37,6 +37,10 @@ export interface LoteEstoque {
   disponiveis: number;
   fase: string;
   validade: string;
+  /** sementes: lote que ainda não foi pesado nem contado (ex.: coleta de frutos) */
+  a_pesar?: boolean;
+  /** o que foi coletado, quando ainda falta pesar ("frutos: 3 litros") */
+  nota?: string;
 }
 
 export interface DadosEstoqueViveiros {
@@ -58,8 +62,14 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
   const sementes: LoteEstoque[] = [];
   for (const l of ativos(d.lotesSementes)) {
     if (['esgotado', 'descartado'].includes(String(l.situacao))) continue;
-    const s = saldoSementes((movS.get(l.id) ?? []) as never);
-    if (s.g <= 0 && s.unid <= 0) continue;
+    const movs = movS.get(l.id) ?? [];
+    const s = saldoSementes(movs as never);
+    // sem saldo: se nunca foi pesado nem contado (coleta de frutos, litros…), o lote existe e aparece "a pesar";
+    // se o saldo acabou (semeou, descartou), não aparece
+    const nuncaPesado = movs.every((m) => !Number(m.quantidade_g ?? 0) && !Number(m.quantidade_unid ?? 0)) && !Number(l.peso_g ?? 0);
+    if (s.g <= 0 && s.unid <= 0 && !nuncaPesado) continue;
+    const aPesar = s.g <= 0 && s.unid <= 0;
+    const nota = aPesar ? (String(l.observacao_origem ?? '').match(/\(([^)]*)\)/)?.[1] ?? '') : '';
     sementes.push({
       lote_id: l.id,
       codigo: String(l.codigo ?? ''),
@@ -71,6 +81,7 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
       disponiveis: 0,
       fase: '',
       validade: String(l.validade ?? '').slice(0, 10),
+      ...(aPesar ? { a_pesar: true, nota } : {}),
     });
   }
   const movM = porLote(d.movimentosMudas, 'lote_mudas_id');
@@ -121,44 +132,35 @@ export function bloqueioQuantidade(tipo: TipoTransferencia, q: { g?: number | nu
   return null;
 }
 
-export interface CelulaEquilibrio {
+export interface CelulaComparacao {
   g: number;
+  unid: number;
   mudas: number;
   lotes: number;
+  /** lotes de sementes que ainda faltam pesar ou contar */
+  a_pesar: number;
 }
 
-export interface LinhaEquilibrio {
+export interface LinhaComparacao {
   especie_id: string;
   especie: string;
   /** por viveiro */
-  por: Record<string, CelulaEquilibrio>;
+  por: Record<string, CelulaComparacao>;
   /** viveiros sem esta espécie (nem semente nem muda) */
   faltam: string[];
 }
 
-/**
- * Equilíbrio dos bancos: espécie × viveiro (gramas de sementes e mudas
- * disponíveis), o que falta em cada um e sugestões de quem pode mandar.
- */
-export function equilibrioBancos(
+/** Comparação dos viveiros: espécie × viveiro (sementes e mudas disponíveis) e onde a espécie não está. */
+export function compararViveiros(
   estoque: { sementes: LoteEstoque[]; mudas: LoteEstoque[] },
   viveiros: { id: string; nome: string }[],
   nomeEspecie: (id: string) => string,
-): {
-  linhas: LinhaEquilibrio[];
-  sugestoes: string[];
-  especies_por_viveiro: Record<string, number>;
-} {
-  const linhas = new Map<string, LinhaEquilibrio>();
+): { linhas: LinhaComparacao[]; especies_por_viveiro: Record<string, number> } {
+  const linhas = new Map<string, LinhaComparacao>();
   const linha = (id: string) => {
     let l = linhas.get(id);
     if (!l) {
-      l = {
-        especie_id: id,
-        especie: nomeEspecie(id),
-        por: Object.fromEntries(viveiros.map((v) => [v.id, { g: 0, mudas: 0, lotes: 0 }])),
-        faltam: [],
-      };
+      l = { especie_id: id, especie: nomeEspecie(id), por: Object.fromEntries(viveiros.map((v) => [v.id, { g: 0, unid: 0, mudas: 0, lotes: 0, a_pesar: 0 }])), faltam: [] };
       linhas.set(id, l);
     }
     return l;
@@ -167,6 +169,8 @@ export function equilibrioBancos(
     const c = linha(s.especie_id).por[s.viveiro_id];
     if (!c) continue;
     c.g = Math.round((c.g + s.g) * 100) / 100;
+    c.unid += s.unid;
+    if (s.a_pesar) c.a_pesar++;
     c.lotes++;
   }
   for (const m of estoque.mudas) {
@@ -175,19 +179,10 @@ export function equilibrioBancos(
     c.mudas += m.disponiveis;
     c.lotes++;
   }
-  const nome = new Map(viveiros.map((v) => [v.id, v.nome]));
-  const sugestoes: string[] = [];
-  for (const l of linhas.values()) {
-    l.faltam = viveiros.filter((v) => l.por[v.id].g <= 0 && l.por[v.id].mudas <= 0).map((v) => v.id);
-    if (!l.faltam.length) continue;
-    const comSementes = viveiros.filter((v) => l.por[v.id].g > 0).sort((a, b) => l.por[b.id].g - l.por[a.id].g)[0];
-    const comMudas = viveiros.filter((v) => l.por[v.id].mudas > 0).sort((a, b) => l.por[b.id].mudas - l.por[a.id].mudas)[0];
-    const de = comSementes ? `${nome.get(comSementes.id)} tem ${fmtG(l.por[comSementes.id].g)} de sementes` : comMudas ? `${nome.get(comMudas.id)} tem ${numBR(l.por[comMudas.id].mudas)} mudas` : '';
-    if (de) sugestoes.push(`${l.faltam.map((v) => nome.get(v)).join(', ')} não ${l.faltam.length > 1 ? 'têm' : 'tem'} ${l.especie}; ${de}.`);
-  }
-  const ordenadas = [...linhas.values()].sort((a, b) => b.faltam.length - a.faltam.length || a.especie.localeCompare(b.especie, 'pt-BR'));
-  const especies_por_viveiro = Object.fromEntries(viveiros.map((v) => [v.id, ordenadas.filter((l) => l.por[v.id].g > 0 || l.por[v.id].mudas > 0).length]));
-  return { linhas: ordenadas, sugestoes, especies_por_viveiro };
+  for (const l of linhas.values()) l.faltam = viveiros.filter((v) => !l.por[v.id].lotes).map((v) => v.id);
+  const ordenadas = [...linhas.values()].sort((a, b) => a.especie.localeCompare(b.especie, 'pt-BR'));
+  const especies_por_viveiro = Object.fromEntries(viveiros.map((v) => [v.id, ordenadas.filter((l) => l.por[v.id].lotes > 0).length]));
+  return { linhas: ordenadas, especies_por_viveiro };
 }
 
 /**

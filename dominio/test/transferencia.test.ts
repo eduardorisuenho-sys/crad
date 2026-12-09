@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bloqueioQuantidade, descreverQuantidade, equilibrioBancos, estoqueDosViveiros, podeSair, transferenciasPendentes } from '../src/transferencia';
+import { bloqueioQuantidade, descreverQuantidade, compararViveiros, estoqueDosViveiros, podeSair, transferenciasPendentes } from '../src/transferencia';
 import { saldoSementes } from '../src/sementes';
 
 const d = {
@@ -19,6 +19,10 @@ const d = {
       especie_id: 'baru',
       situacao: 'esgotado',
     },
+    // coleta de frutos, ainda sem pesar: aparece "a pesar"
+    { id: 's4', codigo: 'LS-2026-004', viveiro_id: 'pal', especie_id: 'jat', observacao_origem: 'lote automático da coleta (frutos: 3 litros); pesar as sementes limpas e lançar como ajuste' },
+    // semeado todo: não aparece
+    { id: 's5', codigo: 'LS-2026-005', viveiro_id: 'gur', especie_id: 'baru', peso_g: 100 },
   ],
   movimentosSementes: [
     {
@@ -37,6 +41,9 @@ const d = {
     },
     { id: 'c', lote_sementes_id: 's2', tipo: 'entrada', quantidade_g: 500 },
     { id: 'e', lote_sementes_id: 's3', tipo: 'entrada', quantidade_g: 50 },
+    { id: 'f', lote_sementes_id: 's4', tipo: 'entrada', quantidade_g: 0 },
+    { id: 'g', lote_sementes_id: 's5', tipo: 'entrada', quantidade_g: 100 },
+    { id: 'h', lote_sementes_id: 's5', tipo: 'semeadura', quantidade_g: 100 },
   ],
   lotesMudas: [
     {
@@ -82,7 +89,10 @@ describe('transferência entre viveiros', () => {
     expect(e.sementes.map((s) => [s.codigo, s.viveiro_id, s.g, s.unid])).toEqual([
       ['LS-2026-001', 'ara', 2000, 800],
       ['LS-2026-002', 'pal', 500, 0],
+      ['LS-2026-004', 'pal', 0, 0],
     ]);
+    expect(e.sementes[2]).toMatchObject({ a_pesar: true, nota: 'frutos: 3 litros' });
+    expect(e.sementes[0].a_pesar).toBeUndefined();
     expect(e.mudas).toEqual([
       expect.objectContaining({
         codigo: 'LM-2026-001-A',
@@ -103,13 +113,15 @@ describe('transferência entre viveiros', () => {
     expect(bloqueioQuantidade('mudas', { mudas: 40 }, lim)).toBeNull();
   });
 
-  it('equilíbrio dos bancos: espécie × viveiro, o que falta e quem pode mandar', () => {
-    const r = equilibrioBancos(estoqueDosViveiros(d, '2026-12-09'), viveiros, (id) => nomes[id]);
+  it('comparação dos viveiros: espécie × viveiro e onde a espécie não está (lote a pesar conta)', () => {
+    const r = compararViveiros(estoqueDosViveiros(d, '2026-12-09'), viveiros, (id) => nomes[id]);
     const baru = r.linhas.find((l) => l.especie === 'Baru')!;
-    expect(baru.por.ara).toEqual({ g: 2000, mudas: 0, lotes: 1 });
+    expect(baru.por.ara).toEqual({ g: 2000, unid: 800, mudas: 0, lotes: 1, a_pesar: 0 });
     expect(baru.faltam).toEqual(['pal', 'gur']);
-    expect(r.sugestoes).toEqual(['CRAD PALMAS, CRAD GURUPI não têm Baru; CRAD ARAGUATINS tem 2 kg de sementes.', 'CRAD ARAGUATINS não tem Ipê-amarelo; CRAD PALMAS tem 500 g de sementes.']);
-    expect(r.especies_por_viveiro).toEqual({ ara: 1, pal: 1, gur: 1 });
+    const jat = r.linhas.find((l) => l.especie_id === 'jat')!;
+    expect(jat.por.pal).toMatchObject({ lotes: 1, a_pesar: 1, g: 0 });
+    expect(jat.faltam).toEqual(['ara', 'gur']);
+    expect(r.especies_por_viveiro).toEqual({ ara: 1, pal: 2, gur: 1 });
   });
 
   it('pendências: pedidos para o meu viveiro enviar e envios para receber', () => {

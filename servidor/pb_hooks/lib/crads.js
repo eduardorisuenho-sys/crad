@@ -1198,12 +1198,14 @@ function emGramas(quantidade, unidade) {
 function loteDaColeta(coleta) {
   var _a, _b;
   const g = coleta.material === "semente" ? emGramas(coleta.quantidade, coleta.unidade) : null;
+  const unid = coleta.material === "semente" && coleta.unidade === "unidades" && Number(coleta.quantidade) > 0 ? Math.round(Number(coleta.quantidade)) : 0;
   const qtd = coleta.quantidade ? `${String(coleta.quantidade).replace(".", ",")} ${String((_a = coleta.unidade) != null ? _a : "")}`.trim() : "";
   return {
     data_formacao: String((_b = coleta.data) != null ? _b : "").slice(0, 10),
     peso_g: g,
     entrada_g: g != null ? g : 0,
-    observacao: g !== null ? "lote autom\xE1tico da coleta" : `lote autom\xE1tico da coleta${qtd ? ` (${coleta.material === "fruto" ? "frutos" : "material"}: ${qtd})` : ""}; pesar as sementes limpas e lan\xE7ar como ajuste`
+    entrada_unid: unid,
+    observacao: g !== null || unid ? "lote autom\xE1tico da coleta" : `lote autom\xE1tico da coleta${qtd ? ` (${coleta.material === "fruto" ? "frutos" : "material"}: ${qtd})` : ""}; pesar as sementes limpas e lan\xE7ar como ajuste`
   };
 }
 
@@ -1676,7 +1678,7 @@ function mensagemDependentes(d2) {
 // ../dominio/src/transferencia.ts
 var ativos5 = (rs) => rs.filter((r2) => !r2.excluido);
 function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString()) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
   const porLote = (movs, campo) => {
     var _a2;
     const m = /* @__PURE__ */ new Map();
@@ -1687,19 +1689,48 @@ function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString(
   const sementes = [];
   for (const l of ativos5(d2.lotesSementes)) {
     if (["esgotado", "descartado"].includes(String(l.situacao))) continue;
-    const s = saldoSementes((_a = movS.get(l.id)) != null ? _a : []);
-    if (s.g <= 0 && s.unid <= 0) continue;
-    sementes.push({ lote_id: l.id, codigo: String((_b = l.codigo) != null ? _b : ""), viveiro_id: String((_c = l.viveiro_id) != null ? _c : ""), especie_id: String((_d = l.especie_id) != null ? _d : ""), g: s.g, unid: s.unid, mudas: 0, disponiveis: 0, fase: "", validade: String((_e = l.validade) != null ? _e : "").slice(0, 10) });
+    const movs = (_a = movS.get(l.id)) != null ? _a : [];
+    const s = saldoSementes(movs);
+    const nuncaPesado = movs.every((m) => {
+      var _a2, _b2;
+      return !Number((_a2 = m.quantidade_g) != null ? _a2 : 0) && !Number((_b2 = m.quantidade_unid) != null ? _b2 : 0);
+    }) && !Number((_b = l.peso_g) != null ? _b : 0);
+    if (s.g <= 0 && s.unid <= 0 && !nuncaPesado) continue;
+    const aPesar = s.g <= 0 && s.unid <= 0;
+    const nota = aPesar ? (_e = (_d = String((_c = l.observacao_origem) != null ? _c : "").match(/\(([^)]*)\)/)) == null ? void 0 : _d[1]) != null ? _e : "" : "";
+    sementes.push(__spreadValues({
+      lote_id: l.id,
+      codigo: String((_f = l.codigo) != null ? _f : ""),
+      viveiro_id: String((_g = l.viveiro_id) != null ? _g : ""),
+      especie_id: String((_h = l.especie_id) != null ? _h : ""),
+      g: s.g,
+      unid: s.unid,
+      mudas: 0,
+      disponiveis: 0,
+      fase: "",
+      validade: String((_i = l.validade) != null ? _i : "").slice(0, 10)
+    }, aPesar ? { a_pesar: true, nota } : {}));
   }
   const movM = porLote(d2.movimentosMudas, "lote_mudas_id");
   const reservado = /* @__PURE__ */ new Map();
-  for (const r2 of d2.reservas) if (reservaAtiva(r2, hoje)) reservado.set(String(r2.lote_mudas_id), ((_f = reservado.get(String(r2.lote_mudas_id))) != null ? _f : 0) + Number((_g = r2.quantidade) != null ? _g : 0));
+  for (const r2 of d2.reservas) if (reservaAtiva(r2, hoje)) reservado.set(String(r2.lote_mudas_id), ((_j = reservado.get(String(r2.lote_mudas_id))) != null ? _j : 0) + Number((_k = r2.quantidade) != null ? _k : 0));
   const mudas = [];
   for (const l of ativos5(d2.lotesMudas)) {
     if (l.situacao === "encerrado") continue;
-    const saldo = saldoMudas((_h = movM.get(l.id)) != null ? _h : []);
+    const saldo = saldoMudas((_l = movM.get(l.id)) != null ? _l : []);
     if (saldo <= 0) continue;
-    mudas.push({ lote_id: l.id, codigo: String((_i = l.codigo) != null ? _i : ""), viveiro_id: String((_j = l.viveiro_id) != null ? _j : ""), especie_id: String((_k = l.especie_id) != null ? _k : ""), g: 0, unid: 0, mudas: saldo, disponiveis: Math.max(0, saldo - ((_l = reservado.get(l.id)) != null ? _l : 0)), fase: String((_m = l.fase_atual) != null ? _m : ""), validade: "" });
+    mudas.push({
+      lote_id: l.id,
+      codigo: String((_m = l.codigo) != null ? _m : ""),
+      viveiro_id: String((_n = l.viveiro_id) != null ? _n : ""),
+      especie_id: String((_o = l.especie_id) != null ? _o : ""),
+      g: 0,
+      unid: 0,
+      mudas: saldo,
+      disponiveis: Math.max(0, saldo - ((_p = reservado.get(l.id)) != null ? _p : 0)),
+      fase: String((_q = l.fase_atual) != null ? _q : ""),
+      validade: ""
+    });
   }
   return { sementes, mudas };
 }
@@ -1720,7 +1751,8 @@ function bloqueioQuantidade(tipo, q, limite) {
     return null;
   }
   if (mudas <= 0 || !Number.isInteger(mudas)) return "Diga quantas mudas v\xE3o (n\xFAmero inteiro).";
-  if (limite && mudas > limite.mudas) return limite.mudas > 0 ? `Podem sair ${numBR(limite.mudas)} mudas deste lote (as outras est\xE3o reservadas para pedidos).` : "As mudas deste lote est\xE3o reservadas para pedidos.";
+  if (limite && mudas > limite.mudas)
+    return limite.mudas > 0 ? `Podem sair ${numBR(limite.mudas)} mudas deste lote (as outras est\xE3o reservadas para pedidos).` : "As mudas deste lote est\xE3o reservadas para pedidos.";
   return null;
 }
 function numBR(n2, casas = 2) {
@@ -1743,7 +1775,7 @@ var APROVADA = ["aprovada", "aprovada_parcial"];
 var dia3 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
 var mudou2 = (antes, depois, campo) => (antes ? antes[campo] : void 0) !== depois[campo];
 function notificacaoPara(colecao2, antes, depois, ctx) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   if (depois.excluido && colecao2 !== "matriz") return null;
   if (depois.atualizado_por === ctx.id || !antes && depois.criado_por === ctx.id) return null;
   const id = String((_a = depois.id) != null ? _a : "");
@@ -1773,11 +1805,11 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     if (!antes && depois.situacao === "pedida" && temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: "Pedido de transfer\xEAncia", texto: `${String((_d = depois.viveiro_destino_nome) != null ? _d : "Outro viveiro")} pede ${oque}.`, rota };
     if (mudou2(antes, depois, "situacao") && depois.situacao === "enviada" && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: depois.tipo === "mudas" ? "Mudas a caminho" : "Sementes a caminho", texto: `${String((_e = depois.viveiro_origem_nome) != null ? _e : "Outro viveiro")} enviou ${oque}. Confira quando chegar.`, rota };
     if (mudou2(antes, depois, "situacao") && depois.situacao === "recusada" && temPermissao(ctx, perm, depois.viveiro_destino_id)) return { titulo: "Pedido de transfer\xEAncia recusado", texto: `${String((_f = depois.viveiro_origem_nome) != null ? _f : "O viveiro")} n\xE3o p\xF4de enviar ${oque}. Veja o motivo.`, rota };
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: "Transfer\xEAncia recebida", texto: `${String((_g = depois.viveiro_destino_nome) != null ? _g : "O viveiro")} recebeu ${oque}.`, rota };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_g = depois.viveiro_origem_nome) != null ? _g : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_h = depois.lote_destino_codigo) != null ? _h : "novo")} deste viveiro.`, rota };
     return null;
   }
   if (colecao2 === "pedido_acesso" && !antes && depois.situacao === "pendente" && temPermissao(ctx, "equipe", depois.viveiro_id)) {
-    return { titulo: "Novo pedido de acesso", texto: `${String((_h = depois.nome) != null ? _h : "Algu\xE9m")} quer entrar na equipe como ${String((_i = depois.perfil) != null ? _i : "")}.`, rota: "/equipe" };
+    return { titulo: "Novo pedido de acesso", texto: `${String((_i = depois.nome) != null ? _i : "Algu\xE9m")} quer entrar na equipe como ${String((_j = depois.perfil) != null ? _j : "")}.`, rota: "/equipe" };
   }
   return null;
 }
@@ -1886,15 +1918,7 @@ var emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e != null ?
 
 // src/crads.ts
 var ALFABETO_ID = "abcdefghijklmnopqrstuvwxyz0123456789";
-var CONTROLE = [
-  "versao",
-  "seq",
-  "excluido",
-  "criado_por",
-  "atualizado_por",
-  "dispositivo_id",
-  "criado_no_aparelho_em"
-];
+var CONTROLE = ["versao", "seq", "excluido", "criado_por", "atualizado_por", "dispositivo_id", "criado_no_aparelho_em"];
 var ID_CONTADOR = "contadorglobal1";
 var LIMITE_RECEBIMENTO = 500;
 var novoId = () => $security.randomStringWithAlphabet(15, ALFABETO_ID);
@@ -1909,8 +1933,7 @@ function paraObjeto(col, rec) {
   var _a;
   const bruto = JSON.parse(JSON.stringify(rec));
   const o2 = { id: bruto.id, versao: (_a = bruto.versao) != null ? _a : 0 };
-  for (const k of [...nomesCampos(col), ...CONTROLE, "created", "updated"])
-    if (k in bruto) o2[k] = bruto[k];
+  for (const k of [...nomesCampos(col), ...CONTROLE, "created", "updated"]) if (k in bruto) o2[k] = bruto[k];
   return o2;
 }
 function proximoSeq(app) {
@@ -1931,9 +1954,7 @@ function gravar(app, col, reg) {
     rec = new Record(app.findCollectionByNameOrId(col.nome));
     rec.set("id", reg.id);
   }
-  const arquivos = new Set(
-    col.campos.filter((c) => c.tipo === "arquivo").map((c) => c.nome)
-  );
+  const arquivos = new Set(col.campos.filter((c) => c.tipo === "arquivo").map((c) => c.nome));
   for (const k of [...nomesCampos(col), ...CONTROLE]) {
     if (k === "seq" || arquivos.has(k) || !(k in reg)) continue;
     const v = reg[k];
@@ -1952,14 +1973,7 @@ function auditar(app, dados) {
 function contextoDe(app, auth) {
   var _a;
   const perfisPorViveiro = {};
-  const vinculos = app.findRecordsByFilter(
-    "usuario_viveiro",
-    "usuario_id = {:u} && excluido = false",
-    "",
-    0,
-    0,
-    { u: auth.id }
-  );
+  const vinculos = app.findRecordsByFilter("usuario_viveiro", "usuario_id = {:u} && excluido = false", "", 0, 0, { u: auth.id });
   for (const v of vinculos) {
     const viv = v.getString("viveiro_id");
     ((_a = perfisPorViveiro[viv]) != null ? _a : perfisPorViveiro[viv] = []).push(v.getString("perfil"));
@@ -1975,11 +1989,7 @@ function contextoDe(app, auth) {
 function reservarNumeros(app, tipo, ano, quantidade) {
   let seq;
   try {
-    seq = app.findFirstRecordByFilter(
-      "sequencia_codigo",
-      "tipo = {:t} && ano = {:a}",
-      { t: tipo, a: ano }
-    );
+    seq = app.findFirstRecordByFilter("sequencia_codigo", "tipo = {:t} && ano = {:a}", { t: tipo, a: ano });
   } catch (e) {
     seq = new Record(app.findCollectionByNameOrId("sequencia_codigo"));
     seq.set("id", novoId());
@@ -2014,14 +2024,7 @@ function porta(app, dispositivoId) {
     novoCodigo(col, reg) {
       if (col.prefixoCodigo === "LM" && reg.origem === "estoque_inicial") {
         const ano2 = anoDe(reg);
-        const existentes = app.findRecordsByFilter(
-          "lote_mudas",
-          "codigo ~ {:p}",
-          "",
-          0,
-          0,
-          { p: `LM-${ano2}-I-` }
-        );
+        const existentes = app.findRecordsByFilter("lote_mudas", "codigo ~ {:p}", "", 0, 0, { p: `LM-${ano2}-I-` });
         return proximoCodigoEstoqueInicial(
           ano2,
           existentes.map((r2) => r2.getString("codigo"))
@@ -2029,17 +2032,9 @@ function porta(app, dispositivoId) {
       }
       if (col.prefixoCodigo === "LM") {
         const ls = buscar(app, "lote_sementes", String(reg.lote_sementes_id));
-        if (!ls)
-          throw new Error("lote de sementes do lote de mudas n\xE3o encontrado");
+        if (!ls) throw new Error("lote de sementes do lote de mudas n\xE3o encontrado");
         const codLS = ls.getString("codigo");
-        const irmaos = app.findRecordsByFilter(
-          "lote_mudas",
-          "codigo ~ {:p}",
-          "",
-          0,
-          0,
-          { p: codLS.replace("LS-", "LM-") + "-" }
-        );
+        const irmaos = app.findRecordsByFilter("lote_mudas", "codigo ~ {:p}", "", 0, 0, { p: codLS.replace("LS-", "LM-") + "-" });
         return proximoCodigoLoteMudas(
           codLS,
           irmaos.map((r2) => r2.getString("codigo"))
@@ -2047,21 +2042,10 @@ function porta(app, dispositivoId) {
       }
       const tipo = col.prefixoCodigo;
       const ano = TIPOS_COM_ANO.has(tipo) ? anoDe(reg) : 0;
-      return formatarCodigo(
-        tipo,
-        ano,
-        reservarNumeros(app, tipo, ano, 1).inicio
-      );
+      return formatarCodigo(tipo, ano, reservarNumeros(app, tipo, ano, 1).inicio);
     },
     faixasDoDispositivo(id) {
-      return app.findRecordsByFilter(
-        "faixa_codigo",
-        "dispositivo_id = {:d}",
-        "",
-        0,
-        0,
-        { d: id || dispositivoId }
-      ).map((r2) => ({
+      return app.findRecordsByFilter("faixa_codigo", "dispositivo_id = {:d}", "", 0, 0, { d: id || dispositivoId }).map((r2) => ({
         tipo: r2.getString("tipo"),
         ano: r2.getInt("ano"),
         inicio: r2.getInt("inicio"),
@@ -2098,11 +2082,7 @@ function enviar(app, auth, corpo) {
         const atual = col && atualRec ? paraObjeto(col, atualRec) : null;
         if (op.colecao === "doacao" && op.tipo === "criar" && !atual) {
           const dados = (_a2 = op.dados) != null ? _a2 : {};
-          const pendentes = pendenciasPlantio(
-            tx,
-            String((_b2 = dados.solicitante_usuario_id) != null ? _b2 : ""),
-            String((_c = dados.solicitante_pessoa_id) != null ? _c : "")
-          );
+          const pendentes = pendenciasPlantio(tx, String((_b2 = dados.solicitante_usuario_id) != null ? _b2 : ""), String((_c = dados.solicitante_pessoa_id) != null ? _c : ""));
           if (pendentes.length) {
             res = {
               op_id: op.op_id,
@@ -2113,12 +2093,10 @@ function enviar(app, auth, corpo) {
             };
             return;
           }
-          const itens = ((_d = corpo.operacoes) != null ? _d : []).filter(
-            (o2) => {
-              var _a3;
-              return o2.colecao === "doacao_item" && o2.tipo === "criar" && ((_a3 = o2.dados) == null ? void 0 : _a3.doacao_id) === op.registro_id;
-            }
-          ).map((o2) => o2.dados);
+          const itens = ((_d = corpo.operacoes) != null ? _d : []).filter((o2) => {
+            var _a3;
+            return o2.colecao === "doacao_item" && o2.tipo === "criar" && ((_a3 = o2.dados) == null ? void 0 : _a3.doacao_id) === op.registro_id;
+          }).map((o2) => o2.dados);
           const acima = itens.length ? acimaDoEstoque(tx, String((_e = dados.viveiro_id) != null ? _e : ""), itens) : [];
           if (acima.length) {
             res = {
@@ -2144,17 +2122,11 @@ function enviar(app, auth, corpo) {
         const opSegura = __spreadProps(__spreadValues({}, op), {
           dispositivo_id: dispositivo || op.dispositivo_id
         });
-        const d2 = resolverOperacao(
-          opSegura,
-          atual,
-          ctx,
-          porta(tx, dispositivo)
-        );
+        const d2 = resolverOperacao(opSegura, atual, ctx, porta(tx, dispositivo));
         if (col && d2.gravar) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
-          if (op.colecao === "retirada" && d2.resultado.status === "aplicada")
-            enfileirarEmailRetirada(tx, d2.resultado.registro);
+          if (op.colecao === "retirada" && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
         }
         if (d2.auditoria) {
           auditar(tx, {
@@ -2222,33 +2194,18 @@ function receber(app, auth, desde, limite = LIMITE_RECEBIMENTO, dispositivo = ""
     if (col.porViveiro && viveiros !== null) {
       const partes = [];
       if (filtroViveiro) partes.push(filtroViveiro);
-      if (ctx.solicitante && col.campoDono)
-        partes.push(`${col.campoDono} = {:eu}`);
+      if (ctx.solicitante && col.campoDono) partes.push(`${col.campoDono} = {:eu}`);
       if (!partes.length) continue;
       filtro += ` && (${partes.join(" || ")})`;
     }
-    const recs = app.findRecordsByFilter(
-      col.nome,
-      filtro,
-      "seq",
-      lim + 1,
-      0,
-      params
-    );
+    const recs = app.findRecordsByFilter(col.nome, filtro, "seq", lim + 1, 0, params);
     porColecao.push({
       colecao: col,
       registros: recs.map((r2) => paraObjeto(col, r2))
     });
   }
   const lapides = /* @__PURE__ */ new Map();
-  for (const l of app.findRecordsByFilter(
-    "apagado",
-    "seq > {:desde}",
-    "seq",
-    lim + 1,
-    0,
-    { desde }
-  )) {
+  for (const l of app.findRecordsByFilter("apagado", "seq > {:desde}", "seq", lim + 1, 0, { desde })) {
     const nome = String(l.get("colecao"));
     if (!existeColecao(nome)) continue;
     ((_a = lapides.get(nome)) != null ? _a : lapides.set(nome, []).get(nome)).push({
@@ -2258,24 +2215,20 @@ function receber(app, auth, desde, limite = LIMITE_RECEBIMENTO, dispositivo = ""
       excluido: true
     });
   }
-  for (const [nome, registros] of lapides)
-    porColecao.push({ colecao: colecao(nome), registros });
-  if (dispositivo)
-    registrarDispositivo(app, dispositivo, ctx.id, "ultimo_recebimento");
+  for (const [nome, registros] of lapides) porColecao.push({ colecao: colecao(nome), registros });
+  if (dispositivo) registrarDispositivo(app, dispositivo, ctx.id, "ultimo_recebimento");
   return montarRecebimento(porColecao, ctx, desde, lim);
 }
 function reservarFaixas(app, auth, corpo) {
   var _a;
   const ctx = contextoDe(app, auth);
   const dispositivo = String((_a = corpo.dispositivo_id) != null ? _a : "");
-  if (!/^[a-z0-9]{15}$/.test(dispositivo))
-    throw new Error("dispositivo_id inv\xE1lido");
+  if (!/^[a-z0-9]{15}$/.test(dispositivo)) throw new Error("dispositivo_id inv\xE1lido");
   const faixas = [];
   app.runInTransaction((tx) => {
     var _a2;
     for (const p of (_a2 = corpo.pedidos) != null ? _a2 : []) {
-      if (!["MT", "LS", "DO"].includes(p.tipo))
-        throw new Error(`tipo de c\xF3digo inv\xE1lido: ${p.tipo}`);
+      if (!["MT", "LS", "DO"].includes(p.tipo)) throw new Error(`tipo de c\xF3digo inv\xE1lido: ${p.tipo}`);
       const tipo = p.tipo;
       const ano = TIPOS_COM_ANO.has(tipo) ? Number(p.ano) || (/* @__PURE__ */ new Date()).getFullYear() : 0;
       const qtd = Math.max(1, Math.min(Number(p.quantidade) || 20, 200));
@@ -2300,17 +2253,8 @@ function reservarFaixas(app, auth, corpo) {
 }
 function eu(app, auth) {
   const ctx = contextoDe(app, auth);
-  const viveiros = new Map(
-    todos(app, "viveiro").map((v) => [v.id, String(v.nome)])
-  );
-  const pedidos = app.findRecordsByFilter(
-    "pedido_acesso",
-    "usuario_id = {:u} && excluido = false",
-    "-created",
-    50,
-    0,
-    { u: auth.id }
-  ).map((r2) => {
+  const viveiros = new Map(todos(app, "viveiro").map((v) => [v.id, String(v.nome)]));
+  const pedidos = app.findRecordsByFilter("pedido_acesso", "usuario_id = {:u} && excluido = false", "-created", 50, 0, { u: auth.id }).map((r2) => {
     var _a;
     return {
       perfil: r2.getString("perfil"),
@@ -2328,16 +2272,14 @@ function eu(app, auth) {
 function receberArquivo(app, auth, nomeCol, id, campo, arquivos, dispositivo = "") {
   if (!existeColecao(nomeCol)) throw new Error("cole\xE7\xE3o desconhecida");
   const col = colecao(nomeCol);
-  if (!col.campos.some((c) => c.nome === campo && c.tipo === "arquivo"))
-    throw new Error("campo de arquivo desconhecido");
+  if (!col.campos.some((c) => c.nome === campo && c.tipo === "arquivo")) throw new Error("campo de arquivo desconhecido");
   if (!arquivos.length) throw new Error("nenhum arquivo enviado");
   const ctx = contextoDe(app, auth);
   let registro = null;
   app.runInTransaction((tx) => {
     const rec = buscar(tx, nomeCol, id);
     if (!rec) throw new Error("registro ainda n\xE3o sincronizado");
-    if (!podeEscrever(ctx, col, paraObjeto(col, rec)))
-      throw new Error("sem permiss\xE3o");
+    if (!podeEscrever(ctx, col, paraObjeto(col, rec))) throw new Error("sem permiss\xE3o");
     rec.set(campo, arquivos[0]);
     rec.set("seq", proximoSeq(tx));
     tx.save(rec);
@@ -2357,13 +2299,10 @@ function receberArquivo(app, auth, nomeCol, id, campo, arquivos, dispositivo = "
 function arquivoParaLer(app, auth, nomeCol, id, campo) {
   if (!existeColecao(nomeCol)) throw new Error("cole\xE7\xE3o desconhecida");
   const col = colecao(nomeCol);
-  if (!col.campos.some((c) => c.nome === campo && c.tipo === "arquivo"))
-    throw new Error("campo de arquivo desconhecido");
+  if (!col.campos.some((c) => c.nome === campo && c.tipo === "arquivo")) throw new Error("campo de arquivo desconhecido");
   const rec = buscar(app, nomeCol, id);
-  if (!rec || rec.getBool("excluido"))
-    throw new Error("arquivo n\xE3o encontrado");
-  if (!podeLer(contextoDe(app, auth), col, paraObjeto(col, rec)))
-    throw new Error("sem permiss\xE3o");
+  if (!rec || rec.getBool("excluido")) throw new Error("arquivo n\xE3o encontrado");
+  if (!podeLer(contextoDe(app, auth), col, paraObjeto(col, rec))) throw new Error("sem permiss\xE3o");
   const nome = rec.getString(campo);
   if (!nome) throw new Error("arquivo n\xE3o encontrado");
   return { chave: `${rec.baseFilesPath()}/${nome}`, nome };
@@ -2417,20 +2356,16 @@ function validarConta(d2) {
   const senha = String((_c = d2.senha) != null ? _c : "");
   if (nome.length < 3) throw new Error("Escreva o nome completo.");
   if (!EMAIL_OK.test(email)) throw new Error("E-mail inv\xE1lido.");
-  if (senha.length < 8)
-    throw new Error("A senha precisa ter pelo menos 8 letras ou n\xFAmeros.");
+  if (senha.length < 8) throw new Error("A senha precisa ter pelo menos 8 letras ou n\xFAmeros.");
   return { nome, email, senha };
 }
 function viveiroAtivo(app, id) {
   const v = buscar(app, "viveiro", id);
-  if (!v || v.getBool("excluido") || v.getBool("ativo") === false)
-    throw new Error("Escolha um viveiro.");
+  if (!v || v.getBool("excluido") || v.getBool("ativo") === false) throw new Error("Escolha um viveiro.");
   return v;
 }
 function logomarcaPublica(app) {
-  const p = todos(app, "parametro").find(
-    (r2) => r2.chave === "logomarca_instituicao" && !r2.viveiro_id
-  );
+  const p = todos(app, "parametro").find((r2) => r2.chave === "logomarca_instituicao" && !r2.viveiro_id);
   const v = p == null ? void 0 : p.valor;
   return {
     logomarca: v && typeof v.imagem === "string" && v.imagem.startsWith("data:image/") ? v : null
@@ -2456,8 +2391,7 @@ function criarConta(app, corpo) {
   var _a;
   const d2 = validarConta(corpo);
   const perfil = String((_a = corpo.perfil) != null ? _a : "solicitante");
-  if (!["solicitante", "coletor", "viveirista", "gestor"].includes(perfil))
-    throw new Error("Perfil inv\xE1lido.");
+  if (!["solicitante", "coletor", "viveirista", "gestor"].includes(perfil)) throw new Error("Perfil inv\xE1lido.");
   const umaHora = new Date(Date.now() - 36e5).toISOString().replace("T", " ");
   if (app.findRecordsByFilter("users", "created >= {:t}", "", 201, 0, {
     t: umaHora
@@ -2465,14 +2399,10 @@ function criarConta(app, corpo) {
     throw new Error("Muitos cadastros agora. Tente de novo mais tarde.");
   let pendente = false;
   app.runInTransaction((tx) => {
-    if (usuarioPorEmail(tx, d2.email))
-      throw new Error("Este e-mail j\xE1 tem conta. Toque em Entrar.");
+    if (usuarioPorEmail(tx, d2.email)) throw new Error("Este e-mail j\xE1 tem conta. Toque em Entrar.");
     const u = novoUsuario(tx, __spreadProps(__spreadValues({}, d2), { solicitante: perfil === "solicitante" }));
     if (perfil !== "solicitante") {
-      for (const viveiroId of viveirosPedidos(
-        corpo,
-        () => viveirosPublicos(tx).map((v) => v.id)
-      )) {
+      for (const viveiroId of viveirosPedidos(corpo, () => viveirosPublicos(tx).map((v) => v.id))) {
         viveiroAtivo(tx, viveiroId);
         const pedido = __spreadProps(__spreadValues({
           id: novoId()
@@ -2500,35 +2430,24 @@ function criarConta(app, corpo) {
 }
 function viveirosDaEquipe(ctx) {
   if (ctx.gestorGeral) return null;
-  return Object.keys(ctx.perfisPorViveiro).filter(
-    (v) => temPermissao(ctx, "equipe", v)
-  );
+  return Object.keys(ctx.perfisPorViveiro).filter((v) => temPermissao(ctx, "equipe", v));
 }
 function exigirEquipe(ctx, viveiroId) {
-  if (!temPermissao(ctx, "equipe", viveiroId))
-    throw new Error(
-      "Voc\xEA n\xE3o tem permiss\xE3o para cuidar da equipe deste viveiro."
-    );
+  if (!temPermissao(ctx, "equipe", viveiroId)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para cuidar da equipe deste viveiro.");
 }
 function exigirPodeDarPerfil(ctx, viveiroId, perfil) {
   var _a;
   if (!PERFIS_EQUIPE.includes(perfil)) throw new Error("Perfil inv\xE1lido.");
-  if (perfil === "gestor" && !ctx.gestorGeral && !((_a = ctx.perfisPorViveiro[viveiroId]) != null ? _a : []).includes("gestor"))
-    throw new Error("S\xF3 um gestor pode cadastrar outro gestor.");
+  if (perfil === "gestor" && !ctx.gestorGeral && !((_a = ctx.perfisPorViveiro[viveiroId]) != null ? _a : []).includes("gestor")) throw new Error("S\xF3 um gestor pode cadastrar outro gestor.");
 }
 function equipe(app, auth) {
   const ctx = contextoDe(app, auth);
   const meus = viveirosDaEquipe(ctx);
-  if (meus && !meus.length)
-    throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para cuidar da equipe.");
+  if (meus && !meus.length) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para cuidar da equipe.");
   const dentro = (v) => !meus || meus.includes(String(v));
   const viveiros = todos(app, "viveiro").filter((v) => dentro(v.id)).map((v) => ({ id: v.id, nome: String(v.nome) }));
-  const vinculos = todos(app, "usuario_viveiro").filter(
-    (v) => dentro(v.viveiro_id)
-  );
-  const pedidos = todos(app, "pedido_acesso").filter(
-    (p) => dentro(p.viveiro_id) && p.situacao === "pendente"
-  );
+  const vinculos = todos(app, "usuario_viveiro").filter((v) => dentro(v.viveiro_id));
+  const pedidos = todos(app, "pedido_acesso").filter((p) => dentro(p.viveiro_id) && p.situacao === "pendente");
   const pessoas = /* @__PURE__ */ new Map();
   for (const v of vinculos) {
     const id = String(v.usuario_id);
@@ -2559,15 +2478,11 @@ function equipe(app, auth) {
       viveiro_id: p.viveiro_id,
       criado: p.created
     })),
-    pessoas: [...pessoas.values()].sort(
-      (a, b2) => a.nome.localeCompare(b2.nome, "pt-BR")
-    )
+    pessoas: [...pessoas.values()].sort((a, b2) => a.nome.localeCompare(b2.nome, "pt-BR"))
   };
 }
 function vincular(tx, ctx, usuarioId, viveiroId, perfil) {
-  const ja = todos(tx, "usuario_viveiro").some(
-    (v) => v.usuario_id === usuarioId && v.viveiro_id === viveiroId && v.perfil === perfil
-  );
+  const ja = todos(tx, "usuario_viveiro").some((v) => v.usuario_id === usuarioId && v.viveiro_id === viveiroId && v.perfil === perfil);
   if (ja) return;
   const reg = __spreadProps(__spreadValues({
     id: novoId()
@@ -2607,8 +2522,7 @@ function equipeCadastrar(app, auth, corpo) {
       u = novoUsuario(tx, __spreadProps(__spreadValues({}, validarConta(corpo)), { solicitante: false }));
       criada = true;
     }
-    for (const viveiroId of viveiroIds)
-      vincular(tx, ctx, u.id, viveiroId, perfil);
+    for (const viveiroId of viveiroIds) vincular(tx, ctx, u.id, viveiroId, perfil);
   });
   return { ok: true, conta_nova: criada, viveiros: viveiroIds.length };
 }
@@ -2617,13 +2531,11 @@ function equipeResponder(app, auth, id, corpo) {
   app.runInTransaction((tx) => {
     var _a;
     const rec = buscar(tx, "pedido_acesso", id);
-    if (!rec || rec.getBool("excluido"))
-      throw new Error("Pedido n\xE3o encontrado.");
+    if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
     const pedido = paraObjeto(colecao("pedido_acesso"), rec);
     const viveiroId = String(pedido.viveiro_id);
     exigirEquipe(ctx, viveiroId);
-    if (pedido.situacao !== "pendente")
-      throw new Error("Este pedido j\xE1 foi respondido.");
+    if (pedido.situacao !== "pendente") throw new Error("Este pedido j\xE1 foi respondido.");
     const perfil = String(corpo.perfil || pedido.perfil);
     if (corpo.aprovar) {
       exigirPodeDarPerfil(ctx, viveiroId, perfil);
@@ -2652,14 +2564,11 @@ function equipeRemover(app, auth, id) {
   const ctx = contextoDe(app, auth);
   app.runInTransaction((tx) => {
     const rec = buscar(tx, "usuario_viveiro", id);
-    if (!rec || rec.getBool("excluido"))
-      throw new Error("Acesso n\xE3o encontrado.");
+    if (!rec || rec.getBool("excluido")) throw new Error("Acesso n\xE3o encontrado.");
     const v = paraObjeto(colecao("usuario_viveiro"), rec);
     exigirEquipe(ctx, String(v.viveiro_id));
-    if (v.usuario_id === ctx.id)
-      throw new Error("Voc\xEA n\xE3o pode tirar o pr\xF3prio acesso.");
-    if (v.perfil === "gestor")
-      exigirPodeDarPerfil(ctx, String(v.viveiro_id), "gestor");
+    if (v.usuario_id === ctx.id) throw new Error("Voc\xEA n\xE3o pode tirar o pr\xF3prio acesso.");
+    if (v.perfil === "gestor") exigirPodeDarPerfil(ctx, String(v.viveiro_id), "gestor");
     gravar(tx, colecao("usuario_viveiro"), __spreadProps(__spreadValues({}, v), {
       excluido: true,
       versao: Number(v.versao) + 1,
@@ -2689,13 +2598,7 @@ function lixeira(app, auth) {
   const itens = [];
   for (const c of COLECOES_LIXEIRA) {
     const col = colecao(c.nome);
-    for (const r2 of app.findRecordsByFilter(
-      c.nome,
-      "excluido = true",
-      "-updated",
-      300,
-      0
-    )) {
+    for (const r2 of app.findRecordsByFilter(c.nome, "excluido = true", "-updated", 300, 0)) {
       const o2 = paraObjeto(col, r2);
       itens.push({
         colecao: c.nome,
@@ -2712,8 +2615,7 @@ function lixeira(app, auth) {
   };
 }
 function registroDaLixeira(tx, nome, id) {
-  if (!COLECOES_LIXEIRA.some((c) => c.nome === nome))
-    throw new Error("Tipo de cadastro inv\xE1lido.");
+  if (!COLECOES_LIXEIRA.some((c) => c.nome === nome)) throw new Error("Tipo de cadastro inv\xE1lido.");
   const rec = buscar(tx, nome, id);
   if (!rec) throw new Error("Registro n\xE3o encontrado.");
   const col = colecao(nome);
@@ -2753,15 +2655,7 @@ function apagarDeVez(tx, nome, rec) {
 function apagarRegistro(tx, nome, id) {
   const rec = buscar(tx, nome, id);
   if (rec) apagarDeVez(tx, nome, rec);
-  for (const f of tx.findRecordsByFilter(
-    "foto",
-    "registro_id = {:i}",
-    "",
-    0,
-    0,
-    { i: id }
-  ))
-    apagarDeVez(tx, "foto", f);
+  for (const f of tx.findRecordsByFilter("foto", "registro_id = {:i}", "", 0, 0, { i: id })) apagarDeVez(tx, "foto", f);
 }
 function lixeiraApagar(app, auth, nome, id) {
   const ctx = contextoDe(app, auth);
@@ -2770,44 +2664,17 @@ function lixeiraApagar(app, auth, nome, id) {
   app.runInTransaction((tx) => {
     var _a, _b;
     const { reg } = registroDaLixeira(tx, nome, id);
-    if (!reg.excluido)
-      throw new Error(
-        "Exclua primeiro (mande para a lixeira) e depois apague de vez."
-      );
-    const deps = dependentesAtivos(
-      nome,
-      id,
-      (c, campo, valor) => tx.findRecordsByFilter(c, `${campo} = {:v}`, "", 0, 0, { v: valor }).map((r2) => paraObjeto(colecao(c), r2))
-    );
+    if (!reg.excluido) throw new Error("Exclua primeiro (mande para a lixeira) e depois apague de vez.");
+    const deps = dependentesAtivos(nome, id, (c, campo, valor) => tx.findRecordsByFilter(c, `${campo} = {:v}`, "", 0, 0, { v: valor }).map((r2) => paraObjeto(colecao(c), r2)));
     if (deps.length) throw new Error(mensagemDependentes(deps));
     rotulo = nome === "pessoa" ? "(dados pessoais apagados)" : rotuloRegistro(nome, reg);
     const filhos = [];
     for (const junto of (_a = APAGA_JUNTO[nome]) != null ? _a : []) {
-      for (const { colecao: c, campo } of referenciasPara(nome).filter(
-        (x) => x.colecao.nome === junto
-      )) {
-        for (const r2 of tx.findRecordsByFilter(
-          c.nome,
-          `${campo} = {:v}`,
-          "",
-          0,
-          0,
-          { v: id }
-        )) {
+      for (const { colecao: c, campo } of referenciasPara(nome).filter((x) => x.colecao.nome === junto)) {
+        for (const r2 of tx.findRecordsByFilter(c.nome, `${campo} = {:v}`, "", 0, 0, { v: id })) {
           filhos.push(r2.id);
           for (const neto of (_b = APAGA_JUNTO[c.nome]) != null ? _b : [])
-            for (const ref of referenciasPara(c.nome).filter(
-              (x) => x.colecao.nome === neto
-            ))
-              for (const n2 of tx.findRecordsByFilter(
-                neto,
-                `${ref.campo} = {:v}`,
-                "",
-                0,
-                0,
-                { v: r2.id }
-              ))
-                apagarDeVez(tx, neto, n2);
+            for (const ref of referenciasPara(c.nome).filter((x) => x.colecao.nome === neto)) for (const n2 of tx.findRecordsByFilter(neto, `${ref.campo} = {:v}`, "", 0, 0, { v: r2.id })) apagarDeVez(tx, neto, n2);
           apagarRegistro(tx, c.nome, r2.id);
         }
       }
@@ -2815,14 +2682,7 @@ function lixeiraApagar(app, auth, nome, id) {
     apagarRegistro(tx, nome, id);
     if (nome === "pessoa") {
       for (const rid of [id, ...filhos])
-        for (const a of tx.findRecordsByFilter(
-          "auditoria",
-          "registro_id = {:r}",
-          "",
-          0,
-          0,
-          { r: rid }
-        )) {
+        for (const a of tx.findRecordsByFilter("auditoria", "registro_id = {:r}", "", 0, 0, { r: rid })) {
           a.set("antes", null);
           a.set("depois", null);
           tx.save(a);
@@ -2842,23 +2702,14 @@ function lixeiraApagar(app, auth, nome, id) {
 function apagarConta(app, auth, usuarioId) {
   const ctx = contextoDe(app, auth);
   exigirAdministrador(ctx);
-  if (usuarioId === ctx.id)
-    throw new Error("Voc\xEA n\xE3o pode apagar a pr\xF3pria conta.");
+  if (usuarioId === ctx.id) throw new Error("Voc\xEA n\xE3o pode apagar a pr\xF3pria conta.");
   app.runInTransaction((tx) => {
     const u = buscar(tx, "users", usuarioId);
     if (!u) throw new Error("Conta n\xE3o encontrada.");
-    if (u.getBool("gestor_geral"))
-      throw new Error("N\xE3o \xE9 poss\xEDvel apagar a conta de outro administrador.");
+    if (u.getBool("gestor_geral")) throw new Error("N\xE3o \xE9 poss\xEDvel apagar a conta de outro administrador.");
     for (const nomeCol of ["usuario_viveiro", "pedido_acesso"]) {
       const col = colecao(nomeCol);
-      for (const r2 of tx.findRecordsByFilter(
-        nomeCol,
-        "usuario_id = {:u}",
-        "",
-        0,
-        0,
-        { u: usuarioId }
-      )) {
+      for (const r2 of tx.findRecordsByFilter(nomeCol, "usuario_id = {:u}", "", 0, 0, { u: usuarioId })) {
         const o2 = paraObjeto(col, r2);
         const limpo = nomeCol === "pedido_acesso" ? { nome: null, email: null } : {};
         gravar(tx, col, __spreadProps(__spreadValues(__spreadValues({}, o2), limpo), {
@@ -2867,14 +2718,7 @@ function apagarConta(app, auth, usuarioId) {
           atualizado_por: ctx.id
         }));
         if (nomeCol === "pedido_acesso") {
-          for (const a of tx.findRecordsByFilter(
-            "auditoria",
-            "registro_id = {:r}",
-            "",
-            0,
-            0,
-            { r: r2.id }
-          )) {
+          for (const a of tx.findRecordsByFilter("auditoria", "registro_id = {:r}", "", 0, 0, { r: r2.id })) {
             a.set("antes", null);
             a.set("depois", null);
             tx.save(a);
@@ -2898,26 +2742,12 @@ function contatoDoacao(app, auth, id) {
   var _a, _b, _c;
   const ctx = contextoDe(app, auth);
   const rec = buscar(app, "doacao", id);
-  if (!rec || rec.getBool("excluido"))
-    throw new Error("Pedido n\xE3o encontrado.");
+  if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
   const doacao = paraObjeto(colecao("doacao"), rec);
-  if (!temPermissao(ctx, "retirada", doacao.viveiro_id))
-    throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para ver o contato de quem pediu.");
-  if (!SITUACOES_APROVADAS.includes(String(doacao.situacao)))
-    throw new Error("O contato aparece depois que o pedido \xE9 aprovado.");
-  const pessoa = buscar(
-    app,
-    "pessoa",
-    String((_a = doacao.solicitante_pessoa_id) != null ? _a : "")
-  );
-  const dados = pessoa ? app.findRecordsByFilter(
-    "dados_pessoais",
-    "pessoa_id = {:p} && excluido = false",
-    "-created",
-    1,
-    0,
-    { p: pessoa.id }
-  )[0] : null;
+  if (!temPermissao(ctx, "retirada", doacao.viveiro_id)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para ver o contato de quem pediu.");
+  if (!SITUACOES_APROVADAS.includes(String(doacao.situacao))) throw new Error("O contato aparece depois que o pedido \xE9 aprovado.");
+  const pessoa = buscar(app, "pessoa", String((_a = doacao.solicitante_pessoa_id) != null ? _a : ""));
+  const dados = pessoa ? app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p} && excluido = false", "-created", 1, 0, { p: pessoa.id })[0] : null;
   const telefone = dados ? String((_b = dados.get("telefone")) != null ? _b : "") : "";
   auditar(app, {
     colecao: "doacao",
@@ -2941,27 +2771,15 @@ function analisarDoacao(app, auth, id, corpo) {
     const docRec = buscar(tx, "doacao", id);
     if (!docRec) throw new Error("Pedido n\xE3o encontrado.");
     const doacao = paraObjeto(colecao("doacao"), docRec);
-    if (!SITUACOES_EM_ANALISE.includes(String(doacao.situacao)))
-      throw new Error("Este pedido n\xE3o est\xE1 aguardando an\xE1lise.");
+    if (!SITUACOES_EM_ANALISE.includes(String(doacao.situacao))) throw new Error("Este pedido n\xE3o est\xE1 aguardando an\xE1lise.");
     const viveiroId = String(doacao.viveiro_id);
-    if (!temPermissao(ctx, "aprovar_doacao", viveiroId))
-      throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para aprovar pedidos de mudas.");
-    const itens = tx.findRecordsByFilter(
-      "doacao_item",
-      "doacao_id = {:d} && excluido = false",
-      "",
-      0,
-      0,
-      { d: id }
-    ).map((r2) => paraObjeto(colecao("doacao_item"), r2));
-    const pedidoAprovado = new Map(
-      ((_a = corpo.itens) != null ? _a : []).map((i) => [i.item_id, Number(i.qtd_aprovada)])
-    );
+    if (!temPermissao(ctx, "aprovar_doacao", viveiroId)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para aprovar pedidos de mudas.");
+    const itens = tx.findRecordsByFilter("doacao_item", "doacao_id = {:d} && excluido = false", "", 0, 0, { d: id }).map((r2) => paraObjeto(colecao("doacao_item"), r2));
+    const pedidoAprovado = new Map(((_a = corpo.itens) != null ? _a : []).map((i) => [i.item_id, Number(i.qtd_aprovada)]));
     for (const [itemId, q] of pedidoAprovado) {
       const item = itens.find((i) => i.id === itemId);
       if (!item) throw new Error("Item do pedido n\xE3o encontrado.");
-      if (!Number.isInteger(q) || q < 0 || q > Number(item.qtd_pedida))
-        throw new Error("Quantidade aprovada inv\xE1lida.");
+      if (!Number.isInteger(q) || q < 0 || q > Number(item.qtd_pedida)) throw new Error("Quantidade aprovada inv\xE1lida.");
     }
     const aprovados = itens.map((i) => {
       var _a2;
@@ -2976,8 +2794,7 @@ function analisarDoacao(app, auth, id, corpo) {
         qtd_aprovada: a.qtd
       }))
     );
-    if (situacao === "negada" && !String((_b = corpo.justificativa) != null ? _b : "").trim())
-      throw new Error("Diga o motivo da recusa.");
+    if (situacao === "negada" && !String((_b = corpo.justificativa) != null ? _b : "").trim()) throw new Error("Diga o motivo da recusa.");
     const doViveiro = (n2) => todos(tx, n2).filter((r2) => r2.viveiro_id === viveiroId);
     const lotes = doViveiro("lote_mudas");
     const disp = disponivelPorLote({
@@ -3003,10 +2820,7 @@ function analisarDoacao(app, auth, id, corpo) {
     );
     if ("erro" in plano) throw new Error(plano.erro);
     const agora = hojeISO();
-    const retirarAte = situacao === "negada" ? null : prazoRetirada(
-      agora,
-      lerParametro(tx, "prazo_retirada_dias", viveiroId)
-    );
+    const retirarAte = situacao === "negada" ? null : prazoRetirada(agora, lerParametro(tx, "prazo_retirada_dias", viveiroId));
     const controle2 = {
       versao: 1,
       excluido: false,
@@ -3099,10 +2913,7 @@ function liberarLotesProntos(app, hoje = hojeISO()) {
   app.runInTransaction((tx) => {
     const dia4 = hoje.slice(0, 10);
     const agora = hojeISO();
-    for (const l of lotesParaLiberar(
-      todos(tx, "lote_mudas"),
-      dia4
-    )) {
+    for (const l of lotesParaLiberar(todos(tx, "lote_mudas"), dia4)) {
       gravar(tx, colecao("lote_mudas"), __spreadProps(__spreadValues({}, l), {
         fase_atual: "pronta",
         versao: Number(l.versao) + 1,
@@ -3152,16 +2963,10 @@ function dadosCatalogo(app) {
 }
 function fotosDasMudas(app) {
   const lotes = new Map(todos(app, "lote_mudas").map((l) => [l.id, l]));
-  return todos(app, "foto").filter(
-    (f) => f.entidade === "lote_mudas" && f.arquivo && lotes.has(String(f.registro_id))
-  ).sort(
-    (a, b2) => {
-      var _a, _b, _c, _d;
-      return String((_b = (_a = b2.tirada_em) != null ? _a : b2.criado_no_aparelho_em) != null ? _b : "").localeCompare(
-        String((_d = (_c = a.tirada_em) != null ? _c : a.criado_no_aparelho_em) != null ? _d : "")
-      );
-    }
-  ).map((f) => ({
+  return todos(app, "foto").filter((f) => f.entidade === "lote_mudas" && f.arquivo && lotes.has(String(f.registro_id))).sort((a, b2) => {
+    var _a, _b, _c, _d;
+    return String((_b = (_a = b2.tirada_em) != null ? _a : b2.criado_no_aparelho_em) != null ? _b : "").localeCompare(String((_d = (_c = a.tirada_em) != null ? _c : a.criado_no_aparelho_em) != null ? _d : ""));
+  }).map((f) => ({
     id: f.id,
     especie_id: lotes.get(String(f.registro_id)).especie_id,
     parte: "muda",
@@ -3174,14 +2979,11 @@ function fotosDasMudas(app) {
 }
 function fotoMudaPublica(app, id, arquivo) {
   const f = buscar(app, "foto", id);
-  if (!f || f.getBool("excluido") || f.getString("entidade") !== "lote_mudas")
-    throw new Error("foto n\xE3o encontrada");
-  if (![f.getString("arquivo"), f.getString("miniatura")].includes(arquivo) || !arquivo)
-    throw new Error("foto n\xE3o encontrada");
+  if (!f || f.getBool("excluido") || f.getString("entidade") !== "lote_mudas") throw new Error("foto n\xE3o encontrada");
+  if (![f.getString("arquivo"), f.getString("miniatura")].includes(arquivo) || !arquivo) throw new Error("foto n\xE3o encontrada");
   const lote = buscar(app, "lote_mudas", f.getString("registro_id"));
   const especie = lote && !lote.getBool("excluido") ? buscar(app, "especie", lote.getString("especie_id")) : null;
-  if (!especie || especie.getBool("excluido"))
-    throw new Error("foto n\xE3o encontrada");
+  if (!especie || especie.getBool("excluido")) throw new Error("foto n\xE3o encontrada");
   return { chave: `${f.baseFilesPath()}/${arquivo}`, nome: arquivo };
 }
 function catalogoPublico(app) {
@@ -3271,11 +3073,7 @@ function transparencia(app) {
 function rastreioPublico(app, codigo) {
   let rec;
   try {
-    rec = app.findFirstRecordByFilter(
-      "lote_mudas",
-      "codigo = {:c} && excluido = false",
-      { c: codigo.trim().toUpperCase() }
-    );
+    rec = app.findFirstRecordByFilter("lote_mudas", "codigo = {:c} && excluido = false", { c: codigo.trim().toUpperCase() });
   } catch (e) {
     throw new Error("Lote n\xE3o encontrado.");
   }
@@ -3305,8 +3103,7 @@ var COLECOES_SINCRONIZADAS = COLECOES.map((c) => c.nome);
 function inscreverPush(app, auth, corpo) {
   var _a, _b, _c;
   const endpoint = String((_a = corpo.endpoint) != null ? _a : "");
-  if (!/^https:\/\//.test(endpoint) || !((_b = corpo.keys) == null ? void 0 : _b.p256dh) || !((_c = corpo.keys) == null ? void 0 : _c.auth))
-    throw new Error("Inscri\xE7\xE3o inv\xE1lida.");
+  if (!/^https:\/\//.test(endpoint) || !((_b = corpo.keys) == null ? void 0 : _b.p256dh) || !((_c = corpo.keys) == null ? void 0 : _c.auth)) throw new Error("Inscri\xE7\xE3o inv\xE1lida.");
   let rec;
   try {
     rec = app.findFirstRecordByFilter("inscricao_push", "endpoint = {:e}", {
@@ -3325,35 +3122,17 @@ function inscreverPush(app, auth, corpo) {
 }
 function sairPush(app, auth, corpo) {
   var _a;
-  for (const r2 of app.findRecordsByFilter(
-    "inscricao_push",
-    "endpoint = {:e} && usuario_id = {:u}",
-    "",
-    0,
-    0,
-    { e: String((_a = corpo.endpoint) != null ? _a : ""), u: auth.id }
-  ))
-    app.delete(r2);
+  for (const r2 of app.findRecordsByFilter("inscricao_push", "endpoint = {:e} && usuario_id = {:u}", "", 0, 0, { e: String((_a = corpo.endpoint) != null ? _a : ""), u: auth.id })) app.delete(r2);
   return { ok: true };
 }
 function testarPush(app, auth, corpo) {
   var _a;
-  const minhas = app.findRecordsByFilter(
-    "inscricao_push",
-    "usuario_id = {:u}",
-    "",
-    0,
-    0,
-    { u: auth.id }
-  );
-  const desteAparelho = minhas.some(
-    (i) => {
-      var _a2;
-      return i.getString("endpoint") === String((_a2 = corpo.endpoint) != null ? _a2 : "");
-    }
-  );
-  if (!minhas.length)
-    return { ok: false, motivo: "sem_inscricao", aparelhos: 0, desteAparelho };
+  const minhas = app.findRecordsByFilter("inscricao_push", "usuario_id = {:u}", "", 0, 0, { u: auth.id });
+  const desteAparelho = minhas.some((i) => {
+    var _a2;
+    return i.getString("endpoint") === String((_a2 = corpo.endpoint) != null ? _a2 : "");
+  });
+  if (!minhas.length) return { ok: false, motivo: "sem_inscricao", aparelhos: 0, desteAparelho };
   const atraso = Math.max(0, Math.min(60, Number(corpo.atraso) || 0));
   const envios = minhas.map((i) => ({
     inscricao: {
@@ -3407,13 +3186,7 @@ function enviosPush(app, nome, antesRec, depoisRec) {
   const depois = paraObjeto(col, depoisRec);
   const antes = antesRec ? paraObjeto(col, antesRec) : void 0;
   const porUsuario = /* @__PURE__ */ new Map();
-  for (const i of app.findRecordsByFilter(
-    "inscricao_push",
-    "id != ''",
-    "",
-    0,
-    0
-  )) {
+  for (const i of app.findRecordsByFilter("inscricao_push", "id != ''", "", 0, 0)) {
     const u = i.getString("usuario_id");
     ((_a = porUsuario.get(u)) != null ? _a : porUsuario.set(u, []).get(u)).push(i);
   }
@@ -3447,30 +3220,10 @@ function textoPerfil(app, usuarioId, gestorGeral, solicitante) {
     return v ? v.getString("nome") : "viveiro";
   };
   const partes = [];
-  const vinculos = app.findRecordsByFilter(
-    "usuario_viveiro",
-    "usuario_id = {:u} && excluido = false",
-    "",
-    0,
-    0,
-    { u: usuarioId }
-  );
-  for (const v of vinculos)
-    partes.push(
-      `${(_a = NOME_PERFIL[v.getString("perfil")]) != null ? _a : v.getString("perfil")} (${nomeViveiro2(v.getString("viveiro_id"))})`
-    );
-  const pedidos = app.findRecordsByFilter(
-    "pedido_acesso",
-    "usuario_id = {:u} && excluido = false && situacao = 'pendente'",
-    "",
-    0,
-    0,
-    { u: usuarioId }
-  );
-  for (const p of pedidos)
-    partes.push(
-      `${(_b = NOME_PERFIL[p.getString("perfil")]) != null ? _b : p.getString("perfil")} (${nomeViveiro2(p.getString("viveiro_id"))}, aguardando aprova\xE7\xE3o)`
-    );
+  const vinculos = app.findRecordsByFilter("usuario_viveiro", "usuario_id = {:u} && excluido = false", "", 0, 0, { u: usuarioId });
+  for (const v of vinculos) partes.push(`${(_a = NOME_PERFIL[v.getString("perfil")]) != null ? _a : v.getString("perfil")} (${nomeViveiro2(v.getString("viveiro_id"))})`);
+  const pedidos = app.findRecordsByFilter("pedido_acesso", "usuario_id = {:u} && excluido = false && situacao = 'pendente'", "", 0, 0, { u: usuarioId });
+  for (const p of pedidos) partes.push(`${(_b = NOME_PERFIL[p.getString("perfil")]) != null ? _b : p.getString("perfil")} (${nomeViveiro2(p.getString("viveiro_id"))}, aguardando aprova\xE7\xE3o)`);
   partes.sort((a, b2) => a.localeCompare(b2, "pt-BR"));
   if (solicitante) partes.push("Solicitante");
   if (gestorGeral) partes.push("Administrador");
@@ -3484,12 +3237,7 @@ function atualizarPerfil(app, usuarioId) {
   } catch (e) {
     return;
   }
-  const texto = textoPerfil(
-    app,
-    usuarioId,
-    u.getBool("gestor_geral"),
-    u.getBool("solicitante")
-  );
+  const texto = textoPerfil(app, usuarioId, u.getBool("gestor_geral"), u.getBool("solicitante"));
   if (u.getString("perfil") === texto) return;
   u.set("perfil", texto);
   app.unsafeWithoutHooks().save(u);
@@ -3518,14 +3266,7 @@ function semearManuais(app, pasta, arquivoDe) {
     }).length;
     if (jaTeve) continue;
     app.runInTransaction((tx) => {
-      const especie = tx.findRecordsByFilter(
-        "especie",
-        "nome_cientifico = {:n} && excluido = false",
-        "",
-        1,
-        0,
-        { n: m.nome_cientifico }
-      )[0];
+      const especie = tx.findRecordsByFilter("especie", "nome_cientifico = {:n} && excluido = false", "", 1, 0, { n: m.nome_cientifico })[0];
       const reg = {
         id: m.id,
         versao: 1,
@@ -3564,17 +3305,10 @@ function acimaDoEstoque(app, viveiroId, itens) {
     reservas: doViveiro("reserva")
   });
   const porEspecie = /* @__PURE__ */ new Map();
-  for (const l of lotes)
-    if (porLote.has(l.id))
-      porEspecie.set(
-        String(l.especie_id),
-        ((_a = porEspecie.get(String(l.especie_id))) != null ? _a : 0) + ((_b = porLote.get(l.id)) != null ? _b : 0)
-      );
+  for (const l of lotes) if (porLote.has(l.id)) porEspecie.set(String(l.especie_id), ((_a = porEspecie.get(String(l.especie_id))) != null ? _a : 0) + ((_b = porLote.get(l.id)) != null ? _b : 0));
   const especies = new Set(itens.map((i) => String(i.especie_id)));
   const nomes = /* @__PURE__ */ new Map();
-  for (const n2 of todos(app, "nome_popular"))
-    if (especies.has(String(n2.especie_id)) && !nomes.has(String(n2.especie_id)))
-      nomes.set(String(n2.especie_id), String(n2.nome));
+  for (const n2 of todos(app, "nome_popular")) if (especies.has(String(n2.especie_id)) && !nomes.has(String(n2.especie_id))) nomes.set(String(n2.especie_id), String(n2.nome));
   for (const e of especies)
     if (!nomes.has(e)) {
       const esp = buscar(app, "especie", e);
@@ -3584,64 +3318,31 @@ function acimaDoEstoque(app, viveiroId, itens) {
     especie_id: String(i.especie_id),
     quantidade: Number(i.qtd_pedida) || 0
   }));
-  return bloqueiosPedido(pedidos, porEspecie, nomes).filter(
-    (b2) => b2.startsWith("H\xE1 ")
-  );
+  return bloqueiosPedido(pedidos, porEspecie, nomes).filter((b2) => b2.startsWith("H\xE1 "));
 }
 function pedidosDaPessoa(app, usuarioId, pessoaId) {
   const pessoas = new Set(pessoaId ? [pessoaId] : []);
-  if (usuarioId)
-    for (const p of app.findRecordsByFilter(
-      "pessoa",
-      "usuario_id = {:u} && excluido = false",
-      "",
-      0,
-      0,
-      { u: usuarioId }
-    ))
-      pessoas.add(p.id);
+  if (usuarioId) for (const p of app.findRecordsByFilter("pessoa", "usuario_id = {:u} && excluido = false", "", 0, 0, { u: usuarioId })) pessoas.add(p.id);
   const documentos = /* @__PURE__ */ new Set();
   for (const id of pessoas)
-    for (const dp of app.findRecordsByFilter(
-      "dados_pessoais",
-      "pessoa_id = {:p}",
-      "",
-      0,
-      0,
-      { p: id }
-    )) {
+    for (const dp of app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p}", "", 0, 0, { p: id })) {
       const doc = soDigitos(dp.getString("documento"));
       if (doc.length >= 11) documentos.add(doc);
     }
   if (documentos.size) {
-    for (const dp of todos(app, "dados_pessoais"))
-      if (documentos.has(soDigitos(dp.documento)))
-        pessoas.add(String(dp.pessoa_id));
+    for (const dp of todos(app, "dados_pessoais")) if (documentos.has(soDigitos(dp.documento))) pessoas.add(String(dp.pessoa_id));
   }
-  return todos(app, "doacao").filter(
-    (d2) => usuarioId && d2.solicitante_usuario_id === usuarioId || pessoas.has(String(d2.solicitante_pessoa_id))
-  );
+  return todos(app, "doacao").filter((d2) => usuarioId && d2.solicitante_usuario_id === usuarioId || pessoas.has(String(d2.solicitante_pessoa_id)));
 }
 function pendenciasPlantio(app, usuarioId, pessoaId) {
   const doacoes = pedidosDaPessoa(app, usuarioId, pessoaId);
   if (!doacoes.some((d2) => d2.situacao === "retirada")) return [];
   const ids = new Set(doacoes.map((d2) => d2.id));
-  const plantios = todos(app, "plantio").filter(
-    (p) => ids.has(String(p.doacao_id))
-  );
+  const plantios = todos(app, "plantio").filter((p) => ids.has(String(p.doacao_id)));
   const dosPlantios = new Set(plantios.map((p) => p.id));
-  const fotos = todos(app, "foto").filter(
-    (f) => f.entidade === "plantio" && dosPlantios.has(String(f.registro_id))
-  );
-  const historico = todos(app, "doacao_programa_historico").filter(
-    (h) => ids.has(String(h.doacao_id))
-  );
-  return retiradasSemComprovacao(
-    doacoes,
-    plantios,
-    fotos,
-    historico
-  );
+  const fotos = todos(app, "foto").filter((f) => f.entidade === "plantio" && dosPlantios.has(String(f.registro_id)));
+  const historico = todos(app, "doacao_programa_historico").filter((h) => ids.has(String(h.doacao_id)));
+  return retiradasSemComprovacao(doacoes, plantios, fotos, historico);
 }
 function consultarPendenciasPlantio(app, auth, corpo) {
   const ctx = contextoDe(app, auth);
@@ -3650,9 +3351,7 @@ function consultarPendenciasPlantio(app, auth, corpo) {
   if (documento) {
     const equipe2 = ctx.gestorGeral || Object.values(ctx.perfisPorViveiro).some((ps) => ps.length > 0);
     if (!equipe2) throw new Error("S\xF3 a equipe consulta pelo documento.");
-    const pessoa = todos(app, "dados_pessoais").find(
-      (dp) => soDigitos(dp.documento) === documento
-    );
+    const pessoa = todos(app, "dados_pessoais").find((dp) => soDigitos(dp.documento) === documento);
     pendentes = pessoa ? pendenciasPlantio(app, "", String(pessoa.pessoa_id)) : [];
   } else pendentes = pendenciasPlantio(app, auth.id, "");
   return {
@@ -3680,16 +3379,7 @@ function avisarPush(app, nome, antesRec, depoisRec) {
       timeout: 5
     });
     const mortas = (_c = (_b = r2 == null ? void 0 : r2.json) == null ? void 0 : _b.mortas) != null ? _c : [];
-    for (const e of mortas)
-      for (const rec of app.findRecordsByFilter(
-        "inscricao_push",
-        "endpoint = {:e}",
-        "",
-        0,
-        0,
-        { e }
-      ))
-        app.delete(rec);
+    for (const e of mortas) for (const rec of app.findRecordsByFilter("inscricao_push", "endpoint = {:e}", "", 0, 0, { e })) app.delete(rec);
     return envios.length;
   } catch (err) {
     console.log("aviso no celular n\xE3o enviado: " + String(err));
@@ -3703,20 +3393,9 @@ function loteAutomatico(app, coletaId) {
     const rec = buscar(tx, "coleta", coletaId);
     if (!rec || rec.getBool("excluido")) return;
     const coleta = paraObjeto(colecao("coleta"), rec);
-    if (tx.findRecordsByFilter(
-      "lote_sementes_coleta",
-      "coleta_id = {:c} && excluido = false",
-      "",
-      1,
-      0,
-      { c: coletaId }
-    ).length)
-      return;
+    if (tx.findRecordsByFilter("lote_sementes_coleta", "coleta_id = {:c} && excluido = false", "", 1, 0, { c: coletaId }).length) return;
     let especie = String((_a = coleta.especie_id) != null ? _a : "");
-    if (!especie && coleta.matriz_id)
-      especie = (_c = (_b = buscar(tx, "matriz", String(coleta.matriz_id))) == null ? void 0 : _b.getString(
-        "especie_id"
-      )) != null ? _c : "";
+    if (!especie && coleta.matriz_id) especie = (_c = (_b = buscar(tx, "matriz", String(coleta.matriz_id))) == null ? void 0 : _b.getString("especie_id")) != null ? _c : "";
     if (!especie) return;
     const l = loteDaColeta(coleta);
     const autor = String((_d = coleta.criado_por) != null ? _d : "");
@@ -3725,11 +3404,7 @@ function loteAutomatico(app, coletaId) {
     const lote = __spreadProps(__spreadValues({
       id: novoId()
     }, controle(autor, viveiroId)), {
-      codigo: formatarCodigo(
-        "LS",
-        ano,
-        reservarNumeros(tx, "LS", ano, 1).inicio
-      ),
+      codigo: formatarCodigo("LS", ano, reservarNumeros(tx, "LS", ano, 1).inicio),
       especie_id: especie,
       origem: "coleta",
       observacao_origem: l.observacao,
@@ -3751,6 +3426,7 @@ function loteAutomatico(app, coletaId) {
       lote_sementes_id: lote.id,
       tipo: "entrada",
       quantidade_g: l.entrada_g,
+      quantidade_unid: l.entrada_unid || null,
       data: l.data_formacao,
       observacao: l.observacao
     }));
@@ -3772,18 +3448,13 @@ function lotesAutomaticosPendentes(app, filtro = "excluido = false") {
     try {
       if (loteAutomatico(app, c.id)) n2++;
     } catch (err) {
-      console.log(
-        "lote autom\xE1tico n\xE3o criado para a coleta " + c.id + ": " + String(err)
-      );
+      console.log("lote autom\xE1tico n\xE3o criado para a coleta " + c.id + ": " + String(err));
     }
   }
   return n2;
 }
 function exigirPermissaoEspecies(app, auth) {
-  if (!temPermissao(contextoDe(app, auth), "especies"))
-    throw new Error(
-      "S\xF3 quem cuida das esp\xE9cies pode atualizar a lista oficial."
-    );
+  if (!temPermissao(contextoDe(app, auth), "especies")) throw new Error("S\xF3 quem cuida das esp\xE9cies pode atualizar a lista oficial.");
 }
 var ESPERA_TERMO_MS = 6 * 36e5;
 var MAX_TENTATIVAS_EMAIL = 6;
@@ -3840,9 +3511,7 @@ function deBase64(s) {
 function logomarcaEmBytes(app) {
   var _a;
   const v = logomarcaPublica(app).logomarca;
-  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(
-    String((_a = v == null ? void 0 : v.imagem) != null ? _a : "")
-  );
+  const m = /^data:image\/(png|jpeg);base64,(.+)$/.exec(String((_a = v == null ? void 0 : v.imagem) != null ? _a : ""));
   return m ? {
     bytes: deBase64(m[2]),
     nome: m[1] === "jpeg" ? "logomarca.jpg" : "logomarca.png"
@@ -3910,14 +3579,7 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
     falhas: 0,
     aguardando: 0
   };
-  const fila = app.findRecordsByFilter(
-    "email_fila",
-    soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'",
-    "created",
-    50,
-    0,
-    { r: soRetirada }
-  );
+  const fila = app.findRecordsByFilter("email_fila", soRetirada ? "situacao = 'aguardando' && retirada_id = {:r}" : "situacao = 'aguardando'", "created", 50, 0, { r: soRetirada });
   for (const item of fila) {
     const marcar = (situacao, extra = {}) => {
       item.set("situacao", situacao);
@@ -3931,11 +3593,7 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
       continue;
     }
     const doacao = paraObjeto(colecao("doacao"), doacaoRec);
-    if (marcadaNoPrograma(
-      todos(app, "doacao_programa_historico"),
-      doacao.id,
-      PROGRAMA_SEM_COMPROVACAO
-    )) {
+    if (marcadaNoPrograma(todos(app, "doacao_programa_historico"), doacao.id, PROGRAMA_SEM_COMPROVACAO)) {
       marcar("dispensado", {
         erro: "Plantando \xC1gua: n\xE3o precisa comprovar o plantio."
       });
@@ -3943,21 +3601,9 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
       continue;
     }
     let para = "";
-    if (doacao.solicitante_usuario_id)
-      para = String(
-        (_b = (_a = buscar(app, "users", String(doacao.solicitante_usuario_id))) == null ? void 0 : _a.getString(
-          "email"
-        )) != null ? _b : ""
-      );
+    if (doacao.solicitante_usuario_id) para = String((_b = (_a = buscar(app, "users", String(doacao.solicitante_usuario_id))) == null ? void 0 : _a.getString("email")) != null ? _b : "");
     if (!emailValido(para) && doacao.solicitante_pessoa_id) {
-      const dp = app.findRecordsByFilter(
-        "dados_pessoais",
-        "pessoa_id = {:p} && excluido = false",
-        "",
-        1,
-        0,
-        { p: String(doacao.solicitante_pessoa_id) }
-      )[0];
+      const dp = app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p} && excluido = false", "", 1, 0, { p: String(doacao.solicitante_pessoa_id) })[0];
       para = String((_c = dp == null ? void 0 : dp.getString("email")) != null ? _c : "").trim();
     }
     if (!emailValido(para)) {
@@ -3966,9 +3612,7 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
       continue;
     }
     const termo = ret.getString("termo_pdf");
-    const criada = new Date(
-      String(ret.getString("created")).replace(" ", "T")
-    ).getTime();
+    const criada = new Date(String(ret.getString("created")).replace(" ", "T")).getTime();
     if (!forcar && new Date(agora).getTime() - criada > VALIDADE_EMAIL_MS) {
       marcar("cancelado", {
         erro: "Retirada com mais de 15 dias: o e-mail n\xE3o foi mandado."
@@ -3980,35 +3624,22 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
       continue;
     }
     if (!mailerConfigurado(app)) {
-      item.set(
-        "erro",
-        "O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings)."
-      );
+      item.set("erro", "O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
       app.save(item);
       r2.aguardando++;
       continue;
     }
     try {
-      const viveiro = String(
-        (_e = (_d = buscar(app, "viveiro", String(doacao.viveiro_id))) == null ? void 0 : _d.getString("nome")) != null ? _e : ""
-      );
+      const viveiro = String((_e = (_d = buscar(app, "viveiro", String(doacao.viveiro_id))) == null ? void 0 : _d.getString("nome")) != null ? _e : "");
       const nomes = /* @__PURE__ */ new Map();
-      for (const n2 of todos(app, "nome_popular"))
-        if (!nomes.has(String(n2.especie_id)))
-          nomes.set(String(n2.especie_id), String(n2.nome));
-      const itens = todos(app, "doacao_item").filter(
-        (i) => {
-          var _a2;
-          return i.doacao_id === doacao.id && Number((_a2 = i.qtd_entregue) != null ? _a2 : 0) > 0;
-        }
-      ).map((i) => {
+      for (const n2 of todos(app, "nome_popular")) if (!nomes.has(String(n2.especie_id))) nomes.set(String(n2.especie_id), String(n2.nome));
+      const itens = todos(app, "doacao_item").filter((i) => {
+        var _a2;
+        return i.doacao_id === doacao.id && Number((_a2 = i.qtd_entregue) != null ? _a2 : 0) > 0;
+      }).map((i) => {
         var _a2, _b2, _c2;
         return {
-          especie: (_c2 = nomes.get(String(i.especie_id))) != null ? _c2 : String(
-            (_b2 = (_a2 = buscar(app, "especie", String(i.especie_id))) == null ? void 0 : _a2.getString(
-              "nome_cientifico"
-            )) != null ? _b2 : ""
-          ),
+          especie: (_c2 = nomes.get(String(i.especie_id))) != null ? _c2 : String((_b2 = (_a2 = buscar(app, "especie", String(i.especie_id))) == null ? void 0 : _a2.getString("nome_cientifico")) != null ? _b2 : ""),
           quantidade: Number(i.qtd_entregue)
         };
       });
@@ -4061,14 +3692,11 @@ function enviarEmailsPendentes(app, agora = hojeISO(), soRetirada = "", forcar =
 }
 var ehEquipe = (ctx) => {
   var _a;
-  return ctx.gestorGeral || Object.values((_a = ctx.perfisPorViveiro) != null ? _a : {}).some(
-    (ps) => ps.includes("viveirista") || ps.includes("gestor")
-  );
+  return ctx.gestorGeral || Object.values((_a = ctx.perfisPorViveiro) != null ? _a : {}).some((ps) => ps.includes("viveirista") || ps.includes("gestor"));
 };
 function minhaAssinatura(app, auth, nova) {
   const ctx = contextoDe(app, auth);
-  if (!ehEquipe(ctx))
-    throw new Error("S\xF3 a equipe do viveiro tem assinatura nos e-mails.");
+  if (!ehEquipe(ctx)) throw new Error("S\xF3 a equipe do viveiro tem assinatura nos e-mails.");
   if (nova) {
     const corta = (v, n2) => String(v != null ? v : "").trim().slice(0, n2);
     const a = {
@@ -4094,12 +3722,8 @@ function minhaAssinatura(app, auth, nova) {
 }
 function testarEmail(app, auth) {
   const ctx = contextoDe(app, auth);
-  if (!ehEquipe(ctx))
-    throw new Error("S\xF3 a equipe do viveiro pode testar o e-mail.");
-  if (!mailerConfigurado(app))
-    throw new Error(
-      "O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings)."
-    );
+  if (!ehEquipe(ctx)) throw new Error("S\xF3 a equipe do viveiro pode testar o e-mail.");
+  if (!mailerConfigurado(app)) throw new Error("O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
   const para = String(auth.getString("email"));
   const logo = logomarcaEmBytes(app);
   mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
@@ -4118,23 +3742,14 @@ var ROTULO_EMAIL = {
 var mascarar = (e) => e.replace(/^(.{2}).*(@.*)$/, "$1***$2");
 function retiradaDoPedido(app, doacaoId) {
   var _a;
-  return (_a = app.findRecordsByFilter(
-    "retirada",
-    "doacao_id = {:d} && excluido = false",
-    "-created",
-    1,
-    0,
-    { d: doacaoId }
-  )[0]) != null ? _a : null;
+  return (_a = app.findRecordsByFilter("retirada", "doacao_id = {:d} && excluido = false", "-created", 1, 0, { d: doacaoId })[0]) != null ? _a : null;
 }
 function estadoEmailDoacao(app, auth, id) {
   var _a;
   const ctx = contextoDe(app, auth);
   const rec = buscar(app, "doacao", id);
-  if (!rec || rec.getBool("excluido"))
-    throw new Error("Pedido n\xE3o encontrado.");
-  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id")))
-    throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para ver o e-mail deste pedido.");
+  if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
+  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id"))) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para ver o e-mail deste pedido.");
   const ret = retiradaDoPedido(app, id);
   const configurado = mailerConfigurado(app);
   if (!ret)
@@ -4143,14 +3758,7 @@ function estadoEmailDoacao(app, auth, id) {
       texto: ROTULO_EMAIL.sem_retirada,
       configurado
     };
-  const item = app.findRecordsByFilter(
-    "email_fila",
-    "retirada_id = {:r}",
-    "",
-    1,
-    0,
-    { r: ret.id }
-  )[0];
+  const item = app.findRecordsByFilter("email_fila", "retirada_id = {:r}", "", 1, 0, { r: ret.id })[0];
   if (!item)
     return {
       situacao: "sem_registro",
@@ -4162,10 +3770,7 @@ function estadoEmailDoacao(app, auth, id) {
   const erro = item.getString("erro");
   return {
     situacao,
-    texto: [
-      (_a = ROTULO_EMAIL[situacao]) != null ? _a : situacao,
-      situacao !== "enviado" && erro ? `Motivo: ${erro}` : ""
-    ].filter(Boolean).join(" "),
+    texto: [(_a = ROTULO_EMAIL[situacao]) != null ? _a : situacao, situacao !== "enviado" && erro ? `Motivo: ${erro}` : ""].filter(Boolean).join(" "),
     para: para ? ctx.gestorGeral ? para : mascarar(para) : "",
     enviado_em: item.getString("enviado_em"),
     tentativas: item.getInt("tentativas"),
@@ -4176,36 +3781,17 @@ function enviarEmailDoacaoAgora(app, auth, id, corpo) {
   var _a, _b;
   const ctx = contextoDe(app, auth);
   const rec = buscar(app, "doacao", id);
-  if (!rec || rec.getBool("excluido"))
-    throw new Error("Pedido n\xE3o encontrado.");
-  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id")))
-    throw new Error(
-      "Voc\xEA n\xE3o tem permiss\xE3o para mandar o e-mail deste pedido."
-    );
-  if (marcadaNoPrograma(
-    todos(app, "doacao_programa_historico"),
-    id,
-    PROGRAMA_SEM_COMPROVACAO
-  ))
-    throw new Error(ROTULO_EMAIL.dispensado);
-  if (!mailerConfigurado(app))
-    throw new Error(
-      "O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings)."
-    );
+  if (!rec || rec.getBool("excluido")) throw new Error("Pedido n\xE3o encontrado.");
+  if (!temPermissao(ctx, "retirada", rec.getString("viveiro_id"))) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para mandar o e-mail deste pedido.");
+  if (marcadaNoPrograma(todos(app, "doacao_programa_historico"), id, PROGRAMA_SEM_COMPROVACAO)) throw new Error(ROTULO_EMAIL.dispensado);
+  if (!mailerConfigurado(app)) throw new Error("O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor (Settings \u2192 Mail settings).");
   const ret = retiradaDoPedido(app, id);
   if (!ret) throw new Error(ROTULO_EMAIL.sem_retirada);
   const email = String((_a = corpo.email) != null ? _a : "").trim();
   if (email) {
     if (!emailValido(email)) throw new Error("Confira o e-mail.");
     const pessoaId = rec.getString("solicitante_pessoa_id");
-    const dp = app.findRecordsByFilter(
-      "dados_pessoais",
-      "pessoa_id = {:p} && excluido = false",
-      "-created",
-      1,
-      0,
-      { p: pessoaId }
-    )[0];
+    const dp = app.findRecordsByFilter("dados_pessoais", "pessoa_id = {:p} && excluido = false", "-created", 1, 0, { p: pessoaId })[0];
     const base = dp ? paraObjeto(colecao("dados_pessoais"), dp) : {
       id: novoId(),
       versao: 0,
@@ -4221,14 +3807,7 @@ function enviarEmailDoacaoAgora(app, auth, id, corpo) {
     }));
   }
   enfileirarEmailRetirada(app, paraObjeto(colecao("retirada"), ret));
-  const item = app.findRecordsByFilter(
-    "email_fila",
-    "retirada_id = {:r}",
-    "",
-    1,
-    0,
-    { r: ret.id }
-  )[0];
+  const item = app.findRecordsByFilter("email_fila", "retirada_id = {:r}", "", 1, 0, { r: ret.id })[0];
   item.set("situacao", "aguardando");
   item.set("tentativas", 0);
   item.set("erro", "");
@@ -4254,9 +3833,7 @@ function nomeViveiro(app, id) {
 }
 function nomesDasEspecies(app) {
   const nomes = /* @__PURE__ */ new Map();
-  for (const n2 of todos(app, "nome_popular"))
-    if (!nomes.has(String(n2.especie_id)))
-      nomes.set(String(n2.especie_id), String(n2.nome));
+  for (const n2 of todos(app, "nome_popular")) if (!nomes.has(String(n2.especie_id))) nomes.set(String(n2.especie_id), String(n2.nome));
   return (id) => {
     var _a, _b, _c;
     return (_c = nomes.get(id)) != null ? _c : String((_b = (_a = buscar(app, "especie", id)) == null ? void 0 : _a.getString("nome_cientifico")) != null ? _b : "");
@@ -4276,10 +3853,7 @@ function estoqueAgora(app) {
 }
 function estoquesParaTransferir(app, auth) {
   const ctx = contextoDe(app, auth);
-  if (!ehEquipe(ctx))
-    throw new Error(
-      "S\xF3 a equipe dos viveiros v\xEA o estoque dos outros viveiros."
-    );
+  if (!ehEquipe(ctx)) throw new Error("S\xF3 a equipe dos viveiros v\xEA o estoque dos outros viveiros.");
   const nome = nomesDasEspecies(app);
   const e = estoqueAgora(app);
   const comNome = (l) => __spreadProps(__spreadValues({}, l), {
@@ -4301,19 +3875,12 @@ function estoquesParaTransferir(app, auth) {
 }
 function loteParaTransferir(app, tipo, loteId) {
   const lote = (tipo === "sementes" ? estoqueAgora(app).sementes : estoqueAgora(app).mudas).find((l) => l.lote_id === loteId);
-  if (!lote)
-    throw new Error(
-      tipo === "sementes" ? "Este lote de sementes n\xE3o tem saldo (ou n\xE3o existe)." : "Este lote de mudas n\xE3o tem mudas (ou n\xE3o existe)."
-    );
+  if (!lote) throw new Error(tipo === "sementes" ? "Este lote de sementes n\xE3o tem saldo (ou n\xE3o existe)." : "Este lote de mudas n\xE3o tem mudas (ou n\xE3o existe).");
   return lote;
 }
 function conferirQuantidades(tipo, q, limite) {
   var _a, _b, _c;
-  const erro = bloqueioQuantidade(
-    tipo,
-    { g: q.quantidade_g, unid: q.quantidade_unid, mudas: q.quantidade_mudas },
-    limite
-  );
+  const erro = bloqueioQuantidade(tipo, { g: q.quantidade_g, unid: q.quantidade_unid, mudas: q.quantidade_mudas }, limite);
   if (erro) throw new Error(erro);
   return tipo === "sementes" ? {
     quantidade_g: Number((_a = q.quantidade_g) != null ? _a : 0),
@@ -4334,8 +3901,7 @@ var controleDe = (ctx, viveiroId) => __spreadValues({
 }, viveiroId ? { viveiro_id: viveiroId } : {});
 function lerTransferencia(app, id) {
   const rec = buscar(app, "transferencia", id);
-  if (!rec || rec.getBool("excluido"))
-    throw new Error("Transfer\xEAncia n\xE3o encontrada.");
+  if (!rec || rec.getBool("excluido")) throw new Error("Transfer\xEAncia n\xE3o encontrada.");
   return paraObjeto(colecao("transferencia"), rec);
 }
 function salvarTransferencia(app, t2, mudancas, ctx, acao) {
@@ -4360,15 +3926,9 @@ function pedirTransferencia(app, auth, corpo) {
   const ctx = contextoDe(app, auth);
   const tipo = corpo.tipo === "mudas" ? "mudas" : "sementes";
   const destino = String((_a = corpo.viveiro_destino_id) != null ? _a : "");
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino))
-    throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para pedir para este viveiro.");
-  const lote = loteParaTransferir(
-    app,
-    tipo,
-    String((_b = corpo.lote_origem_id) != null ? _b : "")
-  );
-  if (lote.viveiro_id === destino)
-    throw new Error("O lote j\xE1 \xE9 deste viveiro.");
+  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para pedir para este viveiro.");
+  const lote = loteParaTransferir(app, tipo, String((_b = corpo.lote_origem_id) != null ? _b : ""));
+  if (lote.viveiro_id === destino) throw new Error("O lote j\xE1 \xE9 deste viveiro.");
   const q = conferirQuantidades(tipo, corpo, podeSair(lote, tipo));
   let r2 = {};
   app.runInTransaction((tx) => {
@@ -4392,10 +3952,7 @@ function pedirTransferencia(app, auth, corpo) {
       pedido_em: hojeISO(),
       mensagem_pedido: String((_a2 = corpo.mensagem) != null ? _a2 : "").trim().slice(0, 1e3)
     });
-    r2 = paraObjeto(
-      colecao("transferencia"),
-      gravar(tx, colecao("transferencia"), t2)
-    );
+    r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
     auditar(tx, {
       colecao: "transferencia",
       registro_id: t2.id,
@@ -4411,23 +3968,13 @@ function enviarTransferencia(app, auth, corpo) {
   var _a, _b, _c, _d, _e;
   const ctx = contextoDe(app, auth);
   const pedido = corpo.transferencia_id ? lerTransferencia(app, corpo.transferencia_id) : null;
-  if (pedido && pedido.situacao !== "pedida")
-    throw new Error("Este pedido j\xE1 foi respondido.");
+  if (pedido && pedido.situacao !== "pedida") throw new Error("Este pedido j\xE1 foi respondido.");
   const tipo = (_a = pedido == null ? void 0 : pedido.tipo) != null ? _a : corpo.tipo === "mudas" ? "mudas" : "sementes";
-  const lote = loteParaTransferir(
-    app,
-    tipo,
-    String((_c = (_b = pedido == null ? void 0 : pedido.lote_origem_id) != null ? _b : corpo.lote_origem_id) != null ? _c : "")
-  );
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], lote.viveiro_id))
-    throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para enviar deste viveiro.");
-  const destino = String(
-    (_e = (_d = pedido == null ? void 0 : pedido.viveiro_destino_id) != null ? _d : corpo.viveiro_destino_id) != null ? _e : ""
-  );
-  if (!buscar(app, "viveiro", destino))
-    throw new Error("Escolha o viveiro de destino.");
-  if (destino === lote.viveiro_id)
-    throw new Error("Escolha outro viveiro (o lote j\xE1 \xE9 deste).");
+  const lote = loteParaTransferir(app, tipo, String((_c = (_b = pedido == null ? void 0 : pedido.lote_origem_id) != null ? _b : corpo.lote_origem_id) != null ? _c : ""));
+  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], lote.viveiro_id)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para enviar deste viveiro.");
+  const destino = String((_e = (_d = pedido == null ? void 0 : pedido.viveiro_destino_id) != null ? _d : corpo.viveiro_destino_id) != null ? _e : "");
+  if (!buscar(app, "viveiro", destino)) throw new Error("Escolha o viveiro de destino.");
+  if (destino === lote.viveiro_id) throw new Error("Escolha outro viveiro (o lote j\xE1 \xE9 deste).");
   const q = conferirQuantidades(tipo, corpo, podeSair(lote, tipo));
   const nomeDestino = nomeViveiro(app, destino);
   const hoje = hojeISO().slice(0, 10);
@@ -4499,10 +4046,7 @@ function enviarTransferencia(app, auth, corpo) {
         lote_origem_id: lote.lote_id,
         lote_origem_codigo: lote.codigo
       }), envio);
-      r2 = paraObjeto(
-        colecao("transferencia"),
-        gravar(tx, colecao("transferencia"), t2)
-      );
+      r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
       auditar(tx, {
         colecao: "transferencia",
         registro_id: t2.id,
@@ -4519,44 +4063,18 @@ function recusarTransferencia(app, auth, id, corpo) {
   var _a;
   const ctx = contextoDe(app, auth);
   const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "pedida")
-    throw new Error("Este pedido j\xE1 foi respondido.");
-  if (!temPermissao(
-    ctx,
-    PERMISSAO_TRANSFERENCIA[t2.tipo],
-    t2.viveiro_origem_id
-  ))
-    throw new Error(
-      "S\xF3 o viveiro que tem as sementes ou mudas responde o pedido."
-    );
+  if (t2.situacao !== "pedida") throw new Error("Este pedido j\xE1 foi respondido.");
+  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[t2.tipo], t2.viveiro_origem_id)) throw new Error("S\xF3 o viveiro que tem as sementes ou mudas responde o pedido.");
   const motivo = String((_a = corpo.motivo) != null ? _a : "").trim();
   if (!motivo) throw new Error("Diga o motivo, para o outro viveiro saber.");
-  return salvarTransferencia(
-    app,
-    t2,
-    { situacao: "recusada", motivo_recusa: motivo.slice(0, 1e3) },
-    ctx,
-    "recusar"
-  );
+  return salvarTransferencia(app, t2, { situacao: "recusada", motivo_recusa: motivo.slice(0, 1e3) }, ctx, "recusar");
 }
 function cancelarTransferencia(app, auth, id) {
   const ctx = contextoDe(app, auth);
   const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "pedida")
-    throw new Error("S\xF3 d\xE1 para cancelar antes do envio.");
-  if (!temPermissao(
-    ctx,
-    PERMISSAO_TRANSFERENCIA[t2.tipo],
-    t2.viveiro_destino_id
-  ))
-    throw new Error("S\xF3 o viveiro que pediu cancela.");
-  return salvarTransferencia(
-    app,
-    t2,
-    { situacao: "cancelada" },
-    ctx,
-    "cancelar"
-  );
+  if (t2.situacao !== "pedida") throw new Error("S\xF3 d\xE1 para cancelar antes do envio.");
+  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[t2.tipo], t2.viveiro_destino_id)) throw new Error("S\xF3 o viveiro que pediu cancela.");
+  return salvarTransferencia(app, t2, { situacao: "cancelada" }, ctx, "cancelar");
 }
 function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
   var _a, _b, _c, _d, _e, _f, _g, _h;
@@ -4569,11 +4087,7 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
     const origem = buscar(tx, "lote_sementes", String(t2.lote_origem_id));
     const o2 = origem ? paraObjeto(colecao("lote_sementes"), origem) : {};
     const ano = (/* @__PURE__ */ new Date()).getFullYear();
-    codigo = formatarCodigo(
-      "LS",
-      ano,
-      reservarNumeros(tx, "LS", ano, 1).inicio
-    );
+    codigo = formatarCodigo("LS", ano, reservarNumeros(tx, "LS", ano, 1).inicio);
     gravar(tx, colecao("lote_sementes"), __spreadProps(__spreadValues({
       id: loteId
     }, controleDe(ctx, destino)), {
@@ -4600,9 +4114,7 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
       data: hoje,
       observacao: `Recebido do ${nomeOrigem} (lote ${String(t2.lote_origem_codigo)})`
     }));
-    for (const lig of todos(tx, "lote_sementes_coleta").filter(
-      (x) => x.lote_sementes_id === t2.lote_origem_id
-    ))
+    for (const lig of todos(tx, "lote_sementes_coleta").filter((x) => x.lote_sementes_id === t2.lote_origem_id))
       gravar(tx, colecao("lote_sementes_coleta"), __spreadProps(__spreadValues({
         id: novoId()
       }, controleDe(ctx, destino)), {
@@ -4619,10 +4131,7 @@ function criarLoteNoDestino(tx, ctx, t2, q, nomeOrigem) {
       data_semeadura: (_e = o2.data_semeadura) != null ? _e : hoje,
       criado_no_aparelho_em: hojeISO()
     };
-    codigo = porta(tx, "").novoCodigo(
-      colecao("lote_mudas"),
-      o2.lote_sementes_id ? base : __spreadProps(__spreadValues({}, base), { origem: "estoque_inicial" })
-    );
+    codigo = porta(tx, "").novoCodigo(colecao("lote_mudas"), o2.lote_sementes_id ? base : __spreadProps(__spreadValues({}, base), { origem: "estoque_inicial" }));
     gravar(tx, colecao("lote_mudas"), __spreadProps(__spreadValues(__spreadValues({
       id: loteId
     }, controleDe(ctx, destino)), base), {
@@ -4651,14 +4160,10 @@ function receberTransferencia(app, auth, id, corpo) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
   const ctx = contextoDe(app, auth);
   const t2 = lerTransferencia(app, id);
-  if (t2.situacao !== "enviada")
-    throw new Error(
-      t2.situacao === "recebida" ? "Esta transfer\xEAncia j\xE1 foi recebida." : "Esta transfer\xEAncia ainda n\xE3o foi enviada."
-    );
+  if (t2.situacao !== "enviada") throw new Error(t2.situacao === "recebida" ? "Esta transfer\xEAncia j\xE1 foi recebida." : "Esta transfer\xEAncia ainda n\xE3o foi enviada.");
   const tipo = t2.tipo;
   const destino = String(t2.viveiro_destino_id);
-  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino))
-    throw new Error("S\xF3 o viveiro de destino recebe.");
+  if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], destino)) throw new Error("S\xF3 o viveiro de destino recebe.");
   const rec = {
     quantidade_g: (_b = corpo.recebida_g) != null ? _b : Number((_a = t2.quantidade_g) != null ? _a : 0),
     quantidade_unid: (_d = corpo.recebida_unid) != null ? _d : Number((_c = t2.quantidade_unid) != null ? _c : 0),
@@ -4669,10 +4174,7 @@ function receberTransferencia(app, auth, id, corpo) {
     unid: Number((_h = t2.quantidade_unid) != null ? _h : 0) || Number.MAX_SAFE_INTEGER,
     mudas: Number((_i = t2.quantidade_mudas) != null ? _i : 0)
   });
-  if (tipo === "sementes" && Number((_j = t2.quantidade_unid) != null ? _j : 0) > 0 && q.quantidade_unid > Number(t2.quantidade_unid))
-    throw new Error(
-      `Foram enviadas ${numBR(Number(t2.quantidade_unid))} sementes.`
-    );
+  if (tipo === "sementes" && Number((_j = t2.quantidade_unid) != null ? _j : 0) > 0 && q.quantidade_unid > Number(t2.quantidade_unid)) throw new Error(`Foram enviadas ${numBR(Number(t2.quantidade_unid))} sementes.`);
   const nomeOrigem = nomeViveiro(app, String(t2.viveiro_origem_id));
   let r2 = {};
   app.runInTransaction((tx) => {

@@ -177,7 +177,9 @@ describe.skipIf(!temPocketBase)('transferência de sementes e mudas entre viveir
   it('quem está em Palmas vê o que Araguatins tem (com o telefone); coletor não vê', async () => {
     const e = (await estoques(vivP.token)).dados;
     expect(e.viveiros.find((v: { id: string }) => v.id === ARA)).toMatchObject({ nome: 'CRAD ARAGUATINS', telefone: '(63) 3474-0000' });
-    expect(e.sementes).toEqual([
+    // o lote automático da coleta (ainda sem pesar) também aparece, marcado "a pesar"
+    expect(e.sementes.filter((l: { a_pesar?: boolean }) => l.a_pesar)).toEqual([expect.objectContaining({ viveiro_id: ARA, g: 0, unid: 0 })]);
+    expect(e.sementes.filter((l: { a_pesar?: boolean }) => !l.a_pesar)).toEqual([
       expect.objectContaining({
         lote_id: loteS,
         viveiro_id: ARA,

@@ -45,7 +45,7 @@ import { RelatorioPedidos } from './modulos/relatorios/RelatorioPedidos';
 import { RelatorioEstoque } from './modulos/relatorios/RelatorioEstoque';
 import { Transferencias } from './modulos/transferencias/Transferencias';
 import { NovaTransferencia } from './modulos/transferencias/NovaTransferencia';
-import { Equilibrio } from './modulos/transferencias/Equilibrio';
+import { Comparar } from './modulos/transferencias/Comparar';
 import { DetalheTransferencia } from './modulos/transferencias/DetalheTransferencia';
 import { Transparencia } from './modulos/relatorios/Transparencia';
 import { ImportarMunicipios } from './modulos/municipios/ImportarMunicipios';
@@ -137,7 +137,7 @@ function Rotas() {
       <Route path="/relatorios/estoque" element={<RelatorioEstoque />} />
       <Route path="/transferencias" element={<Transferencias />} />
       <Route path="/transferencias/nova" element={<NovaTransferencia />} />
-      <Route path="/transferencias/equilibrio" element={<Equilibrio />} />
+      <Route path="/transferencias/comparar" element={<Comparar />} />
       <Route path="/transferencias/:id" element={<DetalheTransferencia />} />
       <Route path="/especies/importar" element={<ImportarEspecies />} />
       <Route path="/especies/:id" element={<FichaEspecie />} />

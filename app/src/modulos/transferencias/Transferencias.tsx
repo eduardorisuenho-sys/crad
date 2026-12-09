@@ -12,6 +12,10 @@ import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { lerEstoques, whatsapp, type Estoques } from './api';
 
+/** Quanto o lote de sementes tem; o lote ainda sem peso aparece "a pesar", com o que foi coletado. */
+const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string }) =>
+  l.a_pesar ? `falta pesar ou contar as sementes${l.nota ? ` (${l.nota})` : ''}` : [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ');
+
 const dataBR = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 
 export function ItemTransferencia({ t, viveiroId }: { t: Registro; viveiroId?: string }) {
@@ -63,7 +67,7 @@ export function Transferencias() {
     if (!estoques || !meu) return [];
     const q = normalizarBusca(buscaDaqui);
     return (tipo === 'sementes' ? estoques.sementes : estoques.mudas)
-      .filter((l) => l.viveiro_id === meu && (tipo === 'sementes' ? l.g > 0 || l.unid > 0 : l.disponiveis > 0) && (!q || normalizarBusca(l.especie).includes(q)))
+      .filter((l) => l.viveiro_id === meu && (tipo === 'sementes' || l.disponiveis > 0) && (!q || normalizarBusca(l.especie).includes(q)))
       .sort((a, b) => a.especie.localeCompare(b.especie, 'pt-BR'));
   }, [estoques, buscaDaqui, tipo, meu]);
   const outros = useMemo(() => {
@@ -90,7 +94,7 @@ export function Transferencias() {
           </button>
         ))}
       </div>
-      <p className="dica">Para equilibrar os bancos: um viveiro envia para o outro e o material já entra lá, sem pedido nem confirmação. Também dá para pedir ao viveiro que tem. Precisa de internet.</p>
+      <p className="dica">Um viveiro envia para o outro e o material já entra lá, sem pedido nem confirmação. Também dá para pedir ao viveiro que tem. Precisa de internet.</p>
       {!meu && (
         <p className="mensagem alerta">
           Escolha primeiro o seu viveiro. <Link to="/viveiro-atual">Escolher viveiro</Link>
@@ -132,12 +136,18 @@ export function Transferencias() {
                   <strong>{l.especie}</strong>
                   <small>
                     {l.codigo} ·{' '}
-                    {tipo === 'sementes' ? [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ') : `${numBR(l.disponiveis)} mudas disponíveis`}
+                    {tipo === 'sementes' ? quantoTem(l) : `${numBR(l.disponiveis)} mudas disponíveis`}
                   </small>
                 </div>
-                <Link to={`/transferencias/nova?modo=enviar&tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
-                  Enviar
-                </Link>
+                {l.a_pesar ? (
+                  <Link to={`/coleta/lotes/${l.lote_id}`} className="botao-secundario">
+                    Pesar primeiro
+                  </Link>
+                ) : (
+                  <Link to={`/transferencias/nova?modo=enviar&tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
+                    Enviar
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
@@ -182,11 +192,11 @@ export function Transferencias() {
                       <strong>{l.especie}</strong>
                       <small>
                         {l.codigo} ·{' '}
-                        {tipo === 'sementes' ? [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ') : `${numBR(l.disponiveis)} mudas disponíveis`}
+                        {tipo === 'sementes' ? quantoTem(l) : `${numBR(l.disponiveis)} mudas disponíveis`}
                         {l.validade ? ` · validade ${dataBR(l.validade)}` : ''}
                       </small>
                     </div>
-                    {meu && (
+                    {meu && !l.a_pesar && (
                       <Link to={`/transferencias/nova?modo=pedir&tipo=${tipo}&lote=${l.lote_id}`} className="botao-secundario">
                         Pedir
                       </Link>
@@ -199,11 +209,11 @@ export function Transferencias() {
         })}
       </section>
 
-      <Link to="/transferencias/equilibrio" className="botao-grande">
+      <Link to="/transferencias/comparar" className="botao-grande">
         <Icone nome="relatorio" tamanho={36} />
         <span>
-          Equilíbrio dos bancos
-          <small className="dica-botao">Espécie por viveiro: o que falta em cada um e quem pode mandar</small>
+          Comparar viveiros
+          <small className="dica-botao">Espécie por viveiro: quanto cada um tem de sementes e mudas</small>
         </span>
       </Link>
 

@@ -86,7 +86,8 @@ export function NovaTransferencia() {
       {!online && <p className="mensagem alerta">Precisa de internet.</p>}
       {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
       {estoques && !lote && <p className="mensagem alerta">Este lote não tem mais saldo para transferir.</p>}
-      {lote && (
+      {lote?.a_pesar && <p className="mensagem alerta">Falta pesar ou contar as sementes deste lote. Pese na ficha do lote e depois envie.</p>}
+      {lote && !lote.a_pesar && (
         <form className="formulario" onSubmit={salvar} data-testid="nova-transferencia">
           <section className="cartao">
             <h2>{lote.especie}</h2>
