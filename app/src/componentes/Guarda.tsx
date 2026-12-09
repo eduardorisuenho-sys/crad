@@ -20,6 +20,7 @@ export function bloqueioDaRota(caminho: string, equipe: boolean, administrador: 
   if (comeca('/viveiros', '/municipios')) return algum('viveiros') ? null : 'Só o gestor cadastra viveiros e municípios.';
   if (comeca('/equipe')) return algum('equipe') ? null : 'Só o gestor cuida da equipe.';
   if (comeca('/lixeira')) return 'Só o administrador usa a lixeira.';
+  if (comeca('/transferencias')) return algum('lotes_sementes', 'producao') ? null : 'As transferências entre viveiros são da equipe do viveiro.';
   if (comeca('/viveiro/semeadura')) return algum('producao') ? null : 'Você não tem permissão para semear.';
   if (comeca('/viveiro/inventario')) return algum('inventario') ? null : 'Você não tem permissão para fazer inventário.';
   if (comeca('/viveiro/estoque-inicial')) return algum('estoque_inicial') ? null : 'Você não tem permissão para cadastrar o estoque inicial.';

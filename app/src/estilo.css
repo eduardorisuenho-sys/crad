@@ -327,6 +327,9 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .indicadores li.destaque strong { color: var(--verde); }
 .estoque-falta { color: #b3261e; font-weight: 700; }
 .desenho-app { width: 100%; max-width: 420px; height: auto; display: block; margin: 0 auto; }
+.circulo-pequeno { position: relative; display: inline-flex; }
+.acoes-contato { display: flex; flex-wrap: wrap; gap: 8px; }
+.viveiro-estoque h3 { margin: 0 0 6px; color: var(--azul-escuro); }
 .candidato { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 .candidato .selo { margin-left: 8px; }
 .resumo-rapido { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }

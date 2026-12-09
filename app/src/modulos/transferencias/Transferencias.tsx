@@ -1,0 +1,301 @@
+/**
+ * Transferências entre viveiros: o que espera o meu viveiro (pedidos para
+ * enviar, envios para receber), o que os outros viveiros têm (para pedir, com
+ * o telefone para conversar) e o histórico.
+ */
+import { useEffect, useMemo, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  descreverQuantidade,
+  fmtG,
+  normalizarBusca,
+  numBR,
+  ROTULO_TRANSFERENCIA,
+  transferenciasPendentes,
+  type Registro,
+  type SituacaoTransferencia,
+  type TipoTransferencia,
+} from "@crads/dominio";
+import { Icone } from "../../componentes/Icone";
+import { Tela } from "../../componentes/Tela";
+import { useApp } from "../../contexto";
+import { lerEstoques, whatsapp, type Estoques } from "./api";
+
+const dataBR = (d: unknown) =>
+  d ? String(d).slice(0, 10).split("-").reverse().join("/") : "";
+
+export function ItemTransferencia({
+  t,
+  viveiroId,
+}: {
+  t: Registro;
+  viveiroId?: string;
+}) {
+  const sai = t.viveiro_origem_id === viveiroId;
+  return (
+    <li>
+      <Link to={`/transferencias/${t.id}`} className="item-lista">
+        <Icone nome={t.tipo === "mudas" ? "muda" : "semente"} />
+        <div>
+          <strong>
+            {descreverQuantidade(t)} de {String(t.especie_nome ?? "")}
+          </strong>
+          <small>
+            {sai
+              ? `Para ${String(t.viveiro_destino_nome ?? "")}`
+              : `De ${String(t.viveiro_origem_nome ?? "")}`}{" "}
+            ·{" "}
+            {ROTULO_TRANSFERENCIA[t.situacao as SituacaoTransferencia] ??
+              String(t.situacao)}{" "}
+            ·{" "}
+            {dataBR(
+              t.recebido_em ||
+                t.enviado_em ||
+                t.pedido_em ||
+                t.criado_no_aparelho_em,
+            )}
+          </small>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+export function Transferencias() {
+  const { db, sessao, online, viveiroId } = useApp();
+  const [params, setParams] = useSearchParams();
+  const tipo: TipoTransferencia =
+    params.get("tipo") === "mudas" ? "mudas" : "sementes";
+  const [estoques, setEstoques] = useState<Estoques | null>(null);
+  const [erro, setErro] = useState("");
+  const [busca, setBusca] = useState("");
+  const todas =
+    useLiveQuery(
+      async () =>
+        (await db.colecao("transferencia").toArray()).filter(
+          (t) => !t.excluido,
+        ),
+      [db],
+    ) ?? [];
+  const meu = viveiroId;
+
+  useEffect(() => {
+    if (!online) return;
+    setErro("");
+    lerEstoques(sessao)
+      .then(setEstoques)
+      .catch((e) => setErro(e.message));
+  }, [online, sessao?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pend = transferenciasPendentes(todas, meu, tipo);
+  const historico = todas
+    .filter(
+      (t) =>
+        t.tipo === tipo &&
+        (!meu || t.viveiro_origem_id === meu || t.viveiro_destino_id === meu),
+    )
+    .sort((a, b) =>
+      String(b.atualizado_em ?? b.criado_no_aparelho_em ?? "").localeCompare(
+        String(a.atualizado_em ?? a.criado_no_aparelho_em ?? ""),
+      ),
+    );
+  const outros = useMemo(() => {
+    if (!estoques) return [];
+    const q = normalizarBusca(busca);
+    const lotes = (
+      tipo === "sementes" ? estoques.sementes : estoques.mudas
+    ).filter(
+      (l) =>
+        l.viveiro_id !== meu &&
+        (!q || normalizarBusca(l.especie).includes(q)) &&
+        (tipo === "sementes" || l.disponiveis > 0),
+    );
+    return estoques.viveiros
+      .filter((v) => v.id !== meu)
+      .map((v) => ({
+        v,
+        lotes: lotes
+          .filter((l) => l.viveiro_id === v.id)
+          .sort((a, b) => a.especie.localeCompare(b.especie, "pt-BR")),
+      }))
+      .filter((x) => x.lotes.length || !q);
+  }, [estoques, busca, tipo, meu]);
+
+  return (
+    <Tela titulo="Transferências entre viveiros">
+      <div className="filtros" role="group" aria-label="Sementes ou mudas">
+        {(["sementes", "mudas"] as const).map((t) => (
+          <button
+            key={t}
+            className={`chip ${tipo === t ? "ativo" : ""}`}
+            aria-pressed={tipo === t}
+            onClick={() => setParams({ tipo: t }, { replace: true })}
+          >
+            {t === "sementes" ? "Sementes" : "Mudas"}
+          </button>
+        ))}
+      </div>
+      <p className="dica">
+        Para equilibrar os bancos: o viveiro que precisa pede, o que tem envia,
+        e quem recebe confere o que chegou. Precisa de internet.
+      </p>
+      {!meu && (
+        <p className="mensagem alerta">
+          Escolha primeiro o seu viveiro.{" "}
+          <Link to="/viveiro-atual">Escolher viveiro</Link>
+        </p>
+      )}
+
+      {(pend.enviar.length > 0 || pend.receber.length > 0) && (
+        <section className="cartao" data-testid="transferencias-a-fazer">
+          <h2>Para fazer</h2>
+          {pend.enviar.length > 0 && (
+            <h3 className="subtitulo">
+              Pedidos para enviar ({pend.enviar.length})
+            </h3>
+          )}
+          <ul className="lista">
+            {pend.enviar.map((t) => (
+              <ItemTransferencia key={t.id} t={t} viveiroId={meu} />
+            ))}
+          </ul>
+          {pend.receber.length > 0 && (
+            <h3 className="subtitulo">
+              A caminho: confira quando chegar ({pend.receber.length})
+            </h3>
+          )}
+          <ul className="lista">
+            {pend.receber.map((t) => (
+              <ItemTransferencia key={t.id} t={t} viveiroId={meu} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="cartao" data-testid="estoque-outros">
+        <h2>
+          {tipo === "sementes"
+            ? "Sementes dos outros viveiros"
+            : "Mudas dos outros viveiros"}
+        </h2>
+        <p className="dica">
+          Veja o que cada viveiro tem, converse com eles e peça.
+        </p>
+        {!online && (
+          <p className="dica">
+            Conecte-se à internet para ver o estoque dos outros viveiros.
+          </p>
+        )}
+        {erro && <p className="erro">{erro}</p>}
+        {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
+        {estoques && (
+          <input
+            className="campo-busca"
+            type="search"
+            placeholder="Procurar espécie"
+            aria-label="Procurar espécie nos outros viveiros"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        )}
+        {outros.map(({ v, lotes }) => {
+          const zap = whatsapp(v.telefone);
+          return (
+            <div
+              key={v.id}
+              className="cartao viveiro-estoque"
+              data-testid={`estoque-${v.sigla || v.id}`}
+            >
+              <h3>{v.nome}</h3>
+              <p className="acoes-contato">
+                {v.telefone ? (
+                  <>
+                    <a
+                      href={`tel:${v.telefone.replace(/\D/g, "")}`}
+                      className="botao-secundario"
+                    >
+                      <Icone nome="telefone" /> Ligar {v.telefone}
+                    </a>
+                    {zap && (
+                      <a
+                        href={zap}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="botao-secundario"
+                      >
+                        <Icone nome="compartilhar" /> WhatsApp
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <small className="dica">
+                    Telefone do viveiro não cadastrado (Viveiros).
+                  </small>
+                )}
+              </p>
+              {!lotes.length && (
+                <p className="vazio">
+                  {tipo === "sementes"
+                    ? "Sem sementes em estoque."
+                    : "Sem mudas disponíveis."}
+                </p>
+              )}
+              <ul className="lista">
+                {lotes.map((l) => (
+                  <li key={l.lote_id} className="item-lista">
+                    <div>
+                      <strong>{l.especie}</strong>
+                      <small>
+                        {l.codigo} ·{" "}
+                        {tipo === "sementes"
+                          ? [
+                              l.g > 0 ? fmtG(l.g) : "",
+                              l.unid > 0 ? `${numBR(l.unid)} sementes` : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : `${numBR(l.disponiveis)} mudas disponíveis`}
+                        {l.validade ? ` · validade ${dataBR(l.validade)}` : ""}
+                      </small>
+                    </div>
+                    {meu && (
+                      <Link
+                        to={`/transferencias/nova?modo=pedir&tipo=${tipo}&lote=${l.lote_id}`}
+                        className="botao-secundario"
+                      >
+                        Pedir
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
+
+      <Link to="/transferencias/equilibrio" className="botao-grande">
+        <Icone nome="relatorio" tamanho={36} />
+        <span>
+          Equilíbrio dos bancos
+          <small className="dica-botao">
+            Espécie por viveiro: o que falta em cada um e quem pode mandar
+          </small>
+        </span>
+      </Link>
+
+      <section className="cartao">
+        <h2>Histórico</h2>
+        <ul className="lista" data-testid="historico-transferencias">
+          {historico.map((t) => (
+            <ItemTransferencia key={t.id} t={t} viveiroId={meu} />
+          ))}
+          {!historico.length && (
+            <li className="vazio">Nenhuma transferência ainda.</li>
+          )}
+        </ul>
+      </section>
+    </Tela>
+  );
+}

@@ -1,4 +1,5 @@
 /** Ficha do lote de mudas: germinação, fases, perdas, medições e rastreio. */
+import { Icone } from '../../componentes/Icone';
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -169,8 +170,15 @@ export function DetalheLoteMudas() {
           {lote.canteiro ? ` · canteiro ${String(lote.canteiro)}` : ''}
         </dd>
         <dt>Origem</dt>
-        <dd data-testid="origem-lm">{inicial ? String(lote.observacao_origem || 'Estoque inicial: origem das sementes não registrada.') : ls ? <Link to={`/coleta/lotes/${ls.id}`}>{String(ls.codigo)}</Link> : '—'}</dd>
+        <dd data-testid="origem-lm">
+          {lote.origem === 'transferencia' ? String(lote.observacao_origem || 'Veio de outro viveiro (transferência).') : inicial ? String(lote.observacao_origem || 'Estoque inicial: origem das sementes não registrada.') : ls ? <Link to={`/coleta/lotes/${ls.id}`}>{String(ls.codigo)}</Link> : '—'}
+        </dd>
       </dl>
+      {podeCuidar && saldo > 0 && (
+        <Link to={`/transferencias/nova?modo=enviar&tipo=mudas&lote=${lote.id}`} className="botao-secundario">
+          <Icone nome="compartilhar" /> Enviar para outro viveiro
+        </Link>
+      )}
 
       {podeCuidar && <FotosLote loteId={lote.id} viveiroId={String(lote.viveiro_id ?? '')} />}
 

@@ -71,7 +71,7 @@ export interface MovimentoSementes {
 }
 
 /** Entradas somam; semeadura, teste e descarte tiram; ajuste vem com o sinal; mudança de endereço não mexe no saldo. */
-const SINAL: Record<string, number> = { entrada: 1, semeadura: -1, teste: -1, descarte: -1, ajuste: 1, mudanca_endereco: 0 };
+const SINAL: Record<string, number> = { entrada: 1, semeadura: -1, teste: -1, descarte: -1, ajuste: 1, mudanca_endereco: 0, transferencia: -1 };
 
 /**
  * Saldo do lote. O número de sementes só é controlado se o lote foi

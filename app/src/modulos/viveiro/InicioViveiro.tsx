@@ -1,4 +1,5 @@
 /** Módulo 3: lotes de mudas (prontas para doação ou em formação), com saldo e germinação. */
+import { BotaoTransferencias } from '../transferencias/BotaoTransferencias';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
@@ -56,6 +57,7 @@ export function InicioViveiro() {
           Manual do viveirista<small className="dica-botao">Germinação de sementes e produção de mudas</small>
         </span>
       </Link>
+      {pode('producao') && <BotaoTransferencias tipo="mudas" />}
       {pode('estoque_inicial') && (
         <Link to="/viveiro/estoque-inicial" className="botao-grande verde">
           <Icone nome="mais" tamanho={36} />

@@ -205,7 +205,7 @@ describe.skipIf(!temPocketBase)('e-mail para quem pediu, depois da retirada', ()
     const d = await criar('doacao', { codigo: 'DO-2026-711', solicitante_pessoa_id: pessoa.id, solicitante_usuario_id: sol.id, situacao: 'aprovada', viveiro_id: VIV, versao: 1 });
     const ret = await criar('retirada', { doacao_id: d.id, data: '2026-11-30', viveiro_id: VIV, versao: 1 });
     expect(await fila(ret.id)).toBeUndefined();
-    const r = await enviar(viveirista.token, [op({ colecao: 'retirada', registro_id: ret.id, tipo: 'atualizar', base_versao: 1, base: { recebedor_nome: '' }, dados: { recebedor_nome: 'Maria da Silva' } })]);
+    const r = await enviar(viveirista.token, [op({ colecao: 'retirada', registro_id: ret.id, tipo: 'alterar', base_versao: 1, base: { recebedor_nome: '' }, dados: { recebedor_nome: 'Maria da Silva' } })]);
     expect(r.dados.resultados[0].status, JSON.stringify(r.dados)).toBe('aplicada');
     expect((await fila(ret.id)).situacao).toBe('aguardando');
   });

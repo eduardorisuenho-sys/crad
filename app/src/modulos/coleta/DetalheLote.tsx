@@ -144,6 +144,11 @@ export function DetalheLote() {
           <Icone nome="muda" /> Semear deste lote
         </Link>
       )}
+      {(saldo.g > 0 || saldo.unid > 0) && pode('lotes_sementes', lote.viveiro_id) && (
+        <Link to={`/transferencias/nova?modo=enviar&tipo=sementes&lote=${id}`} className="botao-secundario nao-imprimir">
+          <Icone nome="compartilhar" /> Enviar para outro viveiro
+        </Link>
+      )}
 
       <dl className="ficha nao-imprimir">
         <dt>Saldo</dt>
@@ -169,6 +174,7 @@ export function DetalheLote() {
       <section className="cartao nao-imprimir" data-testid="origem-ls">
         <h2>Origem das sementes</h2>
         {lote.origem === 'estoque_inicial' && <p>{String(lote.observacao_origem || 'Sementes que já estavam no viveiro antes do app (árvores não registradas).')}</p>}
+        {lote.origem === 'transferencia' && <p data-testid="veio-de">{String(lote.observacao_origem || 'Veio de outro viveiro (transferência).')}</p>}
         <ul className="lista">
           {origem?.map((m) =>
             m.id ? (

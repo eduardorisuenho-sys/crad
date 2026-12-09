@@ -164,6 +164,61 @@ routerAdd("POST", "/api/crads/doacao/{id}/email/enviar", (e) => {
   }
 }, $apis.requireAuth("users"));
 
+// Transferência de sementes e mudas entre viveiros.
+routerAdd("GET", "/api/crads/transferencias/estoques", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.estoquesParaTransferir($app, e.auth));
+  } catch (err) {
+    throw new ForbiddenError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/transferencias/pedir", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.pedirTransferencia($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/transferencias/enviar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.enviarTransferencia($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/transferencias/{id}/recusar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.recusarTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/transferencias/{id}/cancelar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.cancelarTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/crads/transferencias/{id}/receber", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.receberTransferencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"));
+
 routerAdd("GET", "/api/crads/minha-assinatura", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {
@@ -354,16 +409,16 @@ routerAdd("POST", "/api/crads/push/testar", (e) => {
   return e.json(200, crads.testarPush($app, e.auth, e.requestInfo().body));
 }, $apis.requireAuth("users"));
 
-// Pedido novo, aprovação, retirada combinada, pedido de acesso: avisa quem precisa saber.
+// Pedido novo, aprovação, retirada combinada, pedido de acesso, transferência: avisa quem precisa saber.
 onRecordAfterCreateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, null, e.record);
-}, "doacao", "pedido_acesso");
+}, "doacao", "pedido_acesso", "transferencia");
 
 onRecordAfterUpdateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, e.record.original(), e.record);
-}, "doacao", "pedido_acesso");
+}, "doacao", "pedido_acesso", "transferencia");
 
 // Lote de sementes automático: cada coleta vira um lote (rastreável até a matriz), sem ninguém precisar formar.
 onRecordAfterCreateSuccess((e) => {

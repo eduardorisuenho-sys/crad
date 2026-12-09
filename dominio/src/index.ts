@@ -35,3 +35,4 @@ export * from './pendencias';
 export * from './email';
 export * from './relatorio-pedidos';
 export * from './relatorio-estoque';
+export * from './transferencia';

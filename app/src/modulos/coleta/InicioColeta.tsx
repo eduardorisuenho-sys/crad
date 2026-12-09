@@ -3,6 +3,7 @@
  * (no servidor); tocar na coleta abre a ficha dela (editar, excluir) com o
  * caminho para o lote (pesar, semear, teste de germinação, descarte, etiqueta).
  */
+import { BotaoTransferencias } from '../transferencias/BotaoTransferencias';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icone } from '../../componentes/Icone';
@@ -43,6 +44,7 @@ export function InicioColeta() {
           <Icone nome="relatorio" tamanho={40} />
           <span>Relatório de serviço</span>
         </Link>
+        {pode('lotes_sementes') && <BotaoTransferencias tipo="sementes" />}
         <Link to="/coleta/rota" className="botao-grande">
           <Icone nome="plantio" tamanho={40} />
           <span>Rota de coleta</span>
