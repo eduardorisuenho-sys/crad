@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { bloqueioSaida, ehProvisorio, normalizarBusca, proximoCodigoLoteMudas } from '@crads/dominio';
+import { bloqueioSaida, ehProvisorio, normalizarBusca, proximoCodigoLoteMudas, rotuloCanteiro } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -63,7 +63,7 @@ export function NovaSemeadura() {
       situacao: 'ativo',
     });
     await repo.salvar('movimento_sementes', { lote_sementes_id: lsId, tipo: 'semeadura', quantidade_g: g, quantidade_unid: lerNumero(sementes), data: hoje, lote_mudas_id: lm.id });
-    await repo.salvar('evento_lote_mudas', { lote_mudas_id: lm.id, tipo: 'semeadura', data: hoje, quantidade: n ?? null, observacao: canteiro ? `canteiro ${canteiro}` : null });
+    await repo.salvar('evento_lote_mudas', { lote_mudas_id: lm.id, tipo: 'semeadura', data: hoje, quantidade: n ?? null, observacao: canteiro ? rotuloCanteiro(canteiro) : null });
     navegar(`/viveiro/lotes/${lm.id}?novo=1`, { replace: true });
   }
 
@@ -170,7 +170,7 @@ export function NovaSemeadura() {
             <dt>Recipiente</dt>
             <dd>
               {RECIPIENTES.find((r) => r.valor === recipiente)?.rotulo}
-              {canteiro ? ` · canteiro ${canteiro}` : ''}
+              {canteiro ? ` · ${rotuloCanteiro(canteiro)}` : ''}
             </dd>
           </dl>
           <button className="botao-principal" disabled={salvando} onClick={() => void salvar()}>

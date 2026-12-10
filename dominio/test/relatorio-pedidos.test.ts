@@ -89,14 +89,14 @@ describe('relatório dos pedidos de mudas', () => {
 
   it('resumo rápido em frases', () => {
     expect(r.resumo).toEqual([
-      '5 pedido(s) de 2 solicitante(s): 118 mudas pedidas e 80 entregues (67,8% do que foi pedido).',
-      'Espécie mais entregue: Ipê-amarelo (70 mudas), de 3 espécie(s) no total.',
-      'Município com mais mudas: Gurupi (50 entregues), de 2 município(s).',
+      '5 pedidos de 2 solicitantes: 118 mudas pedidas e 80 entregues (67,8% do que foi pedido).',
+      'Espécie mais entregue: Ipê-amarelo (70 mudas), de 3 espécies no total.',
+      'Município com mais mudas: Gurupi (50 entregues), de 2 municípios.',
       'Mês com mais pedidos: abr/26 (3).',
-      'Quem mais recebeu: Escola Girassol · Escola Girassol (50 mudas em 2 pedido(s)).',
-      'Para fazer: 1 pedido(s) aguardando análise e 1 aprovado(s) aguardando a retirada.',
-      'Plantio: 1 de 2 pedido(s) retirado(s) com plantio comprovado por fotos; 0 ainda sem comprovar (1 do Plantando Água não precisam).',
-      '1 pedido(s) recusado(s) e 0 com o prazo de retirada vencido.',
+      'Quem mais recebeu: Escola Girassol · Escola Girassol (50 mudas em 2 pedidos).',
+      'Para fazer: 1 pedido aguardando análise e 1 aprovado aguardando a retirada.',
+      'Plantio: 1 de 2 pedidos retirados com plantio comprovado por fotos; 0 ainda sem comprovar (1 do Plantando Água não precisam).',
+      '1 pedido recusado e 0 com o prazo de retirada vencido.',
       'Área informada para plantio: 1,5 ha.',
     ]);
     expect(relatorioPedidos(d, { busca: 'ninguém' }).resumo).toEqual(['Nenhum pedido com estes filtros.']);

@@ -7,6 +7,7 @@ import { useApp } from '../../contexto';
 import { ROTULO_FASE } from '../viveiro/dados';
 import { lerRastreio, servidorPublico } from './api';
 import { Pagina } from './Pagina';
+import { pl } from '@crads/dominio';
 
 const data = (s?: string) => (s ? new Date(s.slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '?');
 
@@ -22,8 +23,8 @@ export function CadeiaLote({ r }: { r: RastreioPublico }) {
               <>Sementes que já estavam no viveiro antes do sistema: as árvores de origem não foram registradas</>
             ) : (
               <>
-                Sementes de <b>{r.lote_sementes.matrizes} árvore(s)</b>
-                {r.lote_sementes.arvores_sem_matriz ? ` e de ${r.lote_sementes.arvores_sem_matriz} coleta(s) em árvore não cadastrada` : ''}
+                Sementes de <b>{r.lote_sementes.matrizes} {pl(r.lote_sementes.matrizes, 'árvore')}</b>
+                {r.lote_sementes.arvores_sem_matriz ? ` e de ${r.lote_sementes.arvores_sem_matriz} ${pl(r.lote_sementes.arvores_sem_matriz, 'coleta')} em árvore não cadastrada` : ''}
                 {r.lote_sementes.municipios.length ? ` em ${r.lote_sementes.municipios.join(', ')}` : ''}
               </>
             )}

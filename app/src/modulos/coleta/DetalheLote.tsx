@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bloqueioSaida, parametro, saldoSementes, situacaoValidade } from '@crads/dominio';
+import { bloqueioSaida, parametro, saldoSementes, situacaoValidade, pl } from '@crads/dominio';
 import { CodigoQr } from '../../componentes/CodigoQr';
 import { CAMPO_DECIMAL, lerNumero, mostrarNumero } from '../../plataforma/numero';
 import { Icone } from '../../componentes/Icone';
@@ -114,7 +114,7 @@ export function DetalheLote() {
           <strong className="codigo-grande">{String(lote.codigo)}</strong>
           <span>{especie}</span>
           <small>Formado em {new Date(String(lote.data_formacao) + 'T12:00').toLocaleDateString('pt-BR')}</small>
-          <small>{lote.origem === 'estoque_inicial' ? 'Sementes que já estavam no viveiro' : `${origem?.filter((m) => m.id).length ?? 0} árvore(s)`}</small>
+          <small>{lote.origem === 'estoque_inicial' ? 'Sementes que já estavam no viveiro' : `${origem?.filter((m) => m.id).length ?? 0} ${pl(origem?.filter((m) => m.id).length ?? 0, 'árvore')}`}</small>
         </div>
       </section>
       <button className="botao-secundario nao-imprimir" onClick={() => window.print()}>
@@ -183,7 +183,7 @@ export function DetalheLote() {
                   <Icone nome="arvore" />
                   <div>
                     <strong>{m.codigo}</strong>
-                    <small>{m.coletas} coleta(s)</small>
+                    <small>{m.coletas} {pl(m.coletas, 'coleta')}</small>
                   </div>
                 </Link>
               </li>
@@ -192,7 +192,7 @@ export function DetalheLote() {
                 <Icone nome="semente" />
                 <div>
                   <strong>{m.codigo}</strong>
-                  <small>{m.coletas} coleta(s)</small>
+                  <small>{m.coletas} {pl(m.coletas, 'coleta')}</small>
                 </div>
               </li>
             ),

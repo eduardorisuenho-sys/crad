@@ -56,8 +56,8 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
 
   // resumo atual no fim
   const resumo = page.getByTestId('resumo-estoque');
-  await expect(resumo).toContainText('Disponível para distribuir agora: 90 mudas de 1 espécie(s) (30 já reservadas para 1 pedido(s) aprovado(s) aguardando a retirada).');
-  await expect(resumo).toContainText('Faltam 50 mudas em 1 espécie(s) para atender os pedidos em análise: Árvore-do-estoque-contado (faltam 50).');
+  await expect(resumo).toContainText('Disponível para distribuir agora: 90 mudas de 1 espécie (30 já reservadas para 1 pedido aprovado aguardando a retirada).');
+  await expect(resumo).toContainText('Faltam 50 mudas em 1 espécie para atender os pedidos em análise: Árvore-do-estoque-contado (faltam 50).');
 
   // PDF e planilha
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()]);

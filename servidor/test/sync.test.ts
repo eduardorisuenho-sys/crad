@@ -122,7 +122,7 @@ describe.skipIf(!temPocketBase)('sincronização com o PocketBase de verdade', (
     // o lote existe (evento de lote que o servidor não tem é recusado: não fica órfão)
     const lote = await enviar(gestor.token, [op({ colecao: 'lote_mudas', registro_id: 'lote00000000001', tipo: 'criar', dados: { codigo: 'LM-2026-I-901', origem: 'estoque_inicial', especie_id: 'especie00000001', fase_atual: 'pronta', situacao: 'ativo', viveiro_id: VIV_PALMAS } })]);
     expect(lote.dados.resultados[0].status, JSON.stringify(lote.dados)).toBe('aplicada');
-    const orfao = await enviar(gestor.token, [op({ colecao: 'evento_lote_mudas', tipo: 'criar', dados: { ...dados, lote_mudas_id: 'naoexiste000001' } })]);
+    const orfao = await enviar(gestor.token, [op({ colecao: 'evento_lote_mudas', registro_id: gerarId(), tipo: 'criar', dados: { ...dados, lote_mudas_id: 'naoexiste000001' } })]);
     expect(orfao.dados.resultados[0]).toMatchObject({ status: 'rejeitada', motivo: expect.stringMatching(/lote de mudas de origem não está no servidor/) });
     expect((await enviar(gestor.token, [op({ colecao: 'evento_lote_mudas', registro_id: id, tipo: 'criar', dados })])).dados.resultados[0].status).toBe('aplicada');
     const r = await enviar(gestor.token, [op({ colecao: 'evento_lote_mudas', registro_id: id, tipo: 'alterar', base_versao: 1, dados: { quantidade: 50 } })]);

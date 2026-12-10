@@ -3,6 +3,7 @@
  * JavaScript, tela em branco). Serve de revisão geral a cada mudança.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { subirSmtpFalso, textoDoEmail } from '../../servidor/test/smtp-falso';
 import { entrarComoColetor, entrarComoGestora, entrarComoSolicitante, entrarComoViveirista, lerDoServidor, PB } from './apoio';
 
 const ESTATICAS = [
@@ -85,4 +86,30 @@ test('coletor não abre telas de viveiro nem de gestão', async ({ page }) => {
   }
   await page.goto('/matrizes/nova');
   await expect(page.getByTestId('sem-acesso')).toHaveCount(0);
+});
+
+test('esqueci a senha: pede o e-mail e, sem o envio configurado no servidor, diz para falar com o gestor', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('esqueci-senha').click();
+  await expect(page.getByRole('alert')).toContainText('Escreva o e-mail da sua conta');
+  await page.getByLabel('E-mail').fill('ninguem@email.local');
+  await page.getByTestId('esqueci-senha').click();
+  // o servidor de teste não tem e-mail configurado: a pessoa sabe o que fazer
+  await expect(page.getByRole('alert')).toContainText('Peça ao gestor do CRAD');
+
+  // com o envio configurado (servidor de e-mail de mentira), chega o link para a senha nova
+  const smtp = await subirSmtpFalso();
+  const h = { authorization: process.env.CRADS_PB_ADMIN!, 'content-type': 'application/json' };
+  const configurar = (cfg: object) => fetch(`${PB()}/api/settings`, { method: 'PATCH', headers: h, body: JSON.stringify({ meta: { senderName: 'CRAD · SEMARH', senderAddress: 'geprh2023@gmail.com' }, smtp: cfg }) });
+  await configurar({ enabled: true, host: '127.0.0.1', port: smtp.porta, tls: false });
+  try {
+    await page.getByLabel('E-mail').fill('coletor@teste.local');
+    await page.getByTestId('esqueci-senha').click();
+    await expect(page.getByTestId('aviso-senha')).toContainText('Se este e-mail tem conta no CRAD');
+    await expect.poll(() => smtp.mensagens.length).toBe(1);
+    expect(textoDoEmail(smtp.mensagens[0].bruto)).toContain('/_/#/auth/confirm-password-reset/');
+  } finally {
+    await configurar({ enabled: false });
+    await smtp.parar();
+  }
 });

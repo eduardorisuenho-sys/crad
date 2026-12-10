@@ -13,7 +13,7 @@ describe('formação do lote de sementes', () => {
     const v = verificarLote('ipe', [{ id: 'c1', matriz_id: 'm1' }, { id: 'c2', matriz_id: 'm2' }, { id: 'c3', matriz_id: 'm1' }], matrizes, new Set(), 12);
     expect(v.bloqueios).toEqual([]);
     expect(v.matrizes).toBe(2);
-    expect(v.alertas[0]).toMatch(/2 árvore\(s\).*pelo menos 12/);
+    expect(v.alertas[0]).toMatch(/2 árvores.*pelo menos 12/);
     expect(verificarLote('ipe', [{ id: 'c1', matriz_id: 'm1' }, { id: 'c2', matriz_id: 'm2' }], matrizes, new Set(), 2).alertas).toEqual([]);
   });
 

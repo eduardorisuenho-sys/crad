@@ -21,7 +21,7 @@ describe('coleta de árvore não cadastrada', () => {
     const r = verificarLote('e1', [{ id: 'c1', matriz_id: 'm1' }, { id: 'c2', matriz_id: null, especie_id: 'e1' }], matrizes, new Set(), 2);
     expect(r.bloqueios).toEqual([]);
     expect(r.matrizes).toBe(1);
-    expect(r.alertas.join(' ')).toMatch(/1 coleta\(s\) de árvore não cadastrada/);
+    expect(r.alertas.join(' ')).toMatch(/1 coleta de árvore não cadastrada/);
     expect(verificarLote('e1', [{ id: 'c3', especie_id: 'e2' }], matrizes, new Set(), 1).bloqueios[0]).toMatch(/outra espécie/);
   });
 

@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { COLECOES_LIXEIRA, normalizarBusca, rotuloRegistro } from '@crads/dominio';
+import { COLECOES_LIXEIRA, normalizarBusca, rotuloRegistro, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -54,7 +54,7 @@ export function Lixeira() {
   /** Exclui os cadastros marcados; os que têm algo ativo ligado ficam e o motivo aparece. */
   async function excluirMarcados() {
     const alvo = lista.filter((r) => marcados.has(r.id));
-    if (!alvo.length || !confirm(`Excluir ${alvo.length} cadastro(s)? Eles vão para a lixeira.`)) return;
+    if (!alvo.length || !confirm(`Excluir ${alvo.length} ${pl(alvo.length, 'cadastro')}? ${pl(alvo.length, 'Ele vai', 'Eles vão')} para a lixeira.`)) return;
     setOcupado(true);
     setErro('');
     const ficaram: string[] = [];
@@ -70,7 +70,7 @@ export function Lixeira() {
     }
     setMarcados(new Set());
     setOcupado(false);
-    setMsg(`${feitos} cadastro(s) foram para a lixeira.`);
+    setMsg(`${feitos} ${pl(feitos, 'cadastro foi', 'cadastros foram')} para a lixeira.`);
     if (ficaram.length) setErro(`Não excluídos: ${ficaram.join(' · ')}`);
   }
 
@@ -79,7 +79,7 @@ export function Lixeira() {
     // pedidos antes dos lotes, lotes antes das espécies: o que aponta para os outros sai primeiro
     const alvo = (itens ?? []).filter((i) => marcados.has(`${i.colecao}:${i.id}`)).sort((a, b) => ordemParaApagar(a.colecao) - ordemParaApagar(b.colecao));
     if (!alvo.length) return;
-    if (acao === 'apagar' && !confirm(`Apagar ${alvo.length} item(ns) de vez? Não dá para desfazer.`)) return;
+    if (acao === 'apagar' && !confirm(`Apagar ${alvo.length} ${pl(alvo.length, 'item', 'itens')} de vez? Não dá para desfazer.`)) return;
     setOcupado(true);
     setErro('');
     const falhas: string[] = [];
@@ -93,7 +93,7 @@ export function Lixeira() {
       }
     }
     setMarcados(new Set());
-    setMsg(acao === 'restaurar' ? `${feitos} item(ns) voltaram.` : `${feitos} item(ns) apagados de vez.`);
+    setMsg(acao === 'restaurar' ? `${feitos} ${pl(feitos, 'item voltou', 'itens voltaram')}.` : `${feitos} ${pl(feitos, 'item apagado', 'itens apagados')} de vez.`);
     if (falhas.length) setErro(`Não deu certo: ${falhas.join(' · ')}`);
     await carregar();
     void sincronizar();

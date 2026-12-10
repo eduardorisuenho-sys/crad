@@ -19,7 +19,7 @@ test('o app abre e grava sem internet, e envia quando o sinal volta', async ({ p
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Viveiro de Palmas')).toBeVisible();
   await expect(page.getByText('não enviado')).toBeVisible();
-  await expect(page.getByTestId('barra-sync')).toContainText('1 guardado');
+  await expect(page.getByTestId('barra-sync')).toContainText('1 registro guardado');
 
   // Fechar e abrir de novo, ainda sem sinal: nada se perde.
   await page.reload();

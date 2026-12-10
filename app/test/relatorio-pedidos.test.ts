@@ -19,7 +19,7 @@ describe('planilha do relatório de pedidos', () => {
     expect(pedidos[1].slice(0, 3)).toEqual(['DO-2026-010', '02/11/2026', 'Maria da Silva']);
     expect(pedidos[1][10]).toBe('Ipê-amarelo 12; Baru 3');
     expect(abas[2].linhas.slice(1).map((l) => [l[4], l[5]])).toEqual([['Ipê-amarelo', 12], ['Baru', 3]]);
-    expect(abas[0].linhas[3]).toEqual(['1 pedido(s) de 1 solicitante(s): 15 mudas pedidas e 0 entregues (0% do que foi pedido).']);
+    expect(abas[0].linhas[3]).toEqual(['1 pedido de 1 solicitante: 15 mudas pedidas e 0 entregues (0% do que foi pedido).']);
     // nada de CPF, telefone ou e-mail
     expect(JSON.stringify(abas)).not.toMatch(/cpf|telefone|e-mail/i);
   });

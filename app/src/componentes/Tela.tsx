@@ -5,14 +5,14 @@ import { useNavigate } from 'react-router-dom';
 import { BarraSync } from './BarraSync';
 import { Icone } from './Icone';
 
-export function Tela({ titulo, children, voltar = true, acima }: { titulo: string; children: ReactNode; voltar?: boolean; acima?: ReactNode }) {
+export function Tela({ titulo, children, voltar = true, voltarPara, acima }: { titulo: string; children: ReactNode; voltar?: boolean; voltarPara?: string; acima?: ReactNode }) {
   const navegar = useNavigate();
   return (
     <div className="tela">
       {acima}
       <header className="topo">
         {voltar ? (
-          <button className="botao-voltar" onClick={() => navegar(-1)} aria-label="Voltar">
+          <button className="botao-voltar" onClick={() => (voltarPara ? navegar(voltarPara) : navegar(-1))} aria-label="Voltar">
             <Icone nome="voltar" />
           </button>
         ) : (

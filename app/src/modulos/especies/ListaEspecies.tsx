@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { buscarNomes } from '@crads/dominio';
+import { buscarNomes, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -61,7 +61,7 @@ export function ListaEspecies() {
           <summary>Assistente de identificação</summary>
           <p className="dica">As perguntas padrão (folha, disposição, látex, espinhos, casca, flor, fruto) servem para marcar as características de cada espécie na ficha.</p>
           <div className="acoes">
-            <button className="botao-secundario" onClick={async () => setAviso(`${await criarPerguntasPadrao(db, repo)} pergunta(s) criada(s).`)}>
+            <button className="botao-secundario" onClick={async () => { const q = await criarPerguntasPadrao(db, repo); setAviso(`${q} ${pl(q, 'pergunta criada', 'perguntas criadas')}.`); }}>
               Criar perguntas padrão
             </button>
           </div>

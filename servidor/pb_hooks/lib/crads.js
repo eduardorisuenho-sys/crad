@@ -64,6 +64,7 @@ __export(crads_exports, {
   equipeRemover: () => equipeRemover,
   equipeResponder: () => equipeResponder,
   especiePublica: () => especiePublica,
+  esqueciSenha: () => esqueciSenha,
   estadoEmailDoacao: () => estadoEmailDoacao,
   estoquesParaTransferir: () => estoquesParaTransferir,
   eu: () => eu,
@@ -646,6 +647,8 @@ var PARAMETROS_PADRAO = {
   fotos_obrigatorias_matriz: { valor: ["arvore", "folha"], descricao: "Fotos que o coletor precisa tirar para salvar a \xE1rvore" },
   precisao_gps_maxima_m: { valor: 30, descricao: "Precis\xE3o do GPS (metros) a partir da qual o app aceita o ponto sem perguntar" },
   aviso_validade_sementes_dias: { valor: 60, descricao: "Avisar quando faltar este n\xFAmero de dias para a validade de um lote de sementes" },
+  germinacao_minima_pct: { valor: 50, descricao: "Avisar quando a germina\xE7\xE3o de um lote de mudas ficar abaixo deste percentual" },
+  perdas_alerta_pct: { valor: 20, descricao: "Avisar quando as perdas de um lote de mudas passarem deste percentual das mudas que entraram" },
   distancia_max_foto_plantio_m: { valor: 500, descricao: "Fotos do plantio mais longe que isto (metros) ficam marcadas para confer\xEAncia" },
   tamanho_faixa_codigos: { valor: 20, descricao: "Quantos c\xF3digos cada aparelho reserva por tipo no pacote de campo" }
 };
@@ -3854,6 +3857,38 @@ function testarEmail(app, auth) {
   const logo = logomarcaEmBytes(app);
   mandarEmail(app, para, emailTeste(assinaturaDe(app, auth.id), !!logo), logo);
   return { ok: true, para };
+}
+function esqueciSenha(app, email, endereco) {
+  const mensagem = "Se este e-mail tem conta no CRAD, chega nele em alguns minutos um link para criar uma senha nova. Olhe tamb\xE9m a pasta Spam.";
+  const alvo = String(email != null ? email : "").trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(alvo)) throw new Error("Escreva o e-mail da sua conta.");
+  if (!mailerConfigurado(app)) throw new Error("O envio de e-mail ainda n\xE3o est\xE1 configurado no servidor. Pe\xE7a ao gestor do CRAD para trocar a sua senha.");
+  let usuario = null;
+  try {
+    usuario = app.findAuthRecordByEmail("users", alvo);
+  } catch (e) {
+    usuario = null;
+  }
+  if (!usuario) return { ok: true, mensagem };
+  const desde = new Date(Date.now() - 2 * 6e4).toISOString().replace("T", " ");
+  const recentes = app.findRecordsByFilter("auditoria", "colecao = 'users' && registro_id = {:id} && acao = 'pedido_nova_senha' && created > {:t}", "", 1, 0, { id: usuario.id, t: desde });
+  if (recentes.length) return { ok: true, mensagem };
+  const base = String(endereco || "").replace(/\/$/, "");
+  const token = usuario.newPasswordResetToken();
+  const link2 = `${base}/_/#/auth/confirm-password-reset/${token}`;
+  const nome = String(usuario.getString("name") || "").trim();
+  const texto = `${nome ? `Ol\xE1, ${nome}.` : "Ol\xE1."}
+
+Algu\xE9m pediu para criar uma senha nova para a sua conta no app CRAD.
+Para criar a senha nova, abra este link (vale por 30 minutos):
+${link2}
+
+Se n\xE3o foi voc\xEA, n\xE3o precisa fazer nada: a sua senha continua a mesma.`;
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const html = `<p>${esc(nome ? `Ol\xE1, ${nome}.` : "Ol\xE1.")}</p><p>Algu\xE9m pediu para criar uma senha nova para a sua conta no app CRAD.</p><p><a href="${esc(link2)}" style="display:inline-block;padding:12px 20px;background:#48672f;color:#fff;border-radius:8px;text-decoration:none">Criar senha nova</a></p><p>O link vale por 30 minutos.</p><p>Se n\xE3o foi voc\xEA, n\xE3o precisa fazer nada: a sua senha continua a mesma.</p>`;
+  mandarEmail(app, alvo, { assunto: "CRAD: criar uma senha nova", html, texto }, null);
+  auditar(app, { colecao: "users", registro_id: usuario.id, acao: "pedido_nova_senha", antes: null, depois: null, usuario_id: usuario.id });
+  return { ok: true, mensagem };
 }
 var ROTULO_EMAIL = {
   sem_retirada: "O pedido ainda n\xE3o tem a retirada registrada no servidor.",

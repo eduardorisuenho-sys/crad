@@ -44,16 +44,16 @@ test('administradora exclui vários cadastros de uma vez e apaga de vez vários 
   await expect(page.getByTestId('cadastros').locator('li')).toHaveCount(3);
   await page.getByLabel(/Selecionar todos/).check();
   await page.getByRole('button', { name: 'Excluir selecionados (3)' }).click();
-  await expect(page.getByText('3 cadastro(s) foram para a lixeira.')).toBeVisible();
+  await expect(page.getByText('3 cadastros foram para a lixeira.')).toBeVisible();
   await expect.poll(async () => (await lerDoServidor('matriz')).filter((m) => ids.includes(String(m.id)) && m.excluido).length, { timeout: 20_000 }).toBe(3);
 
   await page.getByRole('group', { name: 'Aba' }).getByRole('button', { name: 'Lixeira' }).click();
   for (const c of ['MT-9781', 'MT-9782']) await page.getByLabel(`Selecionar ${c}`).check();
   await page.getByRole('button', { name: 'Apagar de vez selecionados (2)' }).click();
-  await expect(page.getByText('2 item(ns) apagados de vez.')).toBeVisible();
+  await expect(page.getByText('2 itens apagados de vez.')).toBeVisible();
   await page.getByLabel('Selecionar MT-9783').check();
   await page.getByRole('button', { name: 'Restaurar selecionados (1)' }).click();
-  await expect(page.getByText('1 item(ns) voltaram.')).toBeVisible();
+  await expect(page.getByText('1 item voltou.')).toBeVisible();
   const restantes = (await lerDoServidor('matriz')).filter((m) => ids.includes(String(m.id)));
   expect(restantes).toEqual([expect.objectContaining({ codigo: 'MT-9783', excluido: false })]);
 });

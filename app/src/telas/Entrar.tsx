@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icone } from '../componentes/Icone';
 import { BotaoInstalar } from '../componentes/BotaoInstalar';
 import { useApp } from '../contexto';
-import { descobrirServidor, entrar } from '../dados/sessao';
+import { descobrirServidor, entrar, pedirSenhaNova } from '../dados/sessao';
 import { LogoAnimado } from '../componentes/LogoAnimado';
 
 export function Entrar() {
@@ -13,6 +13,24 @@ export function Entrar() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState('');
+
+  async function esqueci() {
+    setErro('');
+    setAviso('');
+    if (!email.trim()) {
+      setErro('Escreva o e-mail da sua conta no campo E-mail e toque de novo em "Esqueci a senha".');
+      return;
+    }
+    setEnviando(true);
+    try {
+      setAviso(await pedirSenhaNova(await descobrirServidor(), email.trim()));
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setEnviando(false);
+    }
+  }
 
   async function aoEnviar(e: FormEvent) {
     e.preventDefault();
@@ -45,8 +63,16 @@ export function Entrar() {
           <input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
         </label>
         {erro && <p className="erro" role="alert">{erro}</p>}
+        {aviso && (
+          <p className="mensagem" role="status" data-testid="aviso-senha">
+            {aviso}
+          </p>
+        )}
         <button className="botao-principal" disabled={enviando}>
-          {enviando ? 'Entrando…' : 'Entrar'}
+          {enviando ? 'Aguarde…' : 'Entrar'}
+        </button>
+        <button type="button" className="link" onClick={esqueci} disabled={enviando} data-testid="esqueci-senha">
+          Esqueci a senha
         </button>
         <BotaoInstalar />
         <Link to="/criar-conta" className="botao-secundario">

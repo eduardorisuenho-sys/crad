@@ -201,6 +201,18 @@ routerAdd("POST", "/api/crads/minha-assinatura", (e) => {
   }
 }, $apis.requireAuth("users"));
 
+routerAdd("POST", "/api/crads/esqueci-senha", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  const corpo = e.requestInfo().body || {};
+  const host = e.request.host;
+  const https = e.request.tls || String(e.request.header.get("X-Forwarded-Proto")).toLowerCase() === "https";
+  try {
+    return e.json(200, crads.esqueciSenha($app, corpo.email, `${https ? "https" : "http"}://${host}`));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+});
+
 routerAdd("POST", "/api/crads/email/testar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {

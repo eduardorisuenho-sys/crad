@@ -1,5 +1,5 @@
 /** Planilha e PDF do relatório de pedidos de mudas (com os filtros escolhidos). */
-import { escreverXlsx, ROTULO_GRUPO, type RelatorioPedidos } from '@crads/dominio';
+import { escreverXlsx, ROTULO_GRUPO, type RelatorioPedidos, pl } from '@crads/dominio';
 import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 
 const PLANTIO: Record<string, string> = { comprovado: 'com fotos', 'sem fotos': 'sem fotos', pendente: 'falta registrar', '—': '' };
@@ -48,10 +48,10 @@ export async function pdfPedidos(r: RelatorioPedidos, recorte: string, orgao = '
 
   doc.secao('Números');
   doc.numeros([
-    { rotulo: 'Pedidos', valor: n(t.pedidos), detalhe: `${n(t.solicitantes)} solicitante(s)` },
+    { rotulo: 'Pedidos', valor: n(t.pedidos), detalhe: `${n(t.solicitantes)} ${pl(t.solicitantes, 'solicitante')}` },
     { rotulo: 'Mudas pedidas', valor: n(t.pedidas), detalhe: `${n(t.aprovadas)} aprovadas` },
     { rotulo: 'Mudas entregues', valor: n(t.entregues), detalhe: t.atendimento == null ? '' : `${n(t.atendimento)}% do pedido`, destaque: true },
-    { rotulo: 'Espécies', valor: n(t.especies), detalhe: `${n(t.municipios)} município(s)` },
+    { rotulo: 'Espécies', valor: n(t.especies), detalhe: `${n(t.municipios)} ${pl(t.municipios, 'município')}` },
     { rotulo: 'Plantio comprovado', valor: `${n(r.plantio.comprovados)} de ${n(r.plantio.retirados)}`, detalhe: 'pedidos retirados, com fotos' },
     { rotulo: 'Área para plantio', valor: `${n(t.area_ha)} ha`, detalhe: 'informada nos pedidos' },
   ]);

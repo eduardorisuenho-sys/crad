@@ -3,6 +3,7 @@ import type { ServicoColetor } from '@crads/dominio';
 import { mostrarNumero } from '../../plataforma/numero';
 import { logomarcaNoPdf } from '../../plataforma/logomarca';
 import { ROTULO_CERTEZA as CERTEZA } from '../matrizes/ListaMatrizes';
+import { pl } from '@crads/dominio';
 
 const AZUL_ESCURO: [number, number, number] = [51, 97, 141];
 const VERDE: [number, number, number] = [72, 103, 47];
@@ -135,7 +136,7 @@ export async function pdfServicoColetor(d: DadosPdfServico): Promise<Blob> {
       y += 44;
     } else if (fotos.length) {
       pdf.setFontSize(8);
-      pdf.text(`${fotos.length} foto(s) registradas (não estão guardadas neste aparelho).`, 15, y);
+      pdf.text(`${fotos.length} ${pl(fotos.length, 'foto registrada', 'fotos registradas')} (não estão guardadas neste aparelho).`, 15, y);
       pdf.setFontSize(10);
       y += 5;
     }

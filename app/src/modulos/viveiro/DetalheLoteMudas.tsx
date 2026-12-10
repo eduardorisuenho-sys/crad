@@ -3,7 +3,7 @@ import { Icone } from '../../componentes/Icone';
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { atrasado, bloqueioSaidaMudas, dataPrevistaPronta, entradaPorContagem, saldoMudas, taxaGerminacao } from '@crads/dominio';
+import { atrasado, bloqueioSaidaMudas, dataPrevistaPronta, entradaPorContagem, saldoMudas, taxaGerminacao, rotuloCanteiro } from '@crads/dominio';
 import { CodigoQr } from '../../componentes/CodigoQr';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -167,7 +167,7 @@ export function DetalheLoteMudas() {
         <dt>Recipiente</dt>
         <dd>
           {RECIPIENTES.find((r) => r.valor === lote.recipiente)?.rotulo ?? '—'}
-          {lote.canteiro ? ` · canteiro ${String(lote.canteiro)}` : ''}
+          {lote.canteiro ? ` · ${rotuloCanteiro(lote.canteiro)}` : ''}
         </dd>
         <dt>Origem</dt>
         <dd data-testid="origem-lm">

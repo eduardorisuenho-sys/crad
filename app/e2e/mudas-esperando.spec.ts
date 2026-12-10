@@ -29,7 +29,7 @@ test('mudas ainda não prontas: quem registra diz quando ficam prontas; o app n�
   await page.getByRole('button', { name: 'Daqui a 3 meses' }).click();
   await expect(page.getByTestId('quando-prontas')).toContainText(`Até ${br} as mudas ficam fora do catálogo. Nesse dia ficam prontas para ir ao campo sozinhas.`);
   await page.getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByTestId('estoque-ok')).toContainText(`25 mudas de 1 espécie(s) cadastradas. Ficam prontas para ir ao campo sozinhas em ${br}.`);
+  await expect(page.getByTestId('estoque-ok')).toContainText(`25 mudas de 1 espécie cadastrada. Ficam prontas para ir ao campo sozinhas em ${br}.`);
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 20_000 });
 
   // no viveiro: ainda não está pronta, e o app mostra o dia

@@ -4,7 +4,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
-import { lerMunicipiosIbge, planejarMunicipios, UF_CODIGO, urlMalhaIbge, urlNomesIbge, type PlanoMunicipios } from '@crads/dominio';
+import { lerMunicipiosIbge, planejarMunicipios, UF_CODIGO, urlMalhaIbge, urlNomesIbge, type PlanoMunicipios, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -121,7 +121,7 @@ export function ImportarMunicipios() {
           </dl>
           {estado.avisos.length > 0 && (
             <details>
-              <summary>{estado.avisos.length} aviso(s)</summary>
+              <summary>{estado.avisos.length} {pl(estado.avisos.length, 'aviso')}</summary>
               <ul className="historico">
                 {estado.avisos.map((a) => (
                   <li key={a}>{a}</li>

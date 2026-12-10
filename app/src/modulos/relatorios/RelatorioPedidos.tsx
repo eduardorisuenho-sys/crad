@@ -7,7 +7,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { relatorioPedidos, ROTULO_GRUPO, type FiltroPedidos, type GrupoSituacao, type RelatorioPedidos as Relatorio } from '@crads/dominio';
+import { relatorioPedidos, ROTULO_GRUPO, type FiltroPedidos, type GrupoSituacao, type RelatorioPedidos as Relatorio, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -86,10 +86,10 @@ export function RelatorioPedidos() {
 
   const t = r.totais;
   const cartoes: [string, string, string?][] = [
-    ['Pedidos', mostrarNumero(t.pedidos), `${mostrarNumero(t.solicitantes)} solicitante(s)`],
+    ['Pedidos', mostrarNumero(t.pedidos), `${mostrarNumero(t.solicitantes)} ${pl(t.solicitantes, 'solicitante')}`],
     ['Mudas pedidas', mostrarNumero(t.pedidas), `${mostrarNumero(t.aprovadas)} aprovadas`],
     ['Mudas entregues', mostrarNumero(t.entregues), t.atendimento == null ? '' : `${mostrarNumero(t.atendimento)}% do pedido`],
-    ['Espécies', mostrarNumero(t.especies), `${mostrarNumero(t.municipios)} município(s)`],
+    ['Espécies', mostrarNumero(t.especies), `${mostrarNumero(t.municipios)} ${pl(t.municipios, 'município')}`],
     ['Plantio comprovado', `${mostrarNumero(r.plantio.comprovados)} de ${mostrarNumero(r.plantio.retirados)}`, 'pedidos retirados, com fotos'],
     ['Área para plantio', `${mostrarNumero(t.area_ha)} ha`, 'informada nos pedidos'],
   ];

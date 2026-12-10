@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
-import { bloqueiosEstoqueInicial, escreverXlsx, somarMeses, lerCsv, lerXlsx, modeloPlanilhaEstoque, normalizarBusca, planejarEstoqueInicial, type ItemEstoqueInicial } from '@crads/dominio';
+import { bloqueiosEstoqueInicial, escreverXlsx, somarMeses, lerCsv, lerXlsx, modeloPlanilhaEstoque, normalizarBusca, planejarEstoqueInicial, type ItemEstoqueInicial, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -68,7 +68,7 @@ export function EstoqueInicial() {
     if (b.length) return setErro(b.join(' '));
     const ids = await cadastrarEstoqueInicial(repo, itens);
     const total = itens.reduce((s, i) => s + i.quantidade, 0);
-    setMsg(`${total} mudas de ${ids.length} espécie(s) cadastradas. ${depois}`);
+    setMsg(`${total} mudas de ${ids.length} ${pl(ids.length, 'espécie cadastrada', 'espécies cadastradas')}. ${depois}`);
     return ids;
   }
 
@@ -276,7 +276,7 @@ export function EstoqueInicial() {
         <section className="cartao" data-testid="previa-estoque">
           <h2>Conferir</h2>
           <p>
-            {plano.itens.length} linha(s) certas · {plano.itens.reduce((s, i) => s + i.quantidade, 0)} mudas
+            {plano.itens.length} {pl(plano.itens.length, 'linha certa', 'linhas certas')} · {plano.itens.reduce((s, i) => s + i.quantidade, 0)} mudas
           </p>
           <ul className="historico">
             {plano.itens.map((i) => (
@@ -289,7 +289,7 @@ export function EstoqueInicial() {
           </ul>
           {plano.erros.length > 0 && (
             <>
-              <p className="alerta-texto">{plano.erros.length} linha(s) com problema (não serão gravadas):</p>
+              <p className="alerta-texto">{plano.erros.length} {pl(plano.erros.length, 'linha')} com problema (não serão gravadas):</p>
               <ul className="historico">
                 {plano.erros.map((e) => (
                   <li key={e}>{e}</li>

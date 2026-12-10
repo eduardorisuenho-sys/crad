@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { relatorioEstoque } from '@crads/dominio';
+import { relatorioEstoque, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -44,12 +44,12 @@ export function RelatorioEstoque() {
   }
 
   const cartoes: [string, string, string, boolean?][] = [
-    ['Disponíveis para distribuir', mostrarNumero(t.disponiveis), `${mostrarNumero(t.especies_disponiveis)} espécie(s)`, true],
-    ['Mudas no viveiro', mostrarNumero(t.estoque), `${mostrarNumero(t.lotes)} lote(s), ${mostrarNumero(t.especies)} espécie(s)`],
+    ['Disponíveis para distribuir', mostrarNumero(t.disponiveis), `${mostrarNumero(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, true],
+    ['Mudas no viveiro', mostrarNumero(t.estoque), `${mostrarNumero(t.lotes)} ${pl(t.lotes, 'lote')}, ${mostrarNumero(t.especies)} ${pl(t.especies, 'espécie')}`],
     ['Prontas para ir ao campo', mostrarNumero(t.prontas), `${mostrarNumero(t.reservadas)} reservadas`],
     ['Em formação', mostrarNumero(t.formacao), `${mostrarNumero(t.prontas_90_dias)} prontas em 90 dias`],
-    ['Pedidas (aguardando análise)', mostrarNumero(t.pedidas_analise), `${mostrarNumero(t.pedidos_analise)} pedido(s)`],
-    ['O disponível atende', t.cobertura == null ? '—' : `${mostrarNumero(t.cobertura)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} espécie(s)` : 'dos pedidos em análise'],
+    ['Pedidas (aguardando análise)', mostrarNumero(t.pedidas_analise), `${mostrarNumero(t.pedidos_analise)} ${pl(t.pedidos_analise, 'pedido')}`],
+    ['O disponível atende', t.cobertura == null ? '—' : `${mostrarNumero(t.cobertura)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise'],
   ];
   const lotes = todosLotes ? r.lotes : r.lotes.slice(0, 30);
 

@@ -6,6 +6,7 @@
  */
 import { marcadaNoPrograma } from './doacao';
 import { sobrevivenciaDoPlantio } from './posplantio';
+import { pl } from './plural';
 
 type Reg = Record<string, unknown> & { id: string; excluido?: boolean };
 const ativos = <T extends { excluido?: boolean }>(rs: T[]) => rs.filter((r) => !r.excluido);
@@ -283,22 +284,22 @@ export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): Relato
   const resumo: string[] = [];
   if (!linhas.length) resumo.push('Nenhum pedido com estes filtros.');
   else {
-    resumo.push(`${num(totais.pedidos)} pedido(s) de ${num(totais.solicitantes)} solicitante(s): ${num(pedidas)} mudas pedidas e ${num(entregues)} entregues${totais.atendimento != null ? ` (${num(totais.atendimento)}% do que foi pedido)` : ''}.`);
+    resumo.push(`${num(totais.pedidos)} ${pl(totais.pedidos, 'pedido')} de ${num(totais.solicitantes)} ${pl(totais.solicitantes, 'solicitante')}: ${num(pedidas)} mudas pedidas e ${num(entregues)} entregues${totais.atendimento != null ? ` (${num(totais.atendimento)}% do que foi pedido)` : ''}.`);
     const topE = porEspecie.find((e) => e.entregues > 0) ?? porEspecie[0];
-    if (topE) resumo.push(`Espécie mais ${topE.entregues > 0 ? `entregue: ${topE.rotulo} (${num(topE.entregues)} mudas)` : `pedida: ${topE.rotulo} (${num(topE.pedidas)} mudas)`}, de ${num(totais.especies)} espécie(s) no total.`);
+    if (topE) resumo.push(`Espécie mais ${topE.entregues > 0 ? `entregue: ${topE.rotulo} (${num(topE.entregues)} mudas)` : `pedida: ${topE.rotulo} (${num(topE.pedidas)} mudas)`}, de ${num(totais.especies)} ${pl(totais.especies, 'espécie')} no total.`);
     const topM = porMunicipio.find((m) => m.chave);
-    if (topM) resumo.push(`Município com mais mudas: ${topM.rotulo} (${num(topM.entregues || topM.pedidas)} ${topM.entregues ? 'entregues' : 'pedidas'}), de ${num(totais.municipios)} município(s).`);
+    if (topM) resumo.push(`Município com mais mudas: ${topM.rotulo} (${num(topM.entregues || topM.pedidas)} ${topM.entregues ? 'entregues' : 'pedidas'}), de ${num(totais.municipios)} ${pl(totais.municipios, 'município')}.`);
     const topMes = [...porMes].sort((a, b) => b.pedidos - a.pedidos)[0];
     if (topMes && porMes.length > 1) resumo.push(`Mês com mais pedidos: ${topMes.rotulo} (${num(topMes.pedidos)}).`);
     const topS = porSolicitante.find((s) => s.entregues > 0);
-    if (topS) resumo.push(`Quem mais recebeu: ${topS.rotulo} (${num(topS.entregues)} mudas em ${num(topS.pedidos)} pedido(s)).`);
+    if (topS) resumo.push(`Quem mais recebeu: ${topS.rotulo} (${num(topS.entregues)} mudas em ${num(topS.pedidos)} ${pl(topS.pedidos, 'pedido')}).`);
     const espera = porSituacao.find((s) => s.chave === 'em_analise')?.pedidos ?? 0;
     const aguardando = porSituacao.find((s) => s.chave === 'aprovado')?.pedidos ?? 0;
-    if (espera || aguardando) resumo.push(`Para fazer: ${num(espera)} pedido(s) aguardando análise e ${num(aguardando)} aprovado(s) aguardando a retirada.`);
-    if (plantio.retirados) resumo.push(`Plantio: ${num(plantio.comprovados)} de ${num(plantio.retirados)} pedido(s) retirado(s) com plantio comprovado por fotos; ${num(plantio.pendentes + plantio.sem_fotos)} ainda sem comprovar${plantio.programa ? ` (${num(plantio.programa)} do Plantando Água não precisam)` : ''}.`);
+    if (espera || aguardando) resumo.push(`Para fazer: ${num(espera)} ${pl(espera, 'pedido')} aguardando análise e ${num(aguardando)} ${pl(aguardando, 'aprovado')} aguardando a retirada.`);
+    if (plantio.retirados) resumo.push(`Plantio: ${num(plantio.comprovados)} de ${num(plantio.retirados)} ${pl(plantio.retirados, 'pedido')} ${pl(plantio.retirados, 'retirado')} com plantio comprovado por fotos; ${num(plantio.pendentes + plantio.sem_fotos)} ainda sem comprovar${plantio.programa ? ` (${num(plantio.programa)} do Plantando Água não precisam)` : ''}.`);
     const recusados = porSituacao.find((s) => s.chave === 'recusado')?.pedidos ?? 0;
     const vencidos = porSituacao.find((s) => s.chave === 'vencido')?.pedidos ?? 0;
-    if (recusados || vencidos) resumo.push(`${num(recusados)} pedido(s) recusado(s) e ${num(vencidos)} com o prazo de retirada vencido.`);
+    if (recusados || vencidos) resumo.push(`${num(recusados)} ${pl(recusados, 'pedido')} ${pl(recusados, 'recusado')} e ${num(vencidos)} com o prazo de retirada vencido.`);
     if (totais.area_ha > 0) resumo.push(`Área informada para plantio: ${totais.area_ha.toLocaleString('pt-BR')} ha.`);
   }
 

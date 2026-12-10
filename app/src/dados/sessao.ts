@@ -101,6 +101,23 @@ export async function idDispositivo(db: BancoCrads): Promise<string> {
   return id;
 }
 
+/** Pede ao servidor o e-mail com o link de senha nova. Devolve a frase para mostrar. */
+export async function pedirSenhaNova(servidor: string, email: string): Promise<string> {
+  let r: Response;
+  try {
+    r = await fetch(`${servidor.replace(/\/$/, '')}/api/crads/esqueci-senha`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+  } catch {
+    throw new Error('Sem internet. Para criar uma senha nova é preciso estar conectado.');
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d?.message || 'Não deu para pedir a senha nova agora. Tente de novo em instantes.');
+  return String(d.mensagem ?? '');
+}
+
 export async function entrar(db: BancoCrads, servidor: string, email: string, senha: string): Promise<Sessao> {
   const base = servidor.replace(/\/$/, '');
   let r: Response;

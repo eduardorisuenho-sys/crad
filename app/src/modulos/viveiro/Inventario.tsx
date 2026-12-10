@@ -1,7 +1,7 @@
 /** Inventário: conta cada lote; as diferenças viram ajustes no estoque. */
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ajustesInventario } from '@crads/dominio';
+import { ajustesInventario, pl, rotuloCanteiro } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -29,7 +29,7 @@ export function Inventario() {
     for (const i of itens) if (i.contado !== null) await repo.salvar('inventario_item', { inventario_id: inv.id, lote_mudas_id: i.lote_mudas_id, contado: i.contado, saldo_sistema: i.saldo_sistema });
     for (const a of ajustes) await repo.salvar('movimento_estoque_mudas', { lote_mudas_id: a.lote_mudas_id, tipo: 'ajuste_inventario', quantidade: a.diferenca, data: hoje, referencia: `inventário ${hoje}` });
     setContagem({});
-    setFeito(`Inventário fechado: ${contados} lote(s) contado(s), ${ajustes.length} ajuste(s).`);
+    setFeito(`Inventário fechado: ${contados} ${pl(contados, 'lote')} ${pl(contados, 'contado')}, ${ajustes.length} ${pl(ajustes.length, 'ajuste')}.`);
   }
 
   return (
@@ -48,7 +48,7 @@ export function Inventario() {
                 </strong>
                 <small>
                   {ROTULO_FASE[String(l.lote.fase_atual ?? 'semeadura')]} · no sistema: {l.saldo}
-                  {l.lote.canteiro ? ` · canteiro ${String(l.lote.canteiro)}` : ''}
+                  {l.lote.canteiro ? ` · ${rotuloCanteiro(l.lote.canteiro)}` : ''}
                 </small>
                 {dif !== 0 && <small className="alerta-texto">diferença: {dif > 0 ? `+${dif}` : dif}</small>}
               </div>
@@ -68,7 +68,7 @@ export function Inventario() {
         {!lotes.length && <li className="vazio">Nenhum lote de mudas para contar.</li>}
       </ul>
       <button className="botao-principal" disabled={!contados} onClick={() => void fechar()}>
-        <Icone nome="certo" /> Fechar inventário ({ajustes.length} ajuste(s))
+        <Icone nome="certo" /> Fechar inventário ({ajustes.length} {pl(ajustes.length, 'ajuste')})
       </button>
     </Tela>
   );

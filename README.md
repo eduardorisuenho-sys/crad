@@ -726,6 +726,36 @@ O que a etapa 1 entrega:
   - cadastro de viveiros;
   - guia de instalação no iPhone.
 
+## Auditoria técnica (dezembro de 2026)
+
+O que a auditoria mudou no comportamento do app:
+
+- **Estoque nunca negativo com duas pessoas ao mesmo tempo.** O servidor recusa
+  uma perda de mudas, um descarte ou um teste de sementes maior que o saldo do
+  lote naquele momento (por exemplo, quando outra pessoa já registrou uma saída
+  sem internet). A pessoa vê o motivo em Avisos.
+- **Sem registros órfãos.** Um evento (perda, contagem, pesagem…) cujo lote de
+  origem não está no servidor é recusado, com o motivo em Avisos.
+- **Alertas novos no Viveiro:** "germinação baixa" (abaixo de
+  `germinacao_minima_pct`, padrão 50%) e "muitas perdas" (acima de
+  `perdas_alerta_pct`, padrão 20%), nos dois casos em Ajustes → Parâmetros.
+  Nas pendências entra "sementes vencem logo" (`aviso_validade_sementes_dias`).
+- **Esqueci a senha** (tela de entrar): a pessoa escreve o e-mail e toca em
+  "Esqueci a senha". O servidor manda um link (vale 30 minutos) para criar a
+  senha nova, pelo mesmo Gmail dos outros e-mails. A resposta é a mesma exista
+  ou não a conta, e vai no máximo um e-mail a cada 2 minutos para a mesma
+  conta. Sem o e-mail configurado, o app diz para pedir ao gestor.
+- **Textos:** os números usam o plural certo ("1 árvore", "3 árvores") em vez
+  de "árvore(s)"; o canteiro não repete a palavra ("canteiro canteiro 9").
+- **Telas:** nenhuma tela sem saída (a escolha de viveiro tem voltar), botões
+  pequenos com área de toque de pelo menos 44 px, e uma tela com erro mostra
+  "Esta tela teve um problema" em vez de ficar em branco.
+- **Teste automático da auditoria** (`app/e2e/zz-auditoria.spec.ts`): abre
+  todas as telas com quatro perfis (administrador, gestora, viveirista,
+  solicitante) e falha se aparecer erro de JavaScript, tela em branco, rolagem
+  para o lado, botão sem nome, tela sem saída ou link para uma rota que não
+  existe. O resultado fica em `app/test-results/auditoria.json`.
+
 ## Como o projeto está organizado
 
 ```

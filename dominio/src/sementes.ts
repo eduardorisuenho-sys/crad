@@ -1,6 +1,7 @@
 /** Regras do Módulo 2 (coleta e lotes de sementes). */
 import { podeColetar, type MatrizResumo } from './matrizes';
 import { normalizarBusca } from './especies/nomes';
+import { pl } from './plural';
 
 export interface ColetaResumo {
   id: string;
@@ -56,9 +57,9 @@ export function verificarLote(
     if (coletasEmLote.has(c.id)) bloqueios.push(`A coleta da árvore ${nome} já está em outro lote.`);
     ids.add(c.matriz_id);
   }
-  if (semMatriz) alertas.push(`${semMatriz} coleta(s) de árvore não cadastrada: a origem fica registrada só pela espécie.`);
+  if (semMatriz) alertas.push(`${semMatriz} ${pl(semMatriz, 'coleta')} de árvore não cadastrada: a origem fica registrada só pela espécie.`);
   if (coletas.length && ids.size < minMatrizes) {
-    alertas.push(`Este lote tem sementes de ${ids.size} árvore(s) cadastrada(s). O recomendado é pelo menos ${minMatrizes}, para manter a diversidade genética.`);
+    alertas.push(`Este lote tem sementes de ${ids.size} ${pl(ids.size, 'árvore')} ${pl(ids.size, 'cadastrada')}. O recomendado é pelo menos ${minMatrizes}, para manter a diversidade genética.`);
   }
   return { bloqueios: [...new Set(bloqueios)], alertas, matrizes: ids.size };
 }

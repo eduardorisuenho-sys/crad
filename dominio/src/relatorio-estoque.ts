@@ -6,6 +6,7 @@
  */
 import { reservaAtiva } from './doacao';
 import { dataPrevistaPronta, saldoMudas } from './viveiro';
+import { pl } from './plural';
 
 type Reg = Record<string, unknown> & { id: string; excluido?: boolean };
 const ativos = <T extends { excluido?: boolean }>(rs: T[]) => rs.filter((r) => !r.excluido);
@@ -263,20 +264,20 @@ export function relatorioEstoque(d: DadosEstoque, f: FiltroEstoque = {}): Relato
   const resumo: string[] = [];
   if (!lotes.length && !pedidas) resumo.push('Nenhuma muda no viveiro com estes filtros.');
   else {
-    resumo.push(`Hoje (${dataBR(hoje)}) há ${num(totais.estoque)} mudas no viveiro, em ${num(totais.lotes)} lote(s) de ${num(totais.especies)} espécie(s): ${num(totais.prontas)} prontas para ir ao campo e ${num(totais.formacao)} em formação.`);
-    resumo.push(`Disponível para distribuir agora: ${num(totais.disponiveis)} mudas de ${num(totais.especies_disponiveis)} espécie(s)${totais.reservadas ? ` (${num(totais.reservadas)} já reservadas para ${num(totais.pedidos_aprovados)} pedido(s) aprovado(s) aguardando a retirada)` : ''}.`);
+    resumo.push(`Hoje (${dataBR(hoje)}) há ${num(totais.estoque)} mudas no viveiro, em ${num(totais.lotes)} ${pl(totais.lotes, 'lote')} de ${num(totais.especies)} ${pl(totais.especies, 'espécie')}: ${num(totais.prontas)} prontas para ir ao campo e ${num(totais.formacao)} em formação.`);
+    resumo.push(`Disponível para distribuir agora: ${num(totais.disponiveis)} mudas de ${num(totais.especies_disponiveis)} ${pl(totais.especies_disponiveis, 'espécie')}${totais.reservadas ? ` (${num(totais.reservadas)} já reservadas para ${num(totais.pedidos_aprovados)} ${pl(totais.pedidos_aprovados, 'pedido')} ${pl(totais.pedidos_aprovados, 'aprovado')} aguardando a retirada)` : ''}.`);
     const top = linhasEspecie.filter((e) => e.disponiveis > 0).slice(0, 3);
     if (top.length) resumo.push(`Mais disponíveis: ${top.map((e) => `${e.especie} (${num(e.disponiveis)})`).join(', ')}.`);
     if (pedidas) {
       resumo.push(`Pedidos aguardando análise: ${num(totais.pedidos_analise)}, somando ${num(pedidas)} mudas. O disponível atende ${num(totais.cobertura ?? 0)}% deles.`);
       if (emFalta.length) {
         const piores = [...emFalta].sort((a, b) => a.saldo_apos_pedidos - b.saldo_apos_pedidos).slice(0, 3);
-        resumo.push(`Faltam ${num(totais.falta)} mudas em ${num(emFalta.length)} espécie(s) para atender os pedidos em análise: ${piores.map((e) => `${e.especie} (faltam ${num(-e.saldo_apos_pedidos)})`).join(', ')}.`);
+        resumo.push(`Faltam ${num(totais.falta)} mudas em ${num(emFalta.length)} ${pl(emFalta.length, 'espécie')} para atender os pedidos em análise: ${piores.map((e) => `${e.especie} (faltam ${num(-e.saldo_apos_pedidos)})`).join(', ')}.`);
       } else resumo.push('O disponível atende todos os pedidos em análise, espécie por espécie.');
     }
     if (totais.prontas_90_dias) resumo.push(`Nos próximos 90 dias ficam prontas ${num(totais.prontas_90_dias)} mudas${proximos[0] ? `; o próximo lote é ${proximos[0].codigo} (${proximos[0].especie}, ${num(proximos[0].saldo)} mudas) em ${dataBR(proximos[0].pronta_em)}` : ''}.`);
     const semProcura = linhasEspecie.filter((e) => e.disponiveis > 0 && !e.pedidas_analise && !e.aprovadas_retirada).length;
-    if (semProcura && pedidas) resumo.push(`${num(semProcura)} espécie(s) com mudas disponíveis ainda não têm pedido em análise.`);
+    if (semProcura && pedidas) resumo.push(`${num(semProcura)} ${pl(semProcura, 'espécie')} com mudas disponíveis ainda não têm pedido em análise.`);
     if (porViveiro.length > 1) resumo.push(`Por viveiro: ${porViveiro.map((v) => `${v.viveiro} ${num(v.disponiveis)} disponíveis`).join('; ')}.`);
   }
 

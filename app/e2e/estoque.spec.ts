@@ -26,14 +26,14 @@ test('viveirista cadastra sem internet as mudas que já estavam no viveiro: uma 
   await expect(page.getByRole('group', { name: 'Fase' })).toHaveCount(0); // tudo entra pronto para doação
   await page.getByLabel('Onde estão? (opcional)').fill('canteiro 9');
   await page.getByRole('button', { name: 'Salvar' }).click();
-  await expect(page.getByTestId('estoque-ok')).toContainText('25 mudas de 1 espécie(s)');
+  await expect(page.getByTestId('estoque-ok')).toContainText('25 mudas de 1 espécie cadastrada');
 
   // 2) várias de uma vez
   await page.getByRole('button', { name: 'Outra forma' }).click();
   await page.getByRole('button', { name: /Várias de uma vez/ }).click();
   await page.getByLabel('Quantidade de Árvore-de-campo-fictícia').fill('7');
   await page.getByRole('button', { name: /Salvar todas \(1\)/ }).click();
-  await expect(page.getByTestId('estoque-ok')).toContainText('7 mudas de 1 espécie(s)');
+  await expect(page.getByTestId('estoque-ok')).toContainText('7 mudas de 1 espécie cadastrada');
 
   // 3) planilha
   const arquivo = join(tmpdir(), `estoque-${Date.now()}.xlsx`);
@@ -42,7 +42,7 @@ test('viveirista cadastra sem internet as mudas que já estavam no viveiro: uma 
   await page.getByRole('button', { name: /Importar planilha/ }).click();
   await page.locator('input[type=file]').setInputFiles(arquivo);
   const previa = page.getByTestId('previa-estoque');
-  await expect(previa).toContainText('1 linha(s) certas · 15 mudas');
+  await expect(previa).toContainText('1 linha certa · 15 mudas');
   await expect(previa).toContainText('Linha 3: espécie "Espécie que não existe" não encontrada');
   await page.getByRole('button', { name: 'Gravar' }).click();
   await expect(page.getByTestId('estoque-ok')).toContainText('15 mudas');

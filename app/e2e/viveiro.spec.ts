@@ -80,6 +80,13 @@ test('viveirista semeia, conta germinação, registra perda, marca como pronta e
   await registrar('Registrar');
   await expect(page.getByTestId('saldo-mudas')).toHaveText('140');
 
+  // Medir: a altura média entra no histórico
+  await registrar('Medir');
+  await page.getByLabel('Altura média (cm)').fill('12,5');
+  await registrar('Registrar');
+  await expect(page.locator('.historico')).toContainText('Medição');
+  await expect(page.locator('.historico')).toContainText('12,5 cm');
+
   // Sem fases intermediárias: em formação → pronta para doação
   await expect(page.getByTestId('resumo-lm')).toContainText('Em formação');
   await registrar('Marcar como pronta');
@@ -94,7 +101,7 @@ test('viveirista semeia, conta germinação, registra perda, marca como pronta e
   await page.getByLabel(`Contado em ${codigo}`).fill('137');
   await expect(page.getByText('diferença: -3')).toBeVisible();
   await page.getByRole('button', { name: /Fechar inventário/ }).click();
-  await expect(page.getByText(/Inventário fechado: 1 lote\(s\) contado\(s\), 1 ajuste/)).toBeVisible();
+  await expect(page.getByText(/Inventário fechado: 1 lote contado, 1 ajuste/)).toBeVisible();
 
   // Mudas prontas por espécie: o total é a soma das espécies
   await page.goto('/viveiro');

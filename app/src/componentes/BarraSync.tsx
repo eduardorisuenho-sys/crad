@@ -2,6 +2,7 @@
 import { Link } from 'react-router-dom';
 import { useApp } from '../contexto';
 import { Icone } from './Icone';
+import { pl } from '@crads/dominio';
 
 export function BarraSync() {
   const { online, estadoSync, mensagemSync, pendentes, avisosAbertos, sincronizar } = useApp();
@@ -16,7 +17,7 @@ export function BarraSync() {
     texto = 'Entre de novo para enviar';
   } else if (!online || estadoSync === 'sem_sinal') {
     classe = pendentes ? 'alerta' : 'neutro';
-    texto = pendentes ? `Sem sinal · ${pendentes} guardado(s) no aparelho` : 'Sem sinal · pode continuar usando';
+    texto = pendentes ? `Sem sinal · ${pendentes} ${pl(pendentes, 'registro guardado', 'registros guardados')} no aparelho` : 'Sem sinal · pode continuar usando';
   } else if (pendentes) {
     classe = 'alerta';
     texto = estadoSync === 'erro' ? `${pendentes} para enviar · erro: ${mensagemSync}` : `${pendentes} para enviar`;
@@ -31,7 +32,7 @@ export function BarraSync() {
       <span>{texto}</span>
       {avisosAbertos > 0 && (
         <Link to="/avisos" className="selo-aviso">
-          {avisosAbertos} aviso(s)
+          {avisosAbertos} {pl(avisosAbertos, 'aviso')}
         </Link>
       )}
       {online && pendentes > 0 && estadoSync !== 'sincronizando' && (

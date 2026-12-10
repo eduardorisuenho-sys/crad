@@ -20,7 +20,7 @@ export function EscolherViveiro() {
   const viveiros = useViveirosDoUsuario() ?? [];
   const navegar = useNavigate();
   return (
-    <Tela titulo="Em qual viveiro?" voltar={!!viveiroId || !viveiros.length}>
+    <Tela titulo="Em qual viveiro?" voltarPara={viveiroId ? undefined : '/'}>
       <div className="lista-grande">
         {viveiros.map((v) => (
           <button

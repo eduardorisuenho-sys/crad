@@ -2,7 +2,7 @@
 import { completarEspeciesPelaWikipedia, procurarEmTodas } from './modulos/especies/completarWikipedia';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { matrizDe, notificacaoPara, temPermissao, type MatrizPermissoes, type Notificacao, type Perfil } from '@crads/dominio';
+import { matrizDe, notificacaoPara, temPermissao, type MatrizPermissoes, type Notificacao, type Perfil, pl } from '@crads/dominio';
 import { BancoCrads } from './dados/db';
 import { Repositorio } from './dados/repositorio';
 import { idDispositivo, perfisNoViveiro, renovar, sessaoSalva, type Sessao } from './dados/sessao';
@@ -115,7 +115,7 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
       const r = await sync.sincronizar();
       tentativasRef.current = 0;
       setEstadoSync('parado');
-      setMensagemSync(r.avisos ? `${r.avisos} aviso(s) para revisar` : '');
+      setMensagemSync(r.avisos ? `${r.avisos} ${pl(r.avisos, 'aviso')} para revisar` : '');
     } catch (err) {
       if (err instanceof SemConexao) setEstadoSync('sem_sinal');
       else if (err instanceof SessaoExpirada) setEstadoSync('entrar_de_novo');

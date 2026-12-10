@@ -40,7 +40,7 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 20_000 });
   await page.goto('/relatorios');
   // o painel também termina com um resumo rápido
-  await expect(page.getByTestId('resumo-painel')).toContainText('pedido(s) de');
+  await expect(page.getByTestId('resumo-painel')).toContainText(/\d+ pedidos? de \d+/);
   await page.getByTestId('abrir-relatorio-pedidos').click();
   await expect(page.getByRole('heading', { name: 'Pedidos de mudas' })).toBeVisible();
 
@@ -55,7 +55,7 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   await expect(linhaAna).toContainText('falta registrar');
   await expect(linhaAna).toContainText(new Date().toLocaleDateString('pt-BR'));
   await expect(tabela.locator('tfoot')).toContainText('46');
-  await expect(page.getByTestId('totais-pedidos')).toContainText('2 solicitante(s)');
+  await expect(page.getByTestId('totais-pedidos')).toContainText('2 solicitantes');
 
   // gráficos e tabelas
   await expect(page.getByTestId('graficos-pedidos')).toContainText('Mudas por mês do pedido');
@@ -91,8 +91,8 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
 
   // resumo rápido no fim
   const resumo = page.getByTestId('resumo-pedidos');
-  await expect(resumo).toContainText('2 pedido(s) de 2 solicitante(s): 46 mudas pedidas e 29 entregues');
+  await expect(resumo).toContainText('2 pedidos de 2 solicitantes: 46 mudas pedidas e 29 entregues');
   await expect(resumo).toContainText('Espécie mais entregue: Árvore-do-relatório (25 mudas)');
-  await expect(resumo).toContainText('Para fazer: 1 pedido(s) aguardando análise');
+  await expect(resumo).toContainText('Para fazer: 1 pedido aguardando análise');
   expect(await resumo.evaluate((s) => s.parentElement?.lastElementChild === s || s.nextElementSibling?.tagName === 'svg')).toBe(true);
 });

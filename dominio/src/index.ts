@@ -36,3 +36,4 @@ export * from './email';
 export * from './relatorio-pedidos';
 export * from './relatorio-estoque';
 export * from './transferencia';
+export * from './plural';

@@ -1,5 +1,5 @@
 /** Planilha e PDF profissional do estoque de mudas e do que há para distribuir. */
-import { escreverXlsx, type RelatorioEstoque } from '@crads/dominio';
+import { escreverXlsx, type RelatorioEstoque, pl } from '@crads/dominio';
 import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 
 const dataBR = (d: string) => (d ? d.split('-').reverse().join('/') : '');
@@ -41,12 +41,12 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
 
   doc.secao('Números de hoje');
   doc.numeros([
-    { rotulo: 'Disponíveis para distribuir', valor: n(t.disponiveis), detalhe: `${n(t.especies_disponiveis)} espécie(s)`, destaque: true },
-    { rotulo: 'Mudas no viveiro', valor: n(t.estoque), detalhe: `${n(t.lotes)} lote(s), ${n(t.especies)} espécie(s)` },
+    { rotulo: 'Disponíveis para distribuir', valor: n(t.disponiveis), detalhe: `${n(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, destaque: true },
+    { rotulo: 'Mudas no viveiro', valor: n(t.estoque), detalhe: `${n(t.lotes)} ${pl(t.lotes, 'lote')}, ${n(t.especies)} ${pl(t.especies, 'espécie')}` },
     { rotulo: 'Prontas para ir ao campo', valor: n(t.prontas), detalhe: `${n(t.reservadas)} reservadas` },
     { rotulo: 'Em formação', valor: n(t.formacao), detalhe: `${n(t.prontas_90_dias)} prontas em 90 dias` },
-    { rotulo: 'Pedidas (aguardando análise)', valor: n(t.pedidas_analise), detalhe: `${n(t.pedidos_analise)} pedido(s)` },
-    { rotulo: 'O disponível atende', valor: t.cobertura == null ? '—' : `${n(t.cobertura)}%`, detalhe: t.falta ? `faltam ${n(t.falta)} em ${n(t.especies_em_falta)} espécie(s)` : 'dos pedidos em análise' },
+    { rotulo: 'Pedidas (aguardando análise)', valor: n(t.pedidas_analise), detalhe: `${n(t.pedidos_analise)} ${pl(t.pedidos_analise, 'pedido')}` },
+    { rotulo: 'O disponível atende', valor: t.cobertura == null ? '—' : `${n(t.cobertura)}%`, detalhe: t.falta ? `faltam ${n(t.falta)} em ${n(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise' },
   ]);
 
   const top = r.especies.filter((e) => e.estoque > 0).slice(0, 15);

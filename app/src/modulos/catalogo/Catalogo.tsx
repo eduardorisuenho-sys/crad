@@ -1,7 +1,7 @@
 /** Catálogo público: espécies com mudas prontas para doação, sem login. */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { chaveCatalogo, normalizarBusca, type ItemCatalogo, type ResumoCatalogo } from '@crads/dominio';
+import { chaveCatalogo, normalizarBusca, type ItemCatalogo, type ResumoCatalogo, pl } from '@crads/dominio';
 import { BotaoPdf } from '../../componentes/BotaoPdf';
 import { Icone } from '../../componentes/Icone';
 import { dataCarimbo } from '../../componentes/Miniatura';
@@ -118,7 +118,7 @@ export function Catalogo() {
         <p className="dica" data-testid="resumo-catalogo">
           {resumo
             ? resumo.lotes
-              ? `No servidor há ${resumo.lotes} lote(s) de mudas: ${[
+              ? `No servidor há ${resumo.lotes} ${pl(resumo.lotes, 'lote')} de mudas: ${[
                   [resumo.em_formacao, 'em formação (ainda não marcados como prontos)'],
                   [resumo.reservadas, 'com todas as mudas reservadas'],
                   [resumo.sem_entrada, 'sem a quantidade de mudas (não chegou ao servidor)'],

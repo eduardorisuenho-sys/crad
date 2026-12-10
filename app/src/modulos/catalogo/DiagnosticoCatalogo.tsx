@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { diagnosticoCatalogo, type MotivoForaDoCatalogo, type Registro } from '@crads/dominio';
+import { diagnosticoCatalogo, type MotivoForaDoCatalogo, type Registro, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { useApp } from '../../contexto';
 import { nomesEspecies } from '../coleta/dados';
@@ -59,7 +59,7 @@ export function DiagnosticoCatalogo({ noCatalogo, regras, noServidor, viveiro = 
                   // o lote e as movimentações dele vão de novo
                   let n = Number(await repo.reenviar('lote_mudas', f.lote_id));
                   for (const m of await db.colecao('movimento_estoque_mudas').where('lote_mudas_id').equals(f.lote_id).toArray()) if (!m.excluido) n += Number(await repo.reenviar('movimento_estoque_mudas', m.id));
-                  setReenviados(`${f.codigo}: ${n} registro(s) reenviados. Abra o catálogo de novo em instantes.`);
+                  setReenviados(`${f.codigo}: ${n} ${pl(n, 'registro reenviado', 'registros reenviados')}. Abra o catálogo de novo em instantes.`);
                   void sincronizar();
                 }}
               >

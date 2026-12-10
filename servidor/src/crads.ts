@@ -2273,6 +2273,39 @@ export function testarEmail(app: App, auth: RecordPB): { ok: boolean; para: stri
   return { ok: true, para };
 }
 
+/**
+ * POST /api/crads/esqueci-senha (sem login) — manda para o e-mail um link para criar uma senha nova.
+ * Responde sempre do mesmo jeito, exista ou não a conta (não revela quem tem cadastro).
+ * O link abre a página de nova senha do próprio servidor (PocketBase), no endereço por onde o pedido chegou.
+ */
+export function esqueciSenha(app: App, email: unknown, endereco: string): { ok: boolean; mensagem: string } {
+  const mensagem = 'Se este e-mail tem conta no CRAD, chega nele em alguns minutos um link para criar uma senha nova. Olhe também a pasta Spam.';
+  const alvo = String(email ?? '').trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(alvo)) throw new Error('Escreva o e-mail da sua conta.');
+  if (!mailerConfigurado(app)) throw new Error('O envio de e-mail ainda não está configurado no servidor. Peça ao gestor do CRAD para trocar a sua senha.');
+  let usuario: RecordPB | null = null;
+  try {
+    usuario = app.findAuthRecordByEmail('users', alvo);
+  } catch {
+    usuario = null;
+  }
+  if (!usuario) return { ok: true, mensagem };
+  // no máximo um e-mail a cada 2 minutos para a mesma conta (evita encher a caixa de alguém)
+  const desde = new Date(Date.now() - 2 * 60_000).toISOString().replace('T', ' ');
+  const recentes = app.findRecordsByFilter('auditoria', "colecao = 'users' && registro_id = {:id} && acao = 'pedido_nova_senha' && created > {:t}", '', 1, 0, { id: usuario.id, t: desde });
+  if (recentes.length) return { ok: true, mensagem };
+  const base = String(endereco || '').replace(/\/$/, '');
+  const token = usuario.newPasswordResetToken();
+  const link = `${base}/_/#/auth/confirm-password-reset/${token}`;
+  const nome = String(usuario.getString('name') || '').trim();
+  const texto = `${nome ? `Olá, ${nome}.` : 'Olá.'}\n\nAlguém pediu para criar uma senha nova para a sua conta no app CRAD.\nPara criar a senha nova, abra este link (vale por 30 minutos):\n${link}\n\nSe não foi você, não precisa fazer nada: a sua senha continua a mesma.`;
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const html = `<p>${esc(nome ? `Olá, ${nome}.` : 'Olá.')}</p><p>Alguém pediu para criar uma senha nova para a sua conta no app CRAD.</p><p><a href="${esc(link)}" style="display:inline-block;padding:12px 20px;background:#48672f;color:#fff;border-radius:8px;text-decoration:none">Criar senha nova</a></p><p>O link vale por 30 minutos.</p><p>Se não foi você, não precisa fazer nada: a sua senha continua a mesma.</p>`;
+  mandarEmail(app, alvo, { assunto: 'CRAD: criar uma senha nova', html, texto }, null);
+  auditar(app, { colecao: 'users', registro_id: usuario.id, acao: 'pedido_nova_senha', antes: null, depois: null, usuario_id: usuario.id });
+  return { ok: true, mensagem };
+}
+
 // ---------------------------------------------------------------------------
 // e-mail da retirada, na ficha do pedido (equipe): ver como está e mandar agora
 

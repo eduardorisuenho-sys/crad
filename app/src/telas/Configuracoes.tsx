@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
-import { codigosRestantes } from '@crads/dominio';
+import { codigosRestantes, pl } from '@crads/dominio';
 import { AjusteAvisos } from '../componentes/AjusteAvisos';
 import { EditarAssinatura } from '../componentes/EditarAssinatura';
 import { EditarLogomarca } from '../componentes/EditarLogomarca';
@@ -43,7 +43,7 @@ export function Configuracoes() {
   }
 
   async function aoSair() {
-    if (pendentes && !confirm(`Há ${pendentes} item(ns) ainda não enviados. Eles continuam guardados neste aparelho. Sair mesmo assim?`)) return;
+    if (pendentes && !confirm(`Há ${pendentes} ${pl(pendentes, 'item ainda não enviado', 'itens ainda não enviados')}. ${pl(pendentes, 'Ele continua guardado', 'Eles continuam guardados')} neste aparelho. Sair mesmo assim?`)) return;
     if (sessao) await sairDosAvisos(sessao.servidor, sessao.token);
     await sair(db);
     definirSessao(null);
@@ -54,7 +54,7 @@ export function Configuracoes() {
     <Tela titulo="Ajustes">
       {avisosAbertos > 0 && (
         <Link to="/avisos" className="botao-grande aviso-pendente" data-testid="abrir-avisos">
-          <Icone nome="aviso" /> Resolver {avisosAbertos} aviso(s) da sincronização
+          <Icone nome="aviso" /> Resolver {avisosAbertos} {pl(avisosAbertos, 'aviso')} da sincronização
         </Link>
       )}
       {sessao?.gestorGeral && <EditarLogomarca />}

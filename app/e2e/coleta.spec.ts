@@ -97,7 +97,7 @@ test('coletor registra coleta sem internet; a coleta vira lote sozinha; viveiris
   await expect(page.getByTestId('saldo')).toHaveText('800 g');
   await expect(page.getByTestId('pesar-sementes')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mudar de lugar' })).toHaveCount(0);
-  await expect(page.getByTestId('etiqueta')).toContainText('1 árvore(s)');
+  await expect(page.getByTestId('etiqueta')).toContainText('1 árvore');
 
   // teste de germinação tira do saldo; descarte maior que o saldo é bloqueado
   await page.getByRole('button', { name: 'Teste de germinação' }).click();
