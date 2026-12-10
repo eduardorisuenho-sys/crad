@@ -73,12 +73,13 @@ describe('estoque de mudas e o que há para distribuir', () => {
   it('resumo atual em frases', () => {
     expect(r.resumo).toEqual([
       'Hoje (30/11/2026) há 285 mudas no viveiro, em 5 lotes de 3 espécies: 145 prontas para ir ao campo e 140 em formação.',
-      'Disponível para distribuir agora: 125 mudas de 2 espécies (20 já reservadas para 1 pedido aprovado aguardando a retirada).',
-      'Mais disponíveis: Ipê-amarelo (110), Baru (15).',
-      'Pedidos aguardando análise: 2, somando 105 mudas. O disponível atende 90,5% deles.',
+      'No catálogo agora (livres para pedir): 125 mudas de 2 espécies.',
+      'Reservadas para pedidos aprovados: 20 mudas de 1 pedido aguardando a retirada. Elas já saíram do catálogo.',
+      'Mais mudas no catálogo: Ipê-amarelo (110), Baru (15).',
+      'Pedidos aguardando análise: 2, somando 105 mudas. O que está no catálogo atende 90,5% deles.',
       'Faltam 10 mudas em 1 espécie para atender os pedidos em análise: Baru (faltam 10).',
       'Nos próximos 90 dias ficam prontas 60 mudas; o próximo lote é LM-3 (Ipê-amarelo, 60 mudas) em 01/02/2027.',
-      'Por viveiro: CRAD PALMAS 85 disponíveis; CRAD GURUPI 40 disponíveis.',
+      'Por viveiro: CRAD PALMAS 85 no catálogo; CRAD GURUPI 40 no catálogo.',
     ]);
     expect(relatorioEstoque({ ...d, lotesMudas: [], doacaoItens: [] }).resumo).toEqual(['Nenhuma muda no viveiro com estes filtros.']);
   });

@@ -100,6 +100,21 @@ describe.skipIf(!temPocketBase)('doação: análise com reservas no servidor', (
     expect(r.dados.doacao.situacao).toBe('negada');
   });
 
+  it('aprovado sai do catálogo na hora; se a pessoa cancela, as mudas reservadas voltam na hora', async () => {
+    expect(await catalogo()).toBe(90);
+    const p = await novoPedido(20);
+    // pedido só enviado (em análise) ainda não reserva
+    expect(await catalogo()).toBe(90);
+    expect((await chamar(s, gestor.token, 'POST', `/api/crads/doacao/${p.doacao}/analisar`, { itens: [{ item_id: p.item, qtd_aprovada: 20 }] })).status).toBe(200);
+    expect(await catalogo()).toBe(70);
+    const atual = (await chamar(s, s.admin, 'GET', `/api/collections/doacao/records/${p.doacao}`)).dados;
+    const r = await enviar(solicitante.token, [op({ colecao: 'doacao', registro_id: p.doacao, tipo: 'alterar', base_versao: atual.versao, base: { situacao: atual.situacao }, dados: { situacao: 'cancelada' } })]);
+    expect(r.dados.resultados[0].status, JSON.stringify(r.dados)).toBe('aplicada');
+    expect(await catalogo()).toBe(90);
+    const reservas = (await chamar(s, s.admin, 'GET', `/api/collections/reserva/records?perPage=200`)).dados.items.filter((x: { situacao: string }) => x.situacao === 'cancelada');
+    expect(reservas.length).toBeGreaterThan(0);
+  });
+
   it('prazo vencido: a reserva expira e as mudas voltam ao catálogo', async () => {
     const r = await chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje: '2099-01-01' });
     expect(r.dados).toEqual({ reservas: 2, pedidos: 1, lotes: 0 });

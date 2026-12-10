@@ -44,18 +44,19 @@ export function RelatorioEstoque() {
   }
 
   const cartoes: [string, string, string, boolean?][] = [
-    ['Disponíveis para distribuir', mostrarNumero(t.disponiveis), `${mostrarNumero(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, true],
+    ['No catálogo (livres para pedir)', mostrarNumero(t.disponiveis), `${mostrarNumero(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, true],
+    ['Reservadas (pedidos aprovados)', mostrarNumero(t.reservadas), `${mostrarNumero(t.pedidos_aprovados)} ${pl(t.pedidos_aprovados, 'pedido aguardando', 'pedidos aguardando')} a retirada · fora do catálogo`],
     ['Mudas no viveiro', mostrarNumero(t.estoque), `${mostrarNumero(t.lotes)} ${pl(t.lotes, 'lote')}, ${mostrarNumero(t.especies)} ${pl(t.especies, 'espécie')}`],
-    ['Prontas para ir ao campo', mostrarNumero(t.prontas), `${mostrarNumero(t.reservadas)} reservadas`],
+    ['Prontas para ir ao campo', mostrarNumero(t.prontas), `${mostrarNumero(t.disponiveis)} no catálogo + ${mostrarNumero(t.reservadas)} reservadas`],
     ['Em formação', mostrarNumero(t.formacao), `${mostrarNumero(t.prontas_90_dias)} prontas em 90 dias`],
     ['Pedidas (aguardando análise)', mostrarNumero(t.pedidas_analise), `${mostrarNumero(t.pedidos_analise)} ${pl(t.pedidos_analise, 'pedido')}`],
-    ['O disponível atende', t.cobertura == null ? '—' : `${mostrarNumero(t.cobertura)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise'],
+    ['O catálogo atende', t.cobertura == null ? '—' : `${mostrarNumero(t.cobertura)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise'],
   ];
   const lotes = todosLotes ? r.lotes : r.lotes.slice(0, 30);
 
   return (
     <Tela titulo="Estoque e disponibilidade">
-      <p className="dica">Quantas mudas há no viveiro, quantas estão prontas, reservadas ou em formação, e quanto dá para distribuir agora, comparado com os pedidos que aguardam análise. Situação em {dataBR(r.hoje)}.</p>
+      <p className="dica">Quantas mudas há no viveiro, quantas estão no catálogo (livres para pedir), quantas estão reservadas para pedidos aprovados (já fora do catálogo) e quantas estão em formação, comparado com os pedidos que aguardam análise. Situação em {dataBR(r.hoje)}.</p>
 
       <section className="cartao" data-testid="filtros-estoque">
         <h2>Filtros</h2>
@@ -95,8 +96,8 @@ export function RelatorioEstoque() {
 
       <section className="cartao graficos-pedidos" data-testid="graficos-estoque">
         <BarrasMulti
-          titulo="Mudas no viveiro por espécie (as 15 com mais disponíveis)"
-          series={['Disponíveis', 'Reservadas', 'Em formação']}
+          titulo="Mudas no viveiro por espécie (as 15 com mais mudas no catálogo)"
+          series={['No catálogo', 'Reservadas', 'Em formação']}
           empilhado
           itens={r.especies
             .filter((e) => e.estoque > 0)
@@ -104,8 +105,8 @@ export function RelatorioEstoque() {
             .map((e) => ({ rotulo: e.especie, valores: [e.disponiveis, e.reservadas, e.formacao] }))}
         />
         <BarrasMulti
-          titulo="Pedidas (aguardando análise) × disponíveis"
-          series={['Disponíveis', 'Pedidas']}
+          titulo="Pedidas (aguardando análise) × no catálogo"
+          series={['No catálogo', 'Pedidas']}
           itens={r.especies
             .filter((e) => e.pedidas_analise > 0)
             .sort((a, b) => b.pedidas_analise - a.pedidas_analise)
@@ -113,7 +114,7 @@ export function RelatorioEstoque() {
             .map((e) => ({ rotulo: e.especie, valores: [e.disponiveis, e.pedidas_analise] }))}
         />
         {r.porViveiro.length > 1 && (
-          <BarrasMulti titulo="Por viveiro" series={['Disponíveis', 'Reservadas', 'Em formação']} empilhado itens={r.porViveiro.map((v) => ({ rotulo: v.viveiro, valores: [v.disponiveis, v.reservadas, v.formacao] }))} />
+          <BarrasMulti titulo="Por viveiro" series={['No catálogo', 'Reservadas', 'Em formação']} empilhado itens={r.porViveiro.map((v) => ({ rotulo: v.viveiro, valores: [v.disponiveis, v.reservadas, v.formacao] }))} />
         )}
       </section>
 
@@ -129,7 +130,7 @@ export function RelatorioEstoque() {
                 <th>No viveiro</th>
                 <th>Prontas</th>
                 <th>Reservadas</th>
-                <th>Disponíveis</th>
+                <th>No catálogo</th>
                 <th>Em formação</th>
                 <th>Próxima pronta</th>
                 <th>Pedidas (análise)</th>
@@ -200,7 +201,7 @@ export function RelatorioEstoque() {
                   <th>No viveiro</th>
                   <th>Prontas</th>
                   <th>Reservadas</th>
-                  <th>Disponíveis</th>
+                  <th>No catálogo</th>
                   <th>Em formação</th>
                   <th>Pedidas (análise)</th>
                 </tr>
@@ -258,7 +259,7 @@ export function RelatorioEstoque() {
                 <th className="texto">Fase</th>
                 <th>Mudas</th>
                 <th>Reservadas</th>
-                <th>Disponíveis</th>
+                <th>No catálogo</th>
                 <th>Fica pronto</th>
               </tr>
             </thead>

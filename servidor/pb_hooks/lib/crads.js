@@ -73,6 +73,7 @@ __export(crads_exports, {
   fotoMudaPublica: () => fotoMudaPublica,
   inscreverPush: () => inscreverPush,
   liberarLotesProntos: () => liberarLotesProntos,
+  liberarReservasDoPedido: () => liberarReservasDoPedido,
   lixeira: () => lixeira,
   lixeiraApagar: () => lixeiraApagar,
   lixeiraRestaurar: () => lixeiraRestaurar,
@@ -2217,6 +2218,9 @@ function enviar(app, auth, corpo) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
           if (op.colecao === "retirada" && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
+          if (op.colecao === "doacao" && d2.resultado.status === "aplicada" && ["cancelada", "negada"].includes(String(d2.resultado.registro.situacao))) {
+            liberarReservasDoPedido(tx, op.registro_id, ctx.id, String(d2.resultado.registro.situacao));
+          }
         }
         if (d2.auditoria) {
           auditar(tx, {
@@ -2963,6 +2967,19 @@ function analisarDoacao(app, auth, id, corpo) {
     };
   });
   return resultado2;
+}
+function liberarReservasDoPedido(app, doacaoId, usuarioId, motivo) {
+  const itens = new Set(app.findRecordsByFilter("doacao_item", "doacao_id = {:d}", "", 0, 0, { d: doacaoId }).map((i) => i.id));
+  if (!itens.size) return 0;
+  const ativas = app.findRecordsByFilter("reserva", "situacao = 'ativa' && excluido = false", "", 0, 0).map((r2) => paraObjeto(colecao("reserva"), r2));
+  let n2 = 0;
+  for (const r2 of ativas) {
+    if (!itens.has(String(r2.doacao_item_id))) continue;
+    gravar(app, colecao("reserva"), __spreadProps(__spreadValues({}, r2), { situacao: "cancelada", versao: Number(r2.versao) + 1 }));
+    auditar(app, { colecao: "reserva", registro_id: r2.id, acao: "liberar", antes: { situacao: "ativa" }, depois: { situacao: "cancelada", pedido: motivo }, usuario_id: usuarioId });
+    n2++;
+  }
+  return n2;
 }
 function expirarPrazos(app, hoje = hojeISO()) {
   let reservas = 0;

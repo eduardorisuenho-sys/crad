@@ -348,6 +348,10 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
           // retirada registrada: o e-mail para quem pediu entra na fila (sai quando o termo em PDF chegar)
           // (também quando a retirada é completada ou refeita: o registro já existia)
           if (op.colecao === 'retirada' && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
+          // pedido cancelado (ou negado): as mudas reservadas voltam ao catálogo na hora
+          if (op.colecao === 'doacao' && d.resultado.status === 'aplicada' && ['cancelada', 'negada'].includes(String((d.resultado.registro as Registro).situacao))) {
+            liberarReservasDoPedido(tx, op.registro_id, ctx.id, String((d.resultado.registro as Registro).situacao));
+          }
         }
         if (d.auditoria) {
           auditar(tx, {
@@ -1253,6 +1257,21 @@ export function analisarDoacao(
     };
   });
   return resultado;
+}
+
+/** Cancela as reservas ativas de um pedido (cancelado ou recusado): as mudas voltam ao catálogo. */
+export function liberarReservasDoPedido(app: App, doacaoId: string, usuarioId: string, motivo: string): number {
+  const itens = new Set(app.findRecordsByFilter('doacao_item', 'doacao_id = {:d}', '', 0, 0, { d: doacaoId }).map((i: RecordPB) => i.id));
+  if (!itens.size) return 0;
+  const ativas = app.findRecordsByFilter('reserva', "situacao = 'ativa' && excluido = false", '', 0, 0).map((r: RecordPB) => paraObjeto(colecao('reserva'), r));
+  let n = 0;
+  for (const r of ativas) {
+    if (!itens.has(String(r.doacao_item_id))) continue;
+    gravar(app, colecao('reserva'), { ...r, situacao: 'cancelada', versao: Number(r.versao) + 1 });
+    auditar(app, { colecao: 'reserva', registro_id: r.id, acao: 'liberar', antes: { situacao: 'ativa' }, depois: { situacao: 'cancelada', pedido: motivo }, usuario_id: usuarioId });
+    n++;
+  }
+  return n;
 }
 
 /** Reservas e pedidos com prazo vencido (roda todo dia e pode ser chamada à mão). */

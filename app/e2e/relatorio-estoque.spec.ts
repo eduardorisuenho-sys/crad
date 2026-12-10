@@ -46,17 +46,21 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
 
   const linha = page.getByTestId('tabela-estoque').locator('tbody tr');
   await expect(linha).toHaveCount(1);
-  // espécie, lotes, no viveiro, prontas, reservadas, disponíveis, em formação, próxima pronta, pedidas, sobra/falta
+  // espécie, lotes, no viveiro, prontas, reservadas, no catálogo, em formação, próxima pronta, pedidas, sobra/falta
   await expect(linha.locator('td')).toHaveText(['Árvore-do-estoque-contado Estocaria contada', '2', '170', '120', '30', '90', '50', daquiA2Meses.split('-').reverse().join('/'), '140', 'faltam 50']);
   const totais = page.getByTestId('totais-estoque');
-  await expect(totais.locator('li', { hasText: 'Disponíveis para distribuir' }).locator('strong')).toHaveText('90');
-  await expect(totais.locator('li', { hasText: 'O disponível atende' }).locator('strong')).toHaveText('64,3%');
+  await expect(totais.locator('li', { hasText: 'No catálogo (livres para pedir)' }).locator('strong')).toHaveText('90');
+  await expect(totais.locator('li', { hasText: 'Reservadas (pedidos aprovados)' }).locator('strong')).toHaveText('30');
+  await expect(totais.locator('li', { hasText: 'Reservadas (pedidos aprovados)' })).toContainText('1 pedido aguardando a retirada · fora do catálogo');
+  await expect(totais.locator('li', { hasText: 'Prontas para ir ao campo' })).toContainText('90 no catálogo + 30 reservadas');
+  await expect(totais.locator('li', { hasText: 'O catálogo atende' }).locator('strong')).toHaveText('64,3%');
   await expect(page.getByTestId('graficos-estoque')).toContainText('Árvore-do-estoque-contado');
   await expect(page.getByTestId('proximos-prontos')).toContainText('LM-2026-I-962');
 
   // resumo atual no fim
   const resumo = page.getByTestId('resumo-estoque');
-  await expect(resumo).toContainText('Disponível para distribuir agora: 90 mudas de 1 espécie (30 já reservadas para 1 pedido aprovado aguardando a retirada).');
+  await expect(resumo).toContainText('No catálogo agora (livres para pedir): 90 mudas de 1 espécie.');
+  await expect(resumo).toContainText('Reservadas para pedidos aprovados: 30 mudas de 1 pedido aguardando a retirada. Elas já saíram do catálogo.');
   await expect(resumo).toContainText('Faltam 50 mudas em 1 espécie para atender os pedidos em análise: Árvore-do-estoque-contado (faltam 50).');
 
   // PDF e planilha

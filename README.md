@@ -142,6 +142,19 @@ Sementes sem matriz cadastrada:
   A coleta vira um lote de sementes sozinha, como as outras, e não conta
   como matriz na diversidade.
 
+Reserva e catálogo:
+
+- Ao **aprovar** o pedido, o servidor reserva as mudas na hora (dos lotes mais
+  antigos primeiro). As reservadas **saem do catálogo** no mesmo instante e
+  ficam guardadas para quem pediu; o catálogo mostra só as mudas livres.
+- Pedido só enviado (em análise) ainda não reserva nada.
+- As reservadas **voltam ao catálogo** quando: o pedido é **cancelado** (na
+  hora), o prazo de retirada **vence**, ou na retirada sobra o que não foi
+  levado.
+- No relatório **Estoque e disponibilidade**: "No catálogo (livres para
+  pedir)", "Reservadas (pedidos aprovados)" com quantos pedidos aguardam a
+  retirada, e "Prontas para ir ao campo" = no catálogo + reservadas.
+
 Doação: combinar a retirada e baixa no estoque:
 
 - Depois da aprovação, o pedido mostra **Combinar a retirada**:

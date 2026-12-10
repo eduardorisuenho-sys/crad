@@ -11,18 +11,18 @@ export function abasEstoque(r: RelatorioEstoque, recorte: string) {
     {
       nome: 'Por espécie',
       linhas: [
-        ['Espécie', 'Nome científico', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas (pedidos aprovados)', 'Disponíveis para distribuir', 'Em formação', 'Ficam prontas em 90 dias', 'Próximo lote pronto', 'Pedidas (aguardando análise)', 'Pedidos em análise', 'Aprovadas a retirar', 'Sobra (+) ou falta (−) após os pedidos'],
+        ['Espécie', 'Nome científico', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas (pedidos aprovados)', 'No catálogo (livres para pedir)', 'Em formação', 'Ficam prontas em 90 dias', 'Próximo lote pronto', 'Pedidas (aguardando análise)', 'Pedidos em análise', 'Aprovadas a retirar', 'Sobra (+) ou falta (−) após os pedidos'],
         ...r.especies.map((e) => [e.especie, e.cientifico, e.lotes, e.estoque, e.prontas, e.reservadas, e.disponiveis, e.formacao, e.prontas_90_dias, dataBR(e.proxima), e.pedidas_analise, e.pedidos_analise, e.aprovadas_retirada, e.saldo_apos_pedidos]),
         ['Total', '', r.totais.lotes, r.totais.estoque, r.totais.prontas, r.totais.reservadas, r.totais.disponiveis, r.totais.formacao, r.totais.prontas_90_dias, '', r.totais.pedidas_analise, r.totais.pedidos_analise, r.totais.aprovadas_retirada, r.totais.disponiveis - r.totais.pedidas_analise],
       ],
     },
     {
       nome: 'Por viveiro',
-      linhas: [['Viveiro', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas', 'Disponíveis', 'Em formação', 'Pedidas (aguardando análise)'], ...r.porViveiro.map((v) => [v.viveiro, v.lotes, v.estoque, v.prontas, v.reservadas, v.disponiveis, v.formacao, v.pedidas_analise])],
+      linhas: [['Viveiro', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas', 'No catálogo', 'Em formação', 'Pedidas (aguardando análise)'], ...r.porViveiro.map((v) => [v.viveiro, v.lotes, v.estoque, v.prontas, v.reservadas, v.disponiveis, v.formacao, v.pedidas_analise])],
     },
     {
       nome: 'Lotes',
-      linhas: [['Lote', 'Espécie', 'Viveiro', 'Fase', 'Origem', 'Canteiro', 'Mudas no lote', 'Reservadas', 'Disponíveis', 'Fica pronto em', 'Data'], ...r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.origem, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em), l.pronta_em ? (l.data_marcada ? 'marcada (entra sozinho)' : 'prevista pela espécie') : ''])],
+      linhas: [['Lote', 'Espécie', 'Viveiro', 'Fase', 'Origem', 'Canteiro', 'Mudas no lote', 'Reservadas', 'No catálogo', 'Fica pronto em', 'Data'], ...r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.origem, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em), l.pronta_em ? (l.data_marcada ? 'marcada (entra sozinho)' : 'prevista pela espécie') : ''])],
     },
     {
       nome: 'Próximos a ficar prontos',
@@ -41,20 +41,21 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
 
   doc.secao('Números de hoje');
   doc.numeros([
-    { rotulo: 'Disponíveis para distribuir', valor: n(t.disponiveis), detalhe: `${n(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, destaque: true },
+    { rotulo: 'No catálogo (livres para pedir)', valor: n(t.disponiveis), detalhe: `${n(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, destaque: true },
+    { rotulo: 'Reservadas (pedidos aprovados)', valor: n(t.reservadas), detalhe: `${n(t.pedidos_aprovados)} ${pl(t.pedidos_aprovados, 'pedido aguardando', 'pedidos aguardando')} a retirada · fora do catálogo` },
     { rotulo: 'Mudas no viveiro', valor: n(t.estoque), detalhe: `${n(t.lotes)} ${pl(t.lotes, 'lote')}, ${n(t.especies)} ${pl(t.especies, 'espécie')}` },
-    { rotulo: 'Prontas para ir ao campo', valor: n(t.prontas), detalhe: `${n(t.reservadas)} reservadas` },
+    { rotulo: 'Prontas para ir ao campo', valor: n(t.prontas), detalhe: `${n(t.disponiveis)} no catálogo + ${n(t.reservadas)} reservadas` },
     { rotulo: 'Em formação', valor: n(t.formacao), detalhe: `${n(t.prontas_90_dias)} prontas em 90 dias` },
     { rotulo: 'Pedidas (aguardando análise)', valor: n(t.pedidas_analise), detalhe: `${n(t.pedidos_analise)} ${pl(t.pedidos_analise, 'pedido')}` },
-    { rotulo: 'O disponível atende', valor: t.cobertura == null ? '—' : `${n(t.cobertura)}%`, detalhe: t.falta ? `faltam ${n(t.falta)} em ${n(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise' },
+    { rotulo: 'O catálogo atende', valor: t.cobertura == null ? '—' : `${n(t.cobertura)}%`, detalhe: t.falta ? `faltam ${n(t.falta)} em ${n(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise' },
   ]);
 
   const top = r.especies.filter((e) => e.estoque > 0).slice(0, 15);
-  doc.secao('Mudas no viveiro por espécie', 'Cada barra soma as mudas da espécie: disponíveis para distribuir, já reservadas para pedidos aprovados e ainda em formação (as 15 com mais mudas disponíveis).');
+  doc.secao('Mudas no viveiro por espécie', 'Cada barra soma as mudas da espécie: no catálogo (livres para pedir), já reservadas para pedidos aprovados (fora do catálogo) e ainda em formação (as 15 com mais mudas disponíveis).');
   doc.barras({
-    titulo: 'Mudas no viveiro (disponíveis + reservadas + em formação)',
+    titulo: 'Mudas no viveiro (no catálogo + reservadas + em formação)',
     series: [
-      { nome: 'Disponíveis', cor: CORES.verde },
+      { nome: 'No catálogo', cor: CORES.verde },
       { nome: 'Reservadas', cor: CORES.azul },
       { nome: 'Em formação', cor: CORES.formacao },
     ],
@@ -66,10 +67,10 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
   if (procura.length) {
     doc.secao('Pedidos em análise × disponível', 'Para cada espécie pedida: quanto foi pedido nos pedidos aguardando análise e quanto há disponível hoje.');
     doc.barras({
-      titulo: 'Pedidas (aguardando análise) e disponíveis',
+      titulo: 'Pedidas (aguardando análise) e no catálogo',
       series: [
         { nome: 'Pedidas', cor: CORES.azul },
-        { nome: 'Disponíveis', cor: CORES.verde },
+        { nome: 'No catálogo', cor: CORES.verde },
       ],
       itens: procura.map((e) => ({ rotulo: e.especie, valores: [e.pedidas_analise, e.disponiveis] })),
     });
@@ -83,7 +84,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
       { titulo: 'No viveiro', largura: 20, direita: true },
       { titulo: 'Prontas', largura: 18, direita: true },
       { titulo: 'Reservadas', largura: 20, direita: true },
-      { titulo: 'Disponíveis', largura: 21, direita: true },
+      { titulo: 'No catálogo', largura: 21, direita: true },
       { titulo: 'Em formação', largura: 21, direita: true },
       { titulo: 'Próxima pronta', largura: 22, direita: true },
       { titulo: 'Pedidas (análise)', largura: 25, direita: true },
@@ -102,7 +103,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
         { titulo: 'No viveiro', largura: 24, direita: true },
         { titulo: 'Prontas', largura: 22, direita: true },
         { titulo: 'Reservadas', largura: 22, direita: true },
-        { titulo: 'Disponíveis', largura: 24, direita: true },
+        { titulo: 'No catálogo', largura: 24, direita: true },
         { titulo: 'Em formação', largura: 24, direita: true },
         { titulo: 'Pedidas (análise)', largura: 28, direita: true },
       ],
@@ -135,7 +136,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
       { titulo: 'Canteiro', largura: 22 },
       { titulo: 'Mudas', largura: 16, direita: true },
       { titulo: 'Reservadas', largura: 20, direita: true },
-      { titulo: 'Disponíveis', largura: 21, direita: true },
+      { titulo: 'No catálogo', largura: 21, direita: true },
       { titulo: 'Fica pronto', largura: 20, direita: true },
     ],
     r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em)]),
