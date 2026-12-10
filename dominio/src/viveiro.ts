@@ -61,6 +61,17 @@ export function bloqueioMudancaFase(atual: string | null | undefined, nova: stri
   return null;
 }
 
+/**
+ * Alertas de um lote de mudas, em palavras (vão como selo na lista do viveiro):
+ * germinação abaixo do mínimo e perdas acima do limite (sobre as mudas que entraram).
+ */
+export function alertasLoteMudas(l: { taxa: number | null; perdas: number; entradas: number }, lim: { germinacaoMinimaPct: number; perdasAlertaPct: number }): string[] {
+  const out: string[] = [];
+  if (l.taxa !== null && l.taxa < lim.germinacaoMinimaPct) out.push(`germinação baixa: ${Math.round(l.taxa)}%`);
+  if (l.entradas > 0 && (l.perdas / l.entradas) * 100 > lim.perdasAlertaPct) out.push(`muitas perdas: ${Math.round((l.perdas / l.entradas) * 100)}%`);
+  return out;
+}
+
 /** Perda ou saída não pode passar do saldo. */
 export function bloqueioSaidaMudas(saldo: number, quantidade: number): string | null {
   if (!Number.isInteger(quantidade) || quantidade <= 0) return 'Informe um número inteiro de mudas.';

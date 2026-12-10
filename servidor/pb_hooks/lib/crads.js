@@ -79,12 +79,14 @@ __export(crads_exports, {
   loteAutomatico: () => loteAutomatico,
   lotesAutomaticosPendentes: () => lotesAutomaticosPendentes,
   minhaAssinatura: () => minhaAssinatura,
+  paiAusente: () => paiAusente,
   paraObjeto: () => paraObjeto,
   pendenciasPlantio: () => pendenciasPlantio,
   rastreioPublico: () => rastreioPublico,
   receber: () => receber,
   receberArquivo: () => receberArquivo,
   reservarFaixas: () => reservarFaixas,
+  saidaAcimaDoSaldo: () => saidaAcimaDoSaldo,
   sairPush: () => sairPush,
   semearManuais: () => semearManuais,
   testarEmail: () => testarEmail,
@@ -1194,6 +1196,12 @@ function saldoSementes(movimentos) {
   }
   return { g: Math.max(0, Math.round(g * 100) / 100), unid: contado ? Math.max(0, Math.round(unid)) : 0 };
 }
+function bloqueioSaida(saldo, saida) {
+  var _a, _b;
+  if (((_a = saida.g) != null ? _a : 0) > saldo.g + 1e-9) return `S\xF3 h\xE1 ${saldo.g} g neste lote.`;
+  if (saldo.unid > 0 && ((_b = saida.unid) != null ? _b : 0) > saldo.unid) return `S\xF3 h\xE1 ${saldo.unid} sementes neste lote.`;
+  return null;
+}
 function emGramas(quantidade, unidade) {
   if (quantidade === null || quantidade === void 0) return null;
   if (unidade === "g") return quantidade;
@@ -2136,7 +2144,7 @@ function enviar(app, auth, corpo) {
     let res = null;
     try {
       app.runInTransaction((tx) => {
-        var _a2, _b2, _c, _d, _e, _f, _g;
+        var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
         try {
           const feita = tx.findFirstRecordByFilter("sync_op", "op_id = {:o}", {
             o: op.op_id
@@ -2195,6 +2203,13 @@ function enviar(app, auth, corpo) {
           dispositivo_id: dispositivo || op.dispositivo_id
         });
         const d2 = resolverOperacao(opSegura, atual, ctx, porta(tx, dispositivo));
+        if (col && d2.gravar && op.tipo === "criar" && !atual) {
+          const motivo = (_j = paiAusente(tx, op.colecao, (_h = op.dados) != null ? _h : {})) != null ? _j : saidaAcimaDoSaldo(tx, op.colecao, (_i = op.dados) != null ? _i : {});
+          if (motivo) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: "rejeitada", motivo };
+            return;
+          }
+        }
         if (col && d2.gravar) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
@@ -3367,6 +3382,38 @@ function semearManuais(app, pasta, arquivoDe) {
   return n2;
 }
 var soDigitos = (v) => String(v != null ? v : "").replace(/\D/g, "");
+var NOME_DO_PAI = { lote_mudas: "lote de mudas", lote_sementes: "lote de sementes", doacao: "pedido", matriz: "\xE1rvore", coleta: "coleta", plantio: "plantio", especie: "esp\xE9cie", viveiro: "viveiro", pessoa: "pessoa" };
+function paiAusente(app, nomeColecao, dados) {
+  var _a, _b;
+  if (!existeColecao(nomeColecao) || colecao(nomeColecao).natureza !== "evento") return null;
+  for (const c of colecao(nomeColecao).campos) {
+    if (c.tipo !== "ref" || !c.obrigatorio || !c.ref || c.ref === "especie" || !existeColecao(c.ref)) continue;
+    const id = String((_a = dados[c.nome]) != null ? _a : "");
+    if (id && !buscar(app, c.ref, id)) return `N\xE3o foi registrado porque o ${(_b = NOME_DO_PAI[c.ref]) != null ? _b : "cadastro"} de origem n\xE3o est\xE1 no servidor (foi recusado ou apagado). Confira e registre de novo.`;
+  }
+  return null;
+}
+function saidaAcimaDoSaldo(app, nomeColecao, dados) {
+  var _a, _b, _c, _d, _e;
+  const doLote = (col, campo, id) => app.findRecordsByFilter(col, `${campo} = {:l} && excluido = false`, "", 0, 0, { l: id }).map((r2) => paraObjeto(colecao(col), r2));
+  if (nomeColecao === "movimento_estoque_mudas" && dados.tipo === "perda") {
+    const id = String((_a = dados.lote_mudas_id) != null ? _a : "");
+    const lote = buscar(app, "lote_mudas", id);
+    if (!lote) return null;
+    const saldo = saldoMudas(doLote("movimento_estoque_mudas", "lote_mudas_id", id));
+    const q = Math.abs(Number((_b = dados.quantidade) != null ? _b : 0));
+    if (q > saldo)
+      return `A perda de ${numBR(q)} mudas no lote ${lote.getString("codigo")} n\xE3o foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa j\xE1 registrou uma sa\xEDda). Confira o lote e registre de novo.`;
+  }
+  if (nomeColecao === "movimento_sementes" && (dados.tipo === "descarte" || dados.tipo === "teste")) {
+    const id = String((_c = dados.lote_sementes_id) != null ? _c : "");
+    const lote = buscar(app, "lote_sementes", id);
+    if (!lote) return null;
+    const b2 = bloqueioSaida(saldoSementes(doLote("movimento_sementes", "lote_sementes_id", id)), { g: Math.abs(Number((_d = dados.quantidade_g) != null ? _d : 0)), unid: Math.abs(Number((_e = dados.quantidade_unid) != null ? _e : 0)) });
+    if (b2) return `O ${dados.tipo === "teste" ? "teste" : "descarte"} no lote ${lote.getString("codigo")} n\xE3o foi registrado: ${b2} (outra pessoa j\xE1 usou estas sementes). Confira o lote e registre de novo.`;
+  }
+  return null;
+}
 function acimaDoEstoque(app, viveiroId, itens) {
   var _a, _b;
   const doViveiro = (n2) => todos(app, n2).filter((r2) => r2.viveiro_id === viveiroId);

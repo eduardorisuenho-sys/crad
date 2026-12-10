@@ -3,7 +3,7 @@ import { BotaoTransferencias } from '../transferencias/BotaoTransferencias';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { atrasado, dataPrevistaPronta, taxaGerminacao } from '@crads/dominio';
+import { alertasLoteMudas, atrasado, dataPrevistaPronta, parametro, taxaGerminacao } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { escolherFoto, FotoDaLista, PARTES_MUDAS, useFotosDe } from '../../componentes/FotoDaLista';
 import { Tela } from '../../componentes/Tela';
@@ -14,6 +14,7 @@ import { mostrarNumero } from '../../plataforma/numero';
 
 export function InicioViveiro() {
   const { repo, db, viveiroId, pode } = useApp();
+  const parametrosViveiro = useLiveQuery(() => db.colecao('parametro').toArray(), [db]);
   // '' = todas; 'pronta' = prontas; 'formacao' = ainda crescendo; 'semeadas' = semeadas, esperando germinar
   const [fase, setFase] = useState<'' | 'pronta' | 'formacao' | 'semeadas'>('');
   const lotes = useLiveQuery(() => lotesDeMudas(repo), [repo, viveiroId]) ?? [];
@@ -40,6 +41,8 @@ export function InicioViveiro() {
   const fotos = useFotosDe(ativos.map((l) => l.lote.id));
   const lotesDaEspecie = (especie: unknown) => ativos.filter((l) => l.lote.especie_id === especie).map((l) => l.lote.id);
 
+  // limites dos alertas (Ajustes do gestor)
+  const limites = { germinacaoMinimaPct: parametro<number>(parametrosViveiro ?? [], 'germinacao_minima_pct', viveiroId ?? undefined), perdasAlertaPct: parametro<number>(parametrosViveiro ?? [], 'perdas_alerta_pct', viveiroId ?? undefined) };
   return (
     <Tela titulo="Viveiro">
       {/* a ação do dia a dia primeiro (verde); as de vez em quando depois; o manual por último */}
@@ -91,7 +94,7 @@ export function InicioViveiro() {
         )}
       </div>
       <ul className="lista">
-        {lista.map(({ lote, saldo, germinadas, recusado, aguardando }) => {
+        {lista.map(({ lote, saldo, germinadas, recusado, aguardando, entradas, perdas }) => {
           const previsao = dataPrevistaPronta(lote.data_semeadura as string, especies?.get(String(lote.especie_id))?.meses_ate_pronta as number);
           const taxa = taxaGerminacao(lote.sementes_semeadas as number, germinadas);
           return (
@@ -117,6 +120,11 @@ export function InicioViveiro() {
                   </small>
                 </div>
                 {atrasado(previsao, lote.fase_atual as string, hoje) && <span className="selo">atrasado</span>}
+                {alertasLoteMudas({ taxa, perdas, entradas }, limites).map((a) => (
+                  <span key={a} className="selo alerta" data-testid="alerta-lote">
+                    {a}
+                  </span>
+                ))}
                 {recusado ? (
                   <span className="selo selo-recusado" data-testid="recusado">recusado pelo servidor: veja Avisos</span>
                 ) : (

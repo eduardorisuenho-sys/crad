@@ -606,6 +606,8 @@ export const PARAMETROS_PADRAO: Record<string, { valor: unknown; descricao: stri
   fotos_obrigatorias_matriz: { valor: ['arvore', 'folha'], descricao: 'Fotos que o coletor precisa tirar para salvar a árvore' },
   precisao_gps_maxima_m: { valor: 30, descricao: 'Precisão do GPS (metros) a partir da qual o app aceita o ponto sem perguntar' },
   aviso_validade_sementes_dias: { valor: 60, descricao: 'Avisar quando faltar este número de dias para a validade de um lote de sementes' },
+  germinacao_minima_pct: { valor: 50, descricao: 'Avisar quando a germinação de um lote de mudas ficar abaixo deste percentual' },
+  perdas_alerta_pct: { valor: 20, descricao: 'Avisar quando as perdas de um lote de mudas passarem deste percentual das mudas que entraram' },
   distancia_max_foto_plantio_m: { valor: 500, descricao: 'Fotos do plantio mais longe que isto (metros) ficam marcadas para conferência' },
   tamanho_faixa_codigos: { valor: 20, descricao: 'Quantos códigos cada aparelho reserva por tipo no pacote de campo' },
 };

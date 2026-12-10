@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { itensPendentes, pedidosQueEsperam, type Pendencias, type Rota } from '@crads/dominio';
+import { itensPendentes, pedidosQueEsperam, type Pendencias, type Rota, parametro } from '@crads/dominio';
 import { useApp } from '../contexto';
 import type { BancoCrads } from './db';
 
@@ -39,11 +39,11 @@ export function usePendencias(): EstadoPendencias {
     useLiveQuery(async () => {
       if (!sessao) return { porModulo: {}, avisos: 0 };
       const ler = (c: string) => db.colecao(c).toArray();
-      const [doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos] = await Promise.all(
-        ['doacao', 'doacao_item', 'doacao_item_lote', 'plantio', 'matriz', 'especie', 'pedido_acesso', 'lote_sementes', 'movimento_sementes', 'lote_mudas', 'movimento_estoque_mudas', 'inventario', 'monitoramento'].map(ler),
+      const [doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos, parametros] = await Promise.all(
+        ['doacao', 'doacao_item', 'doacao_item_lote', 'plantio', 'matriz', 'especie', 'pedido_acesso', 'lote_sementes', 'movimento_sementes', 'lote_mudas', 'movimento_estoque_mudas', 'inventario', 'monitoramento', 'parametro'].map(ler),
       );
       const itensPorModulo = itensPendentes(
-        { doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos, hoje: new Date().toISOString().slice(0, 10) },
+        { doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos, hoje: new Date().toISOString().slice(0, 10), avisoValidadeDias: parametro<number>(parametros, 'aviso_validade_sementes_dias', viveiroId ?? undefined) },
         { usuarioId: sessao.id, pode, viveiroId: viveiroId ?? undefined },
       );
       const avisos = (await db._avisos.filter((a) => !a.resolvido).toArray()).map((a) => `aviso:${String(a.id)}`);

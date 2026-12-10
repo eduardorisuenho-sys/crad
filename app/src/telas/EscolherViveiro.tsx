@@ -16,11 +16,11 @@ export function useViveirosDoUsuario() {
 }
 
 export function EscolherViveiro() {
-  const { escolherViveiro, viveiroId } = useApp();
+  const { escolherViveiro, viveiroId, sessao } = useApp();
   const viveiros = useViveirosDoUsuario() ?? [];
   const navegar = useNavigate();
   return (
-    <Tela titulo="Em qual viveiro?" voltar={!!viveiroId}>
+    <Tela titulo="Em qual viveiro?" voltar={!!viveiroId || !viveiros.length}>
       <div className="lista-grande">
         {viveiros.map((v) => (
           <button
@@ -35,7 +35,12 @@ export function EscolherViveiro() {
             <span>{String(v.nome)}</span>
           </button>
         ))}
-        {!viveiros.length && <p className="vazio">Aguardando a lista de viveiros. Conecte-se à internet uma vez.</p>}
+        {!viveiros.length &&
+          (sessao?.solicitante && !sessao.gestorGeral && !Object.keys(sessao.perfisPorViveiro ?? {}).length ? (
+            <p className="vazio">Quem pede mudas não precisa escolher viveiro: o viveiro é escolhido no pedido.</p>
+          ) : (
+            <p className="vazio">Aguardando a lista de viveiros. Conecte-se à internet uma vez.</p>
+          ))}
       </div>
     </Tela>
   );

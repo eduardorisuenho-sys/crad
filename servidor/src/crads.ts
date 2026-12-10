@@ -6,6 +6,10 @@
  */
 import {
   COLECOES,
+  saldoMudas,
+  saldoSementes,
+  numBR,
+  bloqueioSaida,
   mensagemSemComprovacao,
   retiradasSemComprovacao,
   TIPOS_COM_ANO,
@@ -326,6 +330,17 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
           dispositivo_id: dispositivo || op.dispositivo_id,
         };
         const d = resolverOperacao(opSegura, atual, ctx, porta(tx, dispositivo));
+        // Evento novo (movimento, perda…) de um lote que o servidor não tem (recusado no mesmo envio):
+        // recusa, para não ficar órfão. Perda de mudas ou descarte de sementes maior que o saldo do
+        // servidor (dois aparelhos sem internet usaram o mesmo lote): a segunda é recusada, o estoque
+        // nunca fica negativo, e quem registrou vê o motivo em Avisos.
+        if (col && d.gravar && op.tipo === 'criar' && !atual) {
+          const motivo = paiAusente(tx, op.colecao, (op.dados ?? {}) as Registro) ?? saidaAcimaDoSaldo(tx, op.colecao, (op.dados ?? {}) as Registro);
+          if (motivo) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada', motivo };
+            return;
+          }
+        }
 
         if (col && d.gravar) {
           const salvo = gravar(tx, col, d.gravar);
@@ -1740,6 +1755,45 @@ const soDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '');
  * pedido cria uma ficha nova). Só o servidor compara documentos; o aparelho não vê.
  */
 /** Itens do pedido acima do que o viveiro tem disponível agora (saldo dos lotes prontos − reservas ativas). */
+const NOME_DO_PAI: Record<string, string> = { lote_mudas: 'lote de mudas', lote_sementes: 'lote de sementes', doacao: 'pedido', matriz: 'árvore', coleta: 'coleta', plantio: 'plantio', especie: 'espécie', viveiro: 'viveiro', pessoa: 'pessoa' };
+
+/**
+ * Registro novo que aponta para um cadastro obrigatório (o "pai") que o servidor não tem —
+ * por exemplo, a entrada de mudas de um lote que foi recusado no mesmo envio. Recusa, para
+ * não ficar registro órfão. (O pai excluído, na lixeira, conta como existente.)
+ */
+export function paiAusente(app: App, nomeColecao: string, dados: Registro): string | null {
+  if (!existeColecao(nomeColecao) || colecao(nomeColecao).natureza !== 'evento') return null;
+  for (const c of colecao(nomeColecao).campos) {
+    if (c.tipo !== 'ref' || !c.obrigatorio || !c.ref || c.ref === 'especie' || !existeColecao(c.ref)) continue;
+    const id = String(dados[c.nome] ?? '');
+    if (id && !buscar(app, c.ref, id)) return `Não foi registrado porque o ${NOME_DO_PAI[c.ref] ?? 'cadastro'} de origem não está no servidor (foi recusado ou apagado). Confira e registre de novo.`;
+  }
+  return null;
+}
+
+/** A perda (mudas) ou o descarte/teste (sementes) passa do saldo que o servidor tem do lote? Devolve o motivo. */
+export function saidaAcimaDoSaldo(app: App, nomeColecao: string, dados: Registro): string | null {
+  const doLote = (col: string, campo: string, id: string) => app.findRecordsByFilter(col, `${campo} = {:l} && excluido = false`, '', 0, 0, { l: id }).map((r: RecordPB) => paraObjeto(colecao(col), r));
+  if (nomeColecao === 'movimento_estoque_mudas' && dados.tipo === 'perda') {
+    const id = String(dados.lote_mudas_id ?? '');
+    const lote = buscar(app, 'lote_mudas', id);
+    if (!lote) return null;
+    const saldo = saldoMudas(doLote('movimento_estoque_mudas', 'lote_mudas_id', id) as never);
+    const q = Math.abs(Number(dados.quantidade ?? 0));
+    if (q > saldo)
+      return `A perda de ${numBR(q)} mudas no lote ${lote.getString('codigo')} não foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa já registrou uma saída). Confira o lote e registre de novo.`;
+  }
+  if (nomeColecao === 'movimento_sementes' && (dados.tipo === 'descarte' || dados.tipo === 'teste')) {
+    const id = String(dados.lote_sementes_id ?? '');
+    const lote = buscar(app, 'lote_sementes', id);
+    if (!lote) return null;
+    const b = bloqueioSaida(saldoSementes(doLote('movimento_sementes', 'lote_sementes_id', id) as never), { g: Math.abs(Number(dados.quantidade_g ?? 0)), unid: Math.abs(Number(dados.quantidade_unid ?? 0)) });
+    if (b) return `O ${dados.tipo === 'teste' ? 'teste' : 'descarte'} no lote ${lote.getString('codigo')} não foi registrado: ${b} (outra pessoa já usou estas sementes). Confira o lote e registre de novo.`;
+  }
+  return null;
+}
+
 function acimaDoEstoque(app: App, viveiroId: string, itens: Registro[]): string[] {
   const doViveiro = (n: string) => todos(app, n).filter((r) => r.viveiro_id === viveiroId);
   const lotes = doViveiro('lote_mudas');

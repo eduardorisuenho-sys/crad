@@ -26,6 +26,9 @@ export interface LoteMudasResumo {
   aguardando: boolean;
   /** o servidor recusou o lote ou uma entrada de mudas */
   recusado: boolean;
+  /** mudas que entraram no lote e mudas perdidas (para o alerta de perdas) */
+  entradas: number;
+  perdas: number;
 }
 
 /** Lotes de mudas do viveiro atual com saldo e última contagem de germinação. */
@@ -41,6 +44,8 @@ export async function lotesDeMudas(repo: Repositorio): Promise<LoteMudasResumo[]
       recusado: !!lote._rejeitado || (porLoteMov.get(lote.id) ?? []).some((m) => m._rejeitado),
       germinadas: Math.max(0, ...(porLoteEv.get(lote.id) ?? []).map((e) => Number(e.quantidade ?? 0))),
       aguardando: !(porLoteMov.get(lote.id) ?? []).some((m) => !m.excluido && Number(m.quantidade ?? 0) !== 0),
+      entradas: (porLoteMov.get(lote.id) ?? []).filter((m) => !m.excluido && m.tipo === 'entrada').reduce((t, m) => t + Math.abs(Number(m.quantidade ?? 0)), 0),
+      perdas: (porLoteMov.get(lote.id) ?? []).filter((m) => !m.excluido && m.tipo === 'perda').reduce((t, m) => t + Math.abs(Number(m.quantidade ?? 0)), 0),
     }))
     .sort((a, b) => String(b.lote.codigo).localeCompare(String(a.lote.codigo)));
 }

@@ -83,3 +83,14 @@ describe('inventário', () => {
     ]);
   });
 });
+
+describe('alertas do lote de mudas', () => {
+  it('germinação abaixo do mínimo e perdas acima do limite viram selos com o número', async () => {
+    const { alertasLoteMudas } = await import('../src/viveiro');
+    const lim = { germinacaoMinimaPct: 50, perdasAlertaPct: 20 };
+    expect(alertasLoteMudas({ taxa: 35, perdas: 0, entradas: 100 }, lim)).toEqual(['germinação baixa: 35%']);
+    expect(alertasLoteMudas({ taxa: 80, perdas: 25, entradas: 100 }, lim)).toEqual(['muitas perdas: 25%']);
+    expect(alertasLoteMudas({ taxa: null, perdas: 20, entradas: 100 }, lim)).toEqual([]);
+    expect(alertasLoteMudas({ taxa: 50, perdas: 0, entradas: 0 }, lim)).toEqual([]);
+  });
+});

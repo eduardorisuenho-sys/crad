@@ -27,6 +27,8 @@ export interface DadosPendencias {
   /** transferências de sementes e mudas entre viveiros */
   /** hoje (AAAA-MM-DD) */
   hoje: string;
+  /** dias antes da validade para avisar (parâmetro aviso_validade_sementes_dias; padrão 60) */
+  avisoValidadeDias?: number;
 }
 
 export interface QuemVe {
@@ -111,7 +113,9 @@ export function itensPendentes(d: DadosPendencias, q: QuemVe): Partial<Record<Ro
     const temSementes = saldo.g > 0 || saldo.unid > 0;
     // pesar só faz sentido se ainda há sementes (ou se nada foi registrado no lote)
     if (!Number(l.peso_g) && (temSementes || !movs.length)) return [`lote_sementes:${l.id}:pesar`];
-    if (temSementes && situacaoValidade(l.validade as string, d.hoje, 0) === 'vencido') return [`lote_sementes:${l.id}:vencido`];
+    const validade = temSementes ? situacaoValidade(l.validade as string, d.hoje, d.avisoValidadeDias ?? 60) : 'ok';
+    if (validade === 'vencido') return [`lote_sementes:${l.id}:vencido`];
+    if (validade === 'vence_logo') return [`lote_sementes:${l.id}:vence_logo`];
     return [];
   });
 
