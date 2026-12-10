@@ -90,6 +90,7 @@ test('coletor não abre telas de viveiro nem de gestão', async ({ page }) => {
 
 test('esqueci a senha: pede o e-mail e, sem o envio configurado no servidor, diz para falar com o gestor', async ({ page }) => {
   await page.goto('/');
+  await page.evaluate((url) => localStorage.setItem('crads_servidor', url), PB());
   await page.getByTestId('esqueci-senha').click();
   await expect(page.getByRole('alert')).toContainText('Escreva o e-mail da sua conta');
   await page.getByLabel('E-mail').fill('ninguem@email.local');
