@@ -11,6 +11,7 @@ import { useApp } from '../../contexto';
 import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 import { baixar } from '../relatorios/dados';
 import { lerEstoques, type Estoques } from './api';
+import { Contato } from './Contato';
 
 export function Comparar() {
   const { sessao, online } = useApp();
@@ -85,7 +86,7 @@ export function Comparar() {
 
   return (
     <Tela titulo="Comparar viveiros">
-      <p className="dica">O que cada viveiro tem de sementes e de mudas, espécie por espécie.</p>
+      <p className="dica">O que cada viveiro tem de sementes e de mudas, espécie por espécie, e como falar com cada um.</p>
       {!online && <p className="mensagem alerta">Conecte-se à internet para ver o estoque de todos os viveiros.</p>}
       {erro && <p className="erro">{erro}</p>}
       {online && !r && !erro && <p className="vazio">Carregando…</p>}
@@ -100,6 +101,25 @@ export function Comparar() {
               </li>
             ))}
           </ul>
+          <section className="cartao" data-testid="bancos-viveiros">
+            <h2>Banco de sementes de cada viveiro</h2>
+            <p className="dica">Se um viveiro aparece sem sementes, aqui está o porquê.</p>
+            {[...viveiros, ...(estoques?.bancos?.[''] ? [{ id: '', nome: 'Sem viveiro', sigla: '', telefone: '' }] : [])].map((v) => {
+              const b = estoques?.bancos?.[v.id] ?? { coletas: 0, lotes: 0, com_saldo: 0, acabaram: 0, sem_especie: 0, esperando_lote: 0 };
+              const equipe = (estoques?.contatos ?? []).filter((c) => c.viveiro_id === v.id);
+              return (
+                <div key={v.id || 'sem'} className="cartao viveiro-estoque" data-testid={`banco-${v.sigla || v.id || 'sem-viveiro'}`}>
+                  <h3>{v.nome}</h3>
+                  <p>{porqueDoBanco(b, !v.id)}</p>
+                  {v.telefone && <Contato rotulo="Viveiro" telefone={v.telefone} />}
+                  {equipe.map((c) => (
+                    <Contato key={c.nome + c.telefone} rotulo={`${c.nome} (${c.perfil})`} telefone={c.telefone} />
+                  ))}
+                  {v.id && !v.telefone && !equipe.length && <p className="dica">Ninguém deste viveiro deixou telefone. Cada pessoa da equipe pode pôr o seu em Ajustes → Minha assinatura e telefone.</p>}
+                </div>
+              );
+            })}
+          </section>
           <section className="cartao">
             <h2>Espécie por viveiro</h2>
             <div className="filtros-pedidos">
@@ -164,4 +184,19 @@ export function Comparar() {
       )}
     </Tela>
   );
+}
+
+type Banco = { coletas: number; lotes: number; com_saldo: number; acabaram: number; sem_especie: number; esperando_lote: number };
+
+/** Em palavras: quantas coletas e lotes o viveiro tem, quantos aparecem e por que os outros não. */
+function porqueDoBanco(b: Banco, semViveiro: boolean): string {
+  const n = (q: number, um: string, varios: string) => `${numBR(q)} ${q === 1 ? um : varios}`;
+  if (!b.coletas && !b.lotes) return 'Nenhuma coleta e nenhum lote de sementes registrados neste viveiro.';
+  const partes = [`${n(b.coletas, 'coleta', 'coletas')} e ${n(b.lotes, 'lote de sementes', 'lotes de sementes')}.`];
+  partes.push(b.com_saldo ? `${n(b.com_saldo, 'lote tem', 'lotes têm')} sementes e ${b.com_saldo === 1 ? 'aparece' : 'aparecem'} nas transferências.` : 'Nenhum lote tem sementes agora.');
+  if (b.acabaram) partes.push(`${n(b.acabaram, 'lote acabou', 'lotes acabaram')} (semeado, descartado ou transferido).`);
+  if (b.sem_especie) partes.push(`${n(b.sem_especie, 'coleta não virou lote', 'coletas não viraram lote')}: a árvore está sem espécie. Diga a espécie em Árvores e o lote nasce sozinho.`);
+  if (b.esperando_lote) partes.push(`${n(b.esperando_lote, 'coleta ainda vai virar lote', 'coletas ainda vão virar lote')} (o servidor confere a cada 15 minutos).`);
+  if (semViveiro) partes.push('Foram registrados sem viveiro escolhido, por isso não aparecem em viveiro nenhum. Peça ao gestor para corrigir o viveiro.');
+  return partes.join(' ');
 }

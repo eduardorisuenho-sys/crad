@@ -17,6 +17,8 @@ export interface Estoques {
   contatos?: { viveiro_id: string; nome: string; perfil: string; telefone: string }[];
   /** por viveiro: coletas que não viraram lote (árvore sem espécie) */
   coletas_sem_lote?: Record<string, number>;
+  /** por viveiro ("" = sem viveiro): coletas, lotes, com saldo, que acabaram, sem espécie, esperando lote */
+  bancos?: Record<string, { coletas: number; lotes: number; com_saldo: number; acabaram: number; sem_especie: number; esperando_lote: number }>;
 }
 
 async function chamar<T>(sessao: Sessao | null, caminho: string, corpo?: unknown): Promise<T> {

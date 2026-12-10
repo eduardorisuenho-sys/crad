@@ -206,6 +206,10 @@ describe.skipIf(!temPocketBase)('transferência de sementes e mudas entre viveir
     const e = (await estoques(vivP.token)).dados;
     expect(e.contatos).toEqual([expect.objectContaining({ viveiro_id: ARA, nome: 'Viveirista Araguatins', perfil: 'viveirista', telefone: '(63) 98888-1111' })]);
     expect(e.coletas_sem_lote[ARA]).toBe(1);
+    // o porquê do banco de sementes de cada viveiro
+    expect(e.bancos[ARA]).toMatchObject({ sem_especie: 1 });
+    expect(e.bancos[ARA].coletas).toBeGreaterThanOrEqual(2);
+    expect(e.bancos[ARA].com_saldo).toBeGreaterThanOrEqual(1);
   });
 
   it('sementes em gramas: sai do saldo de Araguatins e já entra em Palmas (lote novo, ligado à origem), sem pedido', async () => {

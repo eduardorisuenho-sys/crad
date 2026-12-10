@@ -1775,7 +1775,8 @@ function medidaDoSaldo(m, s) {
   if (s.g > 0) return m.material === "semente" && m.unidade === "kg" ? "kg" : "g";
   return "unidades";
 }
-function descreverMaterial(material, unidade, quantidade) {
+function descreverMaterial(material, unidade, quantidade, exato = false) {
+  if (unidade === "g" && quantidade >= 1e3 && !exato) return descreverMaterial(material, "kg", quantidade / 1e3);
   const n2 = numBR(quantidade, 3);
   const de = material === "fruto" ? "frutos" : "sementes";
   if (unidade === "frutos" || unidade === "unidades" && material === "fruto") return `${n2} frutos`;
@@ -1819,7 +1820,7 @@ function bloqueioMaterial(lote, quantidade) {
   if (!Number.isFinite(quantidade) || quantidade <= 0) return `Diga ${perguntaQuantidade((_c = lote.material) != null ? _c : "semente", unidade).toLowerCase()} v\xE3o.`;
   if (medidaInteira(unidade) && !Number.isInteger(quantidade)) return "Use um n\xFAmero inteiro.";
   if (tem <= 0) return "Falta pesar ou contar as sementes deste lote.";
-  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial((_d = lote.material) != null ? _d : "semente", unidade, tem)}.`;
+  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial((_d = lote.material) != null ? _d : "semente", unidade, tem, true)}.`;
   return null;
 }
 function quantidadesDoEnvio(lote, quantidade) {
@@ -3952,8 +3953,37 @@ function estoquesParaTransferir(app, auth) {
     sementes: e.sementes.map(comNome),
     mudas: e.mudas.map(comNome),
     contatos: contatosDaEquipe(app),
-    coletas_sem_lote: coletasSemLote(app)
+    coletas_sem_lote: coletasSemLote(app),
+    bancos: situacaoDosBancos(app, e.sementes)
   };
+}
+function situacaoDosBancos(app, comSaldo) {
+  var _a;
+  const out = {};
+  const de = (v) => {
+    var _a2, _b;
+    return (_b = out[_a2 = String(v != null ? v : "")]) != null ? _b : out[_a2] = { coletas: 0, lotes: 0, com_saldo: 0, acabaram: 0, sem_especie: 0, esperando_lote: 0 };
+  };
+  const ligadas = new Set(todos(app, "lote_sementes_coleta").map((l) => String(l.coleta_id)));
+  const especieDa = new Map(todos(app, "matriz").map((m) => {
+    var _a2;
+    return [m.id, String((_a2 = m.especie_id) != null ? _a2 : "")];
+  }));
+  for (const c of todos(app, "coleta")) {
+    const x = de(c.viveiro_id);
+    x.coletas++;
+    if (ligadas.has(c.id)) continue;
+    if (c.especie_id || especieDa.get(String((_a = c.matriz_id) != null ? _a : ""))) x.esperando_lote++;
+    else x.sem_especie++;
+  }
+  const saldo = new Set(comSaldo.map((l) => l.lote_id));
+  for (const l of todos(app, "lote_sementes")) {
+    const x = de(l.viveiro_id);
+    x.lotes++;
+    if (saldo.has(l.id)) x.com_saldo++;
+    else x.acabaram++;
+  }
+  return out;
 }
 var ROTULO_PERFIL_CONTATO = { gestor: "gestor", viveirista: "viveirista", coletor: "coletor" };
 function contatosDaEquipe(app) {

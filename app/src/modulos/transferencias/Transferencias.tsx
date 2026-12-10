@@ -1,6 +1,6 @@
 /**
  * Transferências entre viveiros: enviar daqui para outro viveiro (sem pedido),
- * ver o que os outros viveiros têm (com o telefone para conversar), comparar e
+ * comparar os viveiros (com o telefone para conversar) e
  * o histórico.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -10,7 +10,7 @@ import { descreverMaterial, descreverQuantidade, fmtG, normalizarBusca, numBR, R
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
-import { lerEstoques, whatsapp, type Estoques } from './api';
+import { lerEstoques, type Estoques } from './api';
 
 /** Quanto o lote de sementes tem; o lote ainda sem peso aparece "a pesar", com o que foi coletado. */
 const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string; material?: string; unidade?: string; quantidade?: number }) =>
@@ -53,7 +53,6 @@ export function Transferencias() {
   const tipo: TipoTransferencia = params.get('tipo') === 'mudas' ? 'mudas' : 'sementes';
   const [estoques, setEstoques] = useState<Estoques | null>(null);
   const [erro, setErro] = useState('');
-  const [busca, setBusca] = useState('');
   const [buscaDaqui, setBuscaDaqui] = useState('');
   const todas = useLiveQuery(async () => (await db.colecao('transferencia').toArray()).filter((t) => !t.excluido), [db]) ?? [];
   const meu = viveiroId;
@@ -78,20 +77,6 @@ export function Transferencias() {
       .filter((l) => l.viveiro_id === meu && (tipo === 'sementes' || l.disponiveis > 0) && (!q || normalizarBusca(l.especie).includes(q)))
       .sort((a, b) => a.especie.localeCompare(b.especie, 'pt-BR'));
   }, [estoques, buscaDaqui, tipo, meu]);
-  const outros = useMemo(() => {
-    if (!estoques) return [];
-    const q = normalizarBusca(busca);
-    const lotes = (tipo === 'sementes' ? estoques.sementes : estoques.mudas).filter(
-      (l) => l.viveiro_id !== meu && (!q || normalizarBusca(l.especie).includes(q)) && (tipo === 'sementes' || l.disponiveis > 0),
-    );
-    return estoques.viveiros
-      .filter((v) => v.id !== meu)
-      .map((v) => ({
-        v,
-        lotes: lotes.filter((l) => l.viveiro_id === v.id).sort((a, b) => a.especie.localeCompare(b.especie, 'pt-BR')),
-      }))
-      .filter((x) => x.lotes.length || !q);
-  }, [estoques, busca, tipo, meu]);
 
   return (
     <Tela titulo="Transferências entre viveiros">
@@ -115,6 +100,7 @@ export function Transferencias() {
           <h2>{tipo === 'sementes' ? 'Enviar sementes daqui para outro viveiro' : 'Enviar mudas daqui para outro viveiro'}</h2>
           <p className="dica">Escolha o lote. Sai daqui e já entra no outro viveiro.</p>
           {!online && <p className="dica">Conecte-se à internet para enviar.</p>}
+          {erro && <p className="erro">{erro}</p>}
           {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
           {estoques && (
             <input className="campo-busca" type="search" placeholder="Procurar espécie" aria-label="Procurar espécie neste viveiro" value={buscaDaqui} onChange={(e) => setBuscaDaqui(e.target.value)} />
@@ -145,56 +131,11 @@ export function Transferencias() {
         </section>
       )}
 
-      <section className="cartao" data-testid="estoque-outros">
-        <h2>{tipo === 'sementes' ? 'Sementes dos outros viveiros' : 'Mudas dos outros viveiros'}</h2>
-        <p className="dica">Veja o que cada viveiro tem e converse com eles.</p>
-        {!online && <p className="dica">Conecte-se à internet para ver o estoque dos outros viveiros.</p>}
-        {erro && <p className="erro">{erro}</p>}
-        {online && !estoques && !erro && <p className="vazio">Carregando…</p>}
-        {estoques && (
-          <input className="campo-busca" type="search" placeholder="Procurar espécie" aria-label="Procurar espécie nos outros viveiros" value={busca} onChange={(e) => setBusca(e.target.value)} />
-        )}
-        {outros.map(({ v, lotes }) => {
-          const equipe = (estoques?.contatos ?? []).filter((c) => c.viveiro_id === v.id);
-          const semLote = estoques?.coletas_sem_lote?.[v.id] ?? 0;
-          return (
-            <div key={v.id} className="cartao viveiro-estoque" data-testid={`estoque-${v.sigla || v.id}`}>
-              <h3>{v.nome}</h3>
-              {v.telefone && <Contato rotulo="Viveiro" telefone={v.telefone} />}
-              {equipe.map((c) => (
-                <Contato key={c.nome + c.telefone} rotulo={`${c.nome} (${c.perfil})`} telefone={c.telefone} />
-              ))}
-              {!v.telefone && !equipe.length && <p className="dica">Ninguém deste viveiro deixou telefone. Cada pessoa da equipe pode pôr o seu em Ajustes → Minha assinatura e telefone.</p>}
-              {!lotes.length && <p className="vazio">{tipo === 'sementes' ? 'Sem sementes em estoque.' : 'Sem mudas disponíveis.'}</p>}
-              {tipo === 'sementes' && semLote > 0 && (
-                <p className="dica" data-testid="coletas-sem-lote">
-                  {semLote === 1 ? '1 coleta ainda não virou lote' : `${semLote} coletas ainda não viraram lote`}: a árvore está sem espécie. Quando alguém disser a espécie em Árvores, o lote aparece aqui.
-                </p>
-              )}
-              <ul className="lista">
-                {lotes.map((l) => (
-                  <li key={l.lote_id} className="item-lista">
-                    <div>
-                      <strong>{l.especie}</strong>
-                      <small>
-                        {l.codigo} ·{' '}
-                        {tipo === 'sementes' ? quantoTem(l) : `${numBR(l.disponiveis)} mudas disponíveis`}
-                        {l.validade ? ` · validade ${dataBR(l.validade)}` : ''}
-                      </small>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </section>
-
       <Link to="/transferencias/comparar" className="botao-grande">
         <Icone nome="relatorio" tamanho={36} />
         <span>
           Comparar viveiros
-          <small className="dica-botao">Espécie por viveiro: quanto cada um tem de sementes e mudas</small>
+          <small className="dica-botao">O que cada viveiro tem, os telefones e por que um viveiro aparece vazio</small>
         </span>
       </Link>
 
@@ -208,25 +149,5 @@ export function Transferencias() {
         </ul>
       </section>
     </Tela>
-  );
-}
-
-/** Uma linha de contato: quem é, o número, Ligar e WhatsApp. */
-function Contato({ rotulo, telefone }: { rotulo: string; telefone: string }) {
-  const zap = whatsapp(telefone);
-  return (
-    <p className="acoes-contato">
-      <small>
-        {rotulo}: <strong>{telefone}</strong>
-      </small>
-      <a href={`tel:${telefone.replace(/\D/g, '')}`} className="botao-secundario">
-        <Icone nome="telefone" /> Ligar
-      </a>
-      {zap && (
-        <a href={zap} target="_blank" rel="noopener noreferrer" className="botao-secundario">
-          <Icone nome="compartilhar" /> WhatsApp
-        </a>
-      )}
-    </p>
   );
 }

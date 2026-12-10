@@ -2386,7 +2386,35 @@ export function estoquesParaTransferir(app: App, auth: RecordPB) {
     mudas: e.mudas.map(comNome),
     contatos: contatosDaEquipe(app),
     coletas_sem_lote: coletasSemLote(app),
+    bancos: situacaoDosBancos(app, e.sementes),
   };
+}
+
+/**
+ * Por viveiro: de onde vem o que aparece (ou não) no banco de sementes —
+ * coletas, lotes, lotes com saldo e lotes que acabaram. A chave "" junta as
+ * coletas e lotes sem viveiro (não aparecem em viveiro nenhum).
+ */
+function situacaoDosBancos(app: App, comSaldo: { lote_id: string; viveiro_id: string }[]): Record<string, { coletas: number; lotes: number; com_saldo: number; acabaram: number; sem_especie: number; esperando_lote: number }> {
+  const out: Record<string, { coletas: number; lotes: number; com_saldo: number; acabaram: number; sem_especie: number; esperando_lote: number }> = {};
+  const de = (v: unknown) => (out[String(v ?? '')] ??= { coletas: 0, lotes: 0, com_saldo: 0, acabaram: 0, sem_especie: 0, esperando_lote: 0 });
+  const ligadas = new Set(todos(app, 'lote_sementes_coleta').map((l) => String(l.coleta_id)));
+  const especieDa = new Map(todos(app, 'matriz').map((m) => [m.id, String(m.especie_id ?? '')]));
+  for (const c of todos(app, 'coleta')) {
+    const x = de(c.viveiro_id);
+    x.coletas++;
+    if (ligadas.has(c.id)) continue;
+    if (c.especie_id || especieDa.get(String(c.matriz_id ?? ''))) x.esperando_lote++;
+    else x.sem_especie++;
+  }
+  const saldo = new Set(comSaldo.map((l) => l.lote_id));
+  for (const l of todos(app, 'lote_sementes')) {
+    const x = de(l.viveiro_id);
+    x.lotes++;
+    if (saldo.has(l.id)) x.com_saldo++;
+    else x.acabaram++;
+  }
+  return out;
 }
 
 const ROTULO_PERFIL_CONTATO: Record<string, string> = { gestor: 'gestor', viveirista: 'viveirista', coletor: 'coletor' };

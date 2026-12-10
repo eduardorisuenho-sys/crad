@@ -126,15 +126,20 @@ test.afterAll(async () => {
 });
 
 test('sementes em gramas: o outro viveiro vê o estoque, envia sem pedido e já entra aqui', async ({ page, browser }) => {
-  // aqui: vê o que o outro viveiro tem, com o contato, e não há "Pedir"
+  // aqui: compara com o outro viveiro (com o contato), e não há "Pedir"
   await entrarComoViveirista(page);
   await page.goto('/coleta');
   await expect(page.getByTestId('botao-transferencias-sementes')).toContainText('Transferir para outro viveiro');
   await page.getByTestId('botao-transferencias-sementes').click();
-  const outro = page.getByTestId('estoque-TRF');
-  await expect(outro).toContainText('Árvore-de-longe');
-  await expect(outro).toContainText('2 kg de sementes');
+  // a tela de transferências mostra só o que sai daqui; os outros viveiros ficam em "Comparar viveiros"
+  await expect(page.getByTestId('enviar-daqui')).toBeVisible();
+  await expect(page.getByText('Sementes dos outros viveiros')).toHaveCount(0);
+  await page.getByRole('link', { name: /Comparar viveiros/ }).click();
+  const outro = page.getByTestId('banco-TRF');
+  await expect(outro).toContainText(/\d+ lotes? (tem|têm) sementes e (aparece|aparecem) nas transferências./);
   await expect(outro.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /wa\.me\/5563999990000/);
+  await expect(page.getByTestId('tabela-comparar')).toContainText('2 kg');
+  await page.goBack();
   await expect(page.getByRole('link', { name: 'Pedir' })).toHaveCount(0);
 
   // o outro viveirista envia, em gramas (a medida do lote)
