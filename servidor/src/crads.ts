@@ -1959,10 +1959,12 @@ export function assinaturaDe(app: App, usuarioId: string, viveiro = ''): Assinat
       cargo: String(a.cargo ?? ''),
       linhas: String(a.linhas ?? ''),
       site: String(a.site ?? ''),
+      telefone: String(a.telefone ?? ''),
     };
   return {
     nome,
     linhas: [viveiro, 'Centro de Recuperação de Áreas Degradadas (CRAD)'].filter(Boolean).join('\n'),
+    telefone: String(a?.telefone ?? ''),
   };
 }
 
@@ -2188,6 +2190,7 @@ export function minhaAssinatura(app: App, auth: RecordPB, nova?: Partial<Assinat
       cargo: corta(nova.cargo, 160),
       linhas: corta(nova.linhas, 1200),
       site: corta(nova.site, 200),
+      telefone: corta(nova.telefone, 40),
     };
     if (!a.nome) throw new Error('Escreva o nome que vai na assinatura.');
     const u = app.findRecordById('users', auth.id);
@@ -2381,7 +2384,45 @@ export function estoquesParaTransferir(app: App, auth: RecordPB) {
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
     sementes: e.sementes.map(comNome),
     mudas: e.mudas.map(comNome),
+    contatos: contatosDaEquipe(app),
+    coletas_sem_lote: coletasSemLote(app),
   };
+}
+
+const ROTULO_PERFIL_CONTATO: Record<string, string> = { gestor: 'gestor', viveirista: 'viveirista', coletor: 'coletor' };
+
+/** Quem trabalha em cada viveiro e deixou o telefone de trabalho (Ajustes → Meus contatos). Só para a equipe. */
+function contatosDaEquipe(app: App): { viveiro_id: string; nome: string; perfil: string; telefone: string }[] {
+  const out: { viveiro_id: string; nome: string; perfil: string; telefone: string }[] = [];
+  const visto = new Set<string>();
+  for (const v of app.findRecordsByFilter('usuario_viveiro', 'excluido = false', '', 0, 0)) {
+    const perfil = v.getString('perfil');
+    if (!ROTULO_PERFIL_CONTATO[perfil]) continue;
+    const uid = v.getString('usuario_id');
+    const viv = v.getString('viveiro_id');
+    if (visto.has(uid + viv)) continue;
+    const u = buscar(app, 'users', uid);
+    if (!u) continue;
+    const a = assinaturaDe(app, uid);
+    if (!String(a.telefone ?? '').trim()) continue;
+    visto.add(uid + viv);
+    out.push({ viveiro_id: viv, nome: String(u.getString('name') || a.nome), perfil: ROTULO_PERFIL_CONTATO[perfil], telefone: String(a.telefone) });
+  }
+  return out.sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR'));
+}
+
+/** Por viveiro: coletas que não viraram lote de sementes porque a árvore ainda está sem espécie. */
+function coletasSemLote(app: App): Record<string, number> {
+  const ligadas = new Set(todos(app, 'lote_sementes_coleta').map((l) => String(l.coleta_id)));
+  const especieDa = new Map(todos(app, 'matriz').map((m) => [m.id, String(m.especie_id ?? '')]));
+  const n: Record<string, number> = {};
+  for (const c of todos(app, 'coleta')) {
+    if (ligadas.has(c.id)) continue;
+    if (c.especie_id || especieDa.get(String(c.matriz_id ?? ''))) continue;
+    const v = String(c.viveiro_id ?? '');
+    n[v] = (n[v] ?? 0) + 1;
+  }
+  return n;
 }
 
 interface QuantidadesTransf {

@@ -23,7 +23,7 @@ test('coletor registra uma coleta e baixa o relatório de serviço em PDF, sem i
   await page.getByRole('button', { name: 'Salvar coleta' }).click();
   await expect(page.getByText('Coleta salva')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Relatório de serviço' }).click();
+  await page.getByRole('link', { name: 'Relatório do meu serviço (PDF)' }).click();
   const resumo = page.getByTestId('resumo-servico');
   await expect(resumo.locator('li', { hasText: 'Coletas' }).locator('strong')).not.toHaveText('0');
   await expect(page.getByTestId('recorte-servico')).toContainText('Coletor');

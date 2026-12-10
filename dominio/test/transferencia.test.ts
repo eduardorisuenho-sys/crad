@@ -199,3 +199,12 @@ describe('avisos da transferência', () => {
     expect(notificacaoPara('transferencia', undefined, feita, vivA)).toBeNull();
   });
 });
+
+describe('descreverMaterial em quilos', () => {
+  it('mostra kg a partir de 1.000 g, a não ser no número exato', async () => {
+    const { descreverMaterial } = await import('../src/transferencia');
+    expect(descreverMaterial('semente', 'g', 100000)).toBe('100 kg de sementes');
+    expect(descreverMaterial('semente', 'g', 250)).toBe('250 g de sementes');
+    expect(descreverMaterial('semente', 'g', 2000, true)).toBe('2.000 g de sementes');
+  });
+});

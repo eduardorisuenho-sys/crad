@@ -13,6 +13,10 @@ export interface Estoques {
   viveiros: ViveiroResumo[];
   sementes: (LoteEstoque & { especie: string })[];
   mudas: (LoteEstoque & { especie: string })[];
+  /** a equipe de cada viveiro que deixou o telefone de trabalho em Ajustes */
+  contatos?: { viveiro_id: string; nome: string; perfil: string; telefone: string }[];
+  /** por viveiro: coletas que não viraram lote (árvore sem espécie) */
+  coletas_sem_lote?: Record<string, number>;
 }
 
 async function chamar<T>(sessao: Sessao | null, caminho: string, corpo?: unknown): Promise<T> {

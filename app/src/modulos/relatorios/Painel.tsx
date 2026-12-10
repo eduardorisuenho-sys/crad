@@ -192,6 +192,9 @@ export function PainelRelatorios() {
       </section>
 
       <div className="lista-grande">
+        <Link to="/coleta/relatorio" className="botao-grande">
+          <Icone nome="semente" /> Relatório de serviço do coletor
+        </Link>
         <Link to="/relatorios/rastreio" className="botao-grande">
           <Icone nome="lupa" /> Rastrear um código
         </Link>

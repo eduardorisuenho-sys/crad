@@ -7,6 +7,7 @@ import { useApp } from './contexto';
 import { Avisos } from './telas/Avisos';
 import { Configuracoes } from './telas/Configuracoes';
 import { Guarda } from './componentes/Guarda';
+import { ProtecaoDeErro } from './componentes/ProtecaoDeErro';
 import { Notificacoes } from './componentes/Notificacoes';
 import { EmblemaDoApp } from './componentes/EmblemaDoApp';
 import { Entrar } from './telas/Entrar';
@@ -153,7 +154,9 @@ function Rotas() {
 export function App() {
   return (
     <BrowserRouter>
-      <Rotas />
+      <ProtecaoDeErro>
+        <Rotas />
+      </ProtecaoDeErro>
     </BrowserRouter>
   );
 }

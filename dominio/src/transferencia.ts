@@ -156,7 +156,9 @@ function medidaDoSaldo(m: { material: Material; unidade: UnidadeMaterial }, s: {
 }
 
 /** "20 frutos", "3 litros de frutos", "1,5 kg de sementes", "300 sementes". */
-export function descreverMaterial(material: Material | string, unidade: UnidadeMaterial | string, quantidade: number): string {
+export function descreverMaterial(material: Material | string, unidade: UnidadeMaterial | string, quantidade: number, exato = false): string {
+  // 100.000 g fica "100 kg" (a não ser quando a pessoa precisa do número na medida do campo)
+  if (unidade === 'g' && quantidade >= 1000 && !exato) return descreverMaterial(material, 'kg', quantidade / 1000);
   const n = numBR(quantidade, 3);
   const de = material === 'fruto' ? 'frutos' : 'sementes';
   if (unidade === 'frutos' || (unidade === 'unidades' && material === 'fruto')) return `${n} frutos`;
@@ -208,7 +210,7 @@ export function bloqueioMaterial(lote: Pick<LoteEstoque, 'material' | 'unidade' 
   if (!Number.isFinite(quantidade) || quantidade <= 0) return `Diga ${perguntaQuantidade(lote.material ?? 'semente', unidade).toLowerCase()} vão.`;
   if (medidaInteira(unidade) && !Number.isInteger(quantidade)) return 'Use um número inteiro.';
   if (tem <= 0) return 'Falta pesar ou contar as sementes deste lote.';
-  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial(lote.material ?? 'semente', unidade, tem)}.`;
+  if (quantidade > tem + 1e-9) return `O lote tem ${descreverMaterial(lote.material ?? 'semente', unidade, tem, true)}.`;
   return null;
 }
 

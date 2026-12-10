@@ -70,7 +70,7 @@ Ligar o Gmail (uma vez, pelo administrador; a senha fica só no servidor):
    settings**: remetente `CRAD · SEMARH` / `geprh2023@gmail.com`; marque
    **Use SMTP mail server**; servidor `smtp.gmail.com`, porta `587`, usuário
    `geprh2023@gmail.com`, senha = a senha de app. Salve.
-3. No app, Ajustes → Minha assinatura dos e-mails → **Enviar e-mail de teste
+3. No app, Ajustes → Minha assinatura e telefone → **Enviar e-mail de teste
    para mim**.
 
 **Logomarca da instituição** que usa o app (Ajustes → Logomarca da
@@ -255,7 +255,7 @@ Identificar com ajuda do Google Lens (com internet):
 - O Lens só sugere: nada é gravado sem a pessoa escolher, e só espécies que
   já existem no cadastro podem ser escolhidas.
 
-Relatório de serviço do coletor (Sementes → Relatório de serviço):
+Relatório de serviço do coletor (Relatórios → Relatório de serviço do coletor; o coletor, que não vê Relatórios, abre pelo link "Relatório do meu serviço (PDF)" no fim da tela Sementes):
 
 - Comprova o trabalho de campo num período (este mês, mês passado, este ano
   ou outras datas):
@@ -522,7 +522,9 @@ O que o Módulo 3 entrega (tudo funciona sem internet):
 - **Semeadas, esperando germinar**: o lote recém-semeado (ainda sem muda contada) aparece no Viveiro, com a data da semeadura, o número de sementes e o recipiente; filtro próprio.
 - **Rastreio:** o lote de mudas leva ao lote de sementes, que leva às matrizes.
 - **Transferência entre viveiros** (sementes e mudas), em **Sementes → Transferir para outro viveiro** e **Viveiro → Transferir para outro viveiro**. Só a transferência do material, **sem pedido**:
-  - o viveirista **vê o que os outros viveiros têm** (lotes e quantidades) e o **telefone/WhatsApp** de cada um, para combinar;
+  - o viveirista **vê o que os outros viveiros têm** (lotes e quantidades) e o **telefone/WhatsApp** do viveiro (cadastro em Viveiros) **e de cada pessoa da equipe** que pôs o telefone de trabalho em **Ajustes → Minha assinatura e telefone** (só a equipe vê; não vai no e-mail);
+  - se um viveiro tem coletas que **não viraram lote** porque a árvore está sem espécie, o cartão dele avisa ("2 coletas ainda não viraram lote: a árvore está sem espécie"); na tela Sementes, essas coletas aparecem com o selo "sem espécie: ainda não virou lote". Quando alguém diz a espécie em Árvores, o lote nasce sozinho;
+  - quantidades grandes aparecem em kg (100.000 g aparece "100 kg");
   - **Enviar daqui** lista os lotes do viveiro (também dá pela ficha do lote, em "Enviar para outro viveiro"). **Um passo só:** sai do lote e já nasce um **lote novo** no outro viveiro, ligado ao de origem (validade, germinação e rastreio até as árvores seguem junto). O outro viveiro não aceita nem confirma: recebe só o aviso;
   - **cada lote vai na medida em que foi cadastrado**: frutos em unidades ou litros (mesmo antes de pesar), sementes em kg, g ou unidades. O lote novo fica na mesma medida. Não sai mais do que o lote tem; nas mudas, as reservadas para pedidos ficam;
   - lote sem quantidade registrada aparece "falta pesar ou contar", com o botão **Pesar primeiro**;
@@ -921,6 +923,8 @@ No app, entre como gestor e vá em **Espécies → Importar**.
 - Eventos (perdas, movimentos de estoque, fotos) **nunca** são alterados ou
   apagados. Uma correção é um novo evento.
 - Exclusão é sempre lógica (campo `excluido`).
+- Se uma tela quebrar, o app não fica em branco: mostra "Esta tela teve um problema", diz que os dados estão guardados no aparelho e oferece "Voltar ao início" e "Tentar de novo".
+- Botões: o que abre outra tela tem uma seta no fim; todo botão afunda um pouco ao toque. No Viveiro, a ação do dia a dia (Nova semeadura) vem primeiro, em verde.
 - Todo acesso aos dados passa pelas rotas `/api/crads/*`. O acesso direto às
   tabelas fica só para o superusuário.
 - A sessão do aparelho vale 30 dias sem internet (parâmetro

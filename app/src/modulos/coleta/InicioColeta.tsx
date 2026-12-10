@@ -31,7 +31,7 @@ export function InicioColeta() {
   }, [repo, db, viveiroId]);
 
   return (
-    <Tela titulo="Coleta e sementes">
+    <Tela titulo="Sementes">
       {params.get('salva') && <p className="mensagem">Coleta salva. Quando chegar ao servidor, ela vira um lote de sementes sozinha.</p>}
       <div className="lista-grande">
         {pode('registrar_coleta') && (
@@ -40,10 +40,6 @@ export function InicioColeta() {
             <span>Registrar coleta</span>
           </Link>
         )}
-        <Link to="/coleta/relatorio" className="botao-grande">
-          <Icone nome="relatorio" tamanho={40} />
-          <span>Relatório de serviço</span>
-        </Link>
         {pode('lotes_sementes') && <BotaoTransferencias tipo="sementes" />}
         <Link to="/coleta/rota" className="botao-grande">
           <Icone nome="plantio" tamanho={40} />
@@ -76,12 +72,21 @@ export function InicioColeta() {
                   <Link to={`/coleta/${c.id}`} className="item-lista">
                     {conteudo}
                     {lote && <span className="selo">lote</span>}
+                    {!lote && c.versao !== 0 && !(m?.especie_id ?? c.especie_id) && <span className="selo alerta">sem espécie: ainda não virou lote</span>}
                   </Link>
                 </li>
               );
             })}
           </ul>
+          {minhas.some((c) => !loteDe?.get(c.id) && c.versao !== 0 && !(matrizes?.get(String(c.matriz_id))?.especie_id ?? c.especie_id)) && (
+            <p className="dica">Coleta de árvore sem espécie não vira lote de sementes. Abra a árvore em Árvores e diga a espécie: o lote nasce sozinho.</p>
+          )}
         </section>
+      )}
+      {!pode('relatorios') && (
+        <p className="link-centro">
+          <Link to="/coleta/relatorio">Relatório do meu serviço (PDF)</Link>
+        </p>
       )}
     </Tela>
   );

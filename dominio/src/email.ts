@@ -13,6 +13,8 @@ export interface AssinaturaEmail {
   linhas?: string;
   /** ex.: www.to.gov.br/semarh */
   site?: string;
+  /** telefone ou WhatsApp de trabalho: só a equipe dos viveiros vê (não vai no e-mail) */
+  telefone?: string;
 }
 
 export interface DadosEmailRetirada {

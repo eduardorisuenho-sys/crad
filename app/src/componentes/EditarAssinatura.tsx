@@ -47,7 +47,7 @@ export function EditarAssinatura() {
 
   return (
     <details className="cartao" data-testid="editar-assinatura">
-      <summary>Minha assinatura dos e-mails</summary>
+      <summary>Minha assinatura e telefone</summary>
       <p className="dica">Depois da retirada das mudas, quem pediu recebe um e-mail com o termo de entrega e o pedido das fotos do plantio. O e-mail vai assinado por quem registrou a retirada.</p>
       {!online && <p className="mensagem alerta">Conecte-se à internet para ver e mudar a sua assinatura.</p>}
       {a && (
@@ -77,6 +77,11 @@ export function EditarAssinatura() {
           <label>
             Site
             <input {...campo('site')} placeholder="Ex.: www.to.gov.br/semarh" />
+          </label>
+          <label>
+            Telefone ou WhatsApp de trabalho
+            <input type="tel" inputMode="tel" {...campo('telefone')} placeholder="(63) 99999-0000" />
+            <small className="dica">Só a equipe dos outros viveiros vê, para combinar transferências. Não vai no e-mail.</small>
           </label>
           {/* como fica no fim do e-mail */}
           <div className="previa-assinatura" data-testid="previa-assinatura">

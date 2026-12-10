@@ -80,7 +80,7 @@ describe.skipIf(!temPocketBase)('e-mail para quem pediu, depois da retirada', ()
   it('a assinatura é de quem registrou a retirada (cada um preenche a sua)', async () => {
     expect((await chamar(s, viveirista.token, 'GET', '/api/crads/minha-assinatura')).dados.assinatura).toMatchObject({ nome: 'Vivi Viveirista' });
     const nova = { nome: 'Vivi Viveirista', cargo: 'Técnica do viveiro', linhas: 'Gerência de Revitalização de Bacias Hidrográficas\nSecretaria do Meio Ambiente e Recursos Hídricos do Estado do Tocantins (SEMARH)', site: 'www.to.gov.br/semarh' };
-    expect((await chamar(s, viveirista.token, 'POST', '/api/crads/minha-assinatura', nova)).dados.assinatura).toEqual(nova);
+    expect((await chamar(s, viveirista.token, 'POST', '/api/crads/minha-assinatura', nova)).dados.assinatura).toEqual({ ...nova, telefone: '' });
     expect((await chamar(s, sol.token, 'GET', '/api/crads/minha-assinatura')).status).toBe(403);
     // e-mail de teste para a própria pessoa
     expect((await chamar(s, viveirista.token, 'POST', '/api/crads/email/testar', {})).dados).toEqual({ ok: true, para: 'viveirista@email.local' });

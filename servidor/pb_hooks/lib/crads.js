@@ -3549,7 +3549,7 @@ function enfileirarEmailRetirada(app, retirada) {
   app.save(rec);
 }
 function assinaturaDe(app, usuarioId, viveiro = "") {
-  var _a, _b, _c, _d, _e, _f;
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   const u = usuarioId ? buscar(app, "users", usuarioId) : null;
   const nome = String((_a = u == null ? void 0 : u.getString("name")) != null ? _a : "").trim() || "Equipe do CRAD";
   let a = {};
@@ -3563,11 +3563,13 @@ function assinaturaDe(app, usuarioId, viveiro = "") {
       nome: String(a.nome),
       cargo: String((_d = a.cargo) != null ? _d : ""),
       linhas: String((_e = a.linhas) != null ? _e : ""),
-      site: String((_f = a.site) != null ? _f : "")
+      site: String((_f = a.site) != null ? _f : ""),
+      telefone: String((_g = a.telefone) != null ? _g : "")
     };
   return {
     nome,
-    linhas: [viveiro, "Centro de Recupera\xE7\xE3o de \xC1reas Degradadas (CRAD)"].filter(Boolean).join("\n")
+    linhas: [viveiro, "Centro de Recupera\xE7\xE3o de \xC1reas Degradadas (CRAD)"].filter(Boolean).join("\n"),
+    telefone: String((_h = a == null ? void 0 : a.telefone) != null ? _h : "")
   };
 }
 var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -3778,7 +3780,8 @@ function minhaAssinatura(app, auth, nova) {
       nome: corta(nova.nome, 120),
       cargo: corta(nova.cargo, 160),
       linhas: corta(nova.linhas, 1200),
-      site: corta(nova.site, 200)
+      site: corta(nova.site, 200),
+      telefone: corta(nova.telefone, 40)
     };
     if (!a.nome) throw new Error("Escreva o nome que vai na assinatura.");
     const u = app.findRecordById("users", auth.id);
@@ -3947,8 +3950,46 @@ function estoquesParaTransferir(app, auth) {
       };
     }).sort((a, b2) => a.nome.localeCompare(b2.nome, "pt-BR")),
     sementes: e.sementes.map(comNome),
-    mudas: e.mudas.map(comNome)
+    mudas: e.mudas.map(comNome),
+    contatos: contatosDaEquipe(app),
+    coletas_sem_lote: coletasSemLote(app)
   };
+}
+var ROTULO_PERFIL_CONTATO = { gestor: "gestor", viveirista: "viveirista", coletor: "coletor" };
+function contatosDaEquipe(app) {
+  var _a;
+  const out = [];
+  const visto = /* @__PURE__ */ new Set();
+  for (const v of app.findRecordsByFilter("usuario_viveiro", "excluido = false", "", 0, 0)) {
+    const perfil = v.getString("perfil");
+    if (!ROTULO_PERFIL_CONTATO[perfil]) continue;
+    const uid = v.getString("usuario_id");
+    const viv = v.getString("viveiro_id");
+    if (visto.has(uid + viv)) continue;
+    const u = buscar(app, "users", uid);
+    if (!u) continue;
+    const a = assinaturaDe(app, uid);
+    if (!String((_a = a.telefone) != null ? _a : "").trim()) continue;
+    visto.add(uid + viv);
+    out.push({ viveiro_id: viv, nome: String(u.getString("name") || a.nome), perfil: ROTULO_PERFIL_CONTATO[perfil], telefone: String(a.telefone) });
+  }
+  return out.sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR"));
+}
+function coletasSemLote(app) {
+  var _a, _b, _c;
+  const ligadas = new Set(todos(app, "lote_sementes_coleta").map((l) => String(l.coleta_id)));
+  const especieDa = new Map(todos(app, "matriz").map((m) => {
+    var _a2;
+    return [m.id, String((_a2 = m.especie_id) != null ? _a2 : "")];
+  }));
+  const n2 = {};
+  for (const c of todos(app, "coleta")) {
+    if (ligadas.has(c.id)) continue;
+    if (c.especie_id || especieDa.get(String((_a = c.matriz_id) != null ? _a : ""))) continue;
+    const v = String((_b = c.viveiro_id) != null ? _b : "");
+    n2[v] = ((_c = n2[v]) != null ? _c : 0) + 1;
+  }
+  return n2;
 }
 function loteParaTransferir(app, tipo, loteId) {
   const lote = (tipo === "sementes" ? estoqueAgora(app).sementes : estoqueAgora(app).mudas).find((l) => l.lote_id === loteId);

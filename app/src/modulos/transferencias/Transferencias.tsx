@@ -16,11 +16,14 @@ import { lerEstoques, whatsapp, type Estoques } from './api';
 const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string; material?: string; unidade?: string; quantidade?: number }) =>
   l.a_pesar
     ? Number(l.quantidade ?? 0) > 0
-      ? `${descreverMaterial(l.material ?? 'fruto', l.unidade ?? 'frutos', Number(l.quantidade))} (ainda sem pesar)`
+      ? `${descreverMaterial(l.material ?? 'fruto', l.unidade ?? 'frutos', Number(l.quantidade))} (${semPesar(l)})`
       : `falta pesar ou contar as sementes${l.nota ? ` (${l.nota})` : ''}`
     : l.unidade
       ? descreverMaterial('semente', l.unidade, Number(l.quantidade ?? 0))
       : [l.g > 0 ? fmtG(l.g) : '', l.unid > 0 ? `${numBR(l.unid)} sementes` : ''].filter(Boolean).join(' · ');
+
+/** frutos e litros ainda vão ser pesados; sementes em g/kg têm só o peso anotado na coleta */
+const semPesar = (l: { material?: string; unidade?: string }) => (l.material !== 'fruto' && (l.unidade === 'g' || l.unidade === 'kg') ? 'peso anotado na coleta' : 'ainda sem pesar');
 
 const dataBR = (d: unknown) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 
@@ -152,27 +155,22 @@ export function Transferencias() {
           <input className="campo-busca" type="search" placeholder="Procurar espécie" aria-label="Procurar espécie nos outros viveiros" value={busca} onChange={(e) => setBusca(e.target.value)} />
         )}
         {outros.map(({ v, lotes }) => {
-          const zap = whatsapp(v.telefone);
+          const equipe = (estoques?.contatos ?? []).filter((c) => c.viveiro_id === v.id);
+          const semLote = estoques?.coletas_sem_lote?.[v.id] ?? 0;
           return (
             <div key={v.id} className="cartao viveiro-estoque" data-testid={`estoque-${v.sigla || v.id}`}>
               <h3>{v.nome}</h3>
-              <p className="acoes-contato">
-                {v.telefone ? (
-                  <>
-                    <a href={`tel:${v.telefone.replace(/\D/g, '')}`} className="botao-secundario">
-                      <Icone nome="telefone" /> Ligar {v.telefone}
-                    </a>
-                    {zap && (
-                      <a href={zap} target="_blank" rel="noopener noreferrer" className="botao-secundario">
-                        <Icone nome="compartilhar" /> WhatsApp
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <small className="dica">Telefone do viveiro não cadastrado (Viveiros).</small>
-                )}
-              </p>
+              {v.telefone && <Contato rotulo="Viveiro" telefone={v.telefone} />}
+              {equipe.map((c) => (
+                <Contato key={c.nome + c.telefone} rotulo={`${c.nome} (${c.perfil})`} telefone={c.telefone} />
+              ))}
+              {!v.telefone && !equipe.length && <p className="dica">Ninguém deste viveiro deixou telefone. Cada pessoa da equipe pode pôr o seu em Ajustes → Minha assinatura e telefone.</p>}
               {!lotes.length && <p className="vazio">{tipo === 'sementes' ? 'Sem sementes em estoque.' : 'Sem mudas disponíveis.'}</p>}
+              {tipo === 'sementes' && semLote > 0 && (
+                <p className="dica" data-testid="coletas-sem-lote">
+                  {semLote === 1 ? '1 coleta ainda não virou lote' : `${semLote} coletas ainda não viraram lote`}: a árvore está sem espécie. Quando alguém disser a espécie em Árvores, o lote aparece aqui.
+                </p>
+              )}
               <ul className="lista">
                 {lotes.map((l) => (
                   <li key={l.lote_id} className="item-lista">
@@ -210,5 +208,25 @@ export function Transferencias() {
         </ul>
       </section>
     </Tela>
+  );
+}
+
+/** Uma linha de contato: quem é, o número, Ligar e WhatsApp. */
+function Contato({ rotulo, telefone }: { rotulo: string; telefone: string }) {
+  const zap = whatsapp(telefone);
+  return (
+    <p className="acoes-contato">
+      <small>
+        {rotulo}: <strong>{telefone}</strong>
+      </small>
+      <a href={`tel:${telefone.replace(/\D/g, '')}`} className="botao-secundario">
+        <Icone nome="telefone" /> Ligar
+      </a>
+      {zap && (
+        <a href={zap} target="_blank" rel="noopener noreferrer" className="botao-secundario">
+          <Icone nome="compartilhar" /> WhatsApp
+        </a>
+      )}
+    </p>
   );
 }

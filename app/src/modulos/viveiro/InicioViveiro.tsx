@@ -42,33 +42,36 @@ export function InicioViveiro() {
 
   return (
     <Tela titulo="Viveiro">
-      <div className="acoes">
+      {/* a ação do dia a dia primeiro (verde); as de vez em quando depois; o manual por último */}
+      <div className="lista-grande">
         {pode('producao') && (
-          <Link to="/viveiro/semeadura" className="botao-secundario">
-            <Icone nome="muda" /> Nova semeadura
+          <Link to="/viveiro/semeadura" className="botao-grande verde">
+            <Icone nome="muda" tamanho={36} />
+            <span>Nova semeadura</span>
+          </Link>
+        )}
+        {pode('estoque_inicial') && (
+          <Link to="/viveiro/estoque-inicial" className="botao-grande">
+            <Icone nome="mais" tamanho={36} />
+            <span>
+              Registrar mudas<small className="dica-botao">Mudas que já estão no viveiro</small>
+            </span>
           </Link>
         )}
         {pode('inventario') && (
-          <Link to="/viveiro/inventario" className="botao-secundario">
-            <Icone nome="catalogo" /> Inventário
+          <Link to="/viveiro/inventario" className="botao-grande">
+            <Icone nome="catalogo" tamanho={36} />
+            <span>Inventário</span>
           </Link>
         )}
-      </div>
-      <Link to="/manuais" className="botao-grande" data-testid="manual-viveirista">
-        <Icone nome="catalogo" tamanho={36} />
-        <span>
-          Manual do viveirista<small className="dica-botao">Germinação de sementes e produção de mudas</small>
-        </span>
-      </Link>
-      {pode('producao') && <BotaoTransferencias tipo="mudas" />}
-      {pode('estoque_inicial') && (
-        <Link to="/viveiro/estoque-inicial" className="botao-grande verde">
-          <Icone nome="mais" tamanho={36} />
+        {pode('producao') && <BotaoTransferencias tipo="mudas" />}
+        <Link to="/manuais" className="botao-grande" data-testid="manual-viveirista">
+          <Icone nome="catalogo" tamanho={36} />
           <span>
-            Registrar mudas<small className="dica-botao">Mudas que já estão no viveiro</small>
+            Manual do viveirista<small className="dica-botao">Germinação de sementes e produção de mudas</small>
           </span>
         </Link>
-      )}
+      </div>
       <div className="filtros" role="group" aria-label="Situação">
         <button className={`chip ${!fase ? 'ativo' : ''}`} onClick={() => setFase('')}>
           Todas

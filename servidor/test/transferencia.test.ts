@@ -198,6 +198,16 @@ describe.skipIf(!temPocketBase)('transferência de sementes e mudas entre viveir
     expect((await estoques(coletor.token)).status).toBe(403);
   });
 
+  it('mostra o telefone de quem trabalha no viveiro e as coletas que não viraram lote (árvore sem espécie)', async () => {
+    const r = await chamar(s, vivA.token, 'POST', '/api/crads/minha-assinatura', { nome: 'Viveirista Araguatins', telefone: '(63) 98888-1111' });
+    expect(r.status, JSON.stringify(r.dados)).toBe(200);
+    const m = await criar('matriz', { codigo: 'MT-2026-0991', viveiro_id: ARA });
+    await criar('coleta', { matriz_id: m.id, data: '2026-09-02', viveiro_id: ARA, material: 'semente', quantidade: 50, unidade: 'g' });
+    const e = (await estoques(vivP.token)).dados;
+    expect(e.contatos).toEqual([expect.objectContaining({ viveiro_id: ARA, nome: 'Viveirista Araguatins', perfil: 'viveirista', telefone: '(63) 98888-1111' })]);
+    expect(e.coletas_sem_lote[ARA]).toBe(1);
+  });
+
   it('sementes em gramas: sai do saldo de Araguatins e já entra em Palmas (lote novo, ligado à origem), sem pedido', async () => {
     expect((await post(vivP.token, 'enviar', { tipo: 'sementes', lote_origem_id: loteS, viveiro_destino_id: PAL, quantidade: 300 })).dados.message).toMatch(/permissão para enviar/);
     expect((await post(vivA.token, 'enviar', { tipo: 'sementes', lote_origem_id: loteS, viveiro_destino_id: PAL, quantidade: 5000 })).dados.message).toBe('O lote tem 2.000 g de sementes.');

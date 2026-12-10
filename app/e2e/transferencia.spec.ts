@@ -133,7 +133,7 @@ test('sementes em gramas: o outro viveiro vê o estoque, envia sem pedido e já 
   await page.getByTestId('botao-transferencias-sementes').click();
   const outro = page.getByTestId('estoque-TRF');
   await expect(outro).toContainText('Árvore-de-longe');
-  await expect(outro).toContainText('2.000 g de sementes');
+  await expect(outro).toContainText('2 kg de sementes');
   await expect(outro.getByRole('link', { name: /WhatsApp/ })).toHaveAttribute('href', /wa\.me\/5563999990000/);
   await expect(page.getByRole('link', { name: 'Pedir' })).toHaveCount(0);
 
