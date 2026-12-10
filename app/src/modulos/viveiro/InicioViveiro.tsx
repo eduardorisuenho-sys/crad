@@ -9,18 +9,21 @@ import { escolherFoto, FotoDaLista, PARTES_MUDAS, useFotosDe } from '../../compo
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { nomesEspecies } from '../coleta/dados';
-import { lotesDeMudas } from './dados';
+import { lotesDeMudas, RECIPIENTES } from './dados';
 import { mostrarNumero } from '../../plataforma/numero';
 
 export function InicioViveiro() {
   const { repo, db, viveiroId, pode } = useApp();
-  // '' = todas; 'pronta' = prontas para doação; 'formacao' = ainda crescendo
-  const [fase, setFase] = useState<'' | 'pronta' | 'formacao'>('');
+  // '' = todas; 'pronta' = prontas; 'formacao' = ainda crescendo; 'semeadas' = semeadas, esperando germinar
+  const [fase, setFase] = useState<'' | 'pronta' | 'formacao' | 'semeadas'>('');
   const lotes = useLiveQuery(() => lotesDeMudas(repo), [repo, viveiroId]) ?? [];
   const nomes = useLiveQuery(() => nomesEspecies(db), [db]);
   const especies = useLiveQuery(async () => new Map((await db.colecao('especie').toArray()).map((e) => [e.id, e])), [db]);
-  // lote zerado (todas as mudas já saíram) some do viveiro; fica só no histórico e nos relatórios
-  const ativos = lotes.filter((l) => l.lote.situacao !== 'encerrado' && (l.saldo > 0 || l.recusado));
+  // lote zerado (todas as mudas já saíram) some do viveiro; fica só no histórico e nos relatórios.
+  // O lote recém-semeado (ainda sem muda contada) aparece, como "semeado, esperando germinar".
+  const ativos = lotes.filter((l) => l.lote.situacao !== 'encerrado' && (l.saldo > 0 || l.recusado || l.aguardando));
+  const semeadas = ativos.filter((l) => l.aguardando && l.saldo <= 0);
+  const dataBR = (d: unknown) => String(d ?? '').slice(0, 10).split('-').reverse().join('/');
   const hoje = new Date().toISOString();
 
   const pronta = (l: { lote: Record<string, unknown> }) => l.lote.fase_atual === 'pronta';
@@ -31,7 +34,7 @@ export function InicioViveiro() {
     for (const l of ativos) if (l.lote.fase_atual === 'pronta') m.set(String(l.lote.especie_id), (m.get(String(l.lote.especie_id)) ?? 0) + l.saldo);
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [ativos]);
-  const lista = ativos.filter((l) => !fase || (fase === 'pronta') === pronta(l));
+  const lista = ativos.filter((l) => (fase === 'semeadas' ? semeadas.includes(l) : !fase || (!semeadas.includes(l) && (fase === 'pronta') === pronta(l))));
   // foto das mudas no começo de cada lote: a do próprio lote ou, sem ela, a de outro lote da
   // mesma espécie (como no catálogo)
   const fotos = useFotosDe(ativos.map((l) => l.lote.id));
@@ -78,10 +81,14 @@ export function InicioViveiro() {
             Em formação ({totalFormacao})
           </button>
         )}
-
+        {semeadas.length > 0 && (
+          <button className={`chip ${fase === 'semeadas' ? 'ativo' : ''}`} onClick={() => setFase('semeadas')} data-testid="filtro-semeadas">
+            Semeadas, esperando germinar ({semeadas.length})
+          </button>
+        )}
       </div>
       <ul className="lista">
-        {lista.map(({ lote, saldo, germinadas, recusado }) => {
+        {lista.map(({ lote, saldo, germinadas, recusado, aguardando }) => {
           const previsao = dataPrevistaPronta(lote.data_semeadura as string, especies?.get(String(lote.especie_id))?.meses_ate_pronta as number);
           const taxa = taxaGerminacao(lote.sementes_semeadas as number, germinadas);
           return (
@@ -93,7 +100,17 @@ export function InicioViveiro() {
                     {String(lote.codigo)} · {nomes?.get(String(lote.especie_id)) ?? ''}
                   </strong>
                   <small>
+                    {aguardando && saldo <= 0 ? (
+                      <>
+                        Semeado em {dataBR(lote.data_semeadura)}
+                        {Number(lote.sementes_semeadas ?? 0) > 0 ? ` · ${mostrarNumero(Number(lote.sementes_semeadas))} sementes` : ''}
+                        {lote.recipiente ? ` · ${RECIPIENTES.find((r) => r.valor === lote.recipiente)?.rotulo ?? String(lote.recipiente)}` : ''} · esperando germinar
+                      </>
+                    ) : (
+                      <>
                     {lote.fase_atual === 'pronta' ? 'Pronta para ir ao campo' : lote.pronta_em ? `Pronta para ir ao campo em ${String(lote.pronta_em).slice(0, 10).split('-').reverse().join('/')}` : 'Em formação'} · {saldo} mudas{taxa !== null ? ` · germinação ${mostrarNumero(taxa)}%` : ''}
+                      </>
+                    )}
                   </small>
                 </div>
                 {atrasado(previsao, lote.fase_atual as string, hoje) && <span className="selo">atrasado</span>}

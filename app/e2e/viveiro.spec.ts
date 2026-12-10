@@ -44,6 +44,15 @@ test('viveirista semeia, conta germinação, registra perda, marca como pronta e
   const codigo = (await page.getByTestId('etiqueta-lm').locator('.codigo-grande').innerText()).trim();
   // O LS já veio definitivo do servidor; o LM herda o número dele.
   expect(codigo).toMatch(/^LM-\d{4}-\d{3}-A$/);
+  const fichaDoLote = page.url();
+
+  // Recém-semeado (sem muda contada): aparece no Viveiro, "esperando germinar"
+  await page.goto('/viveiro');
+  await page.getByTestId('filtro-semeadas').click();
+  const semeado = page.locator('.item-lista', { hasText: codigo });
+  await expect(semeado).toContainText('200 sementes · Tubete · esperando germinar');
+  await expect(semeado).toContainText(`Semeado em ${new Date().toLocaleDateString('pt-BR')}`);
+  await page.goto(fichaDoLote);
 
   // Germinação: 120 e depois 150 (acumulado) → taxa 75%
   const registrar = async (acao: string) => page.getByRole('button', { name: acao, exact: true }).click();

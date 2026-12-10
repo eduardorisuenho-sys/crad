@@ -519,6 +519,7 @@ O que o Módulo 3 entrega (tudo funciona sem internet):
 - **Medição** (altura média), no histórico do lote.
 - **Inventário:** contagem por lote; as diferenças viram ajustes no estoque.
 - **Lista do viveiro**: prontas para doação ou em formação, com saldo e mudas prontas por espécie.
+- **Semeadas, esperando germinar**: o lote recém-semeado (ainda sem muda contada) aparece no Viveiro, com a data da semeadura, o número de sementes e o recipiente; filtro próprio.
 - **Rastreio:** o lote de mudas leva ao lote de sementes, que leva às matrizes.
 - **Transferência entre viveiros** (sementes e mudas), em **Sementes → Transferir para outro viveiro** e **Viveiro → Transferir para outro viveiro**. Só a transferência do material, **sem pedido**:
   - o viveirista **vê o que os outros viveiros têm** (lotes e quantidades) e o **telefone/WhatsApp** de cada um, para combinar;

@@ -22,6 +22,8 @@ export interface LoteMudasResumo {
   lote: Registro;
   saldo: number;
   germinadas: number;
+  /** semeado e ainda sem nenhuma muda registrada (esperando germinar) */
+  aguardando: boolean;
   /** o servidor recusou o lote ou uma entrada de mudas */
   recusado: boolean;
 }
@@ -38,6 +40,7 @@ export async function lotesDeMudas(repo: Repositorio): Promise<LoteMudasResumo[]
       // o servidor recusou o lote ou uma entrada de mudas: não vale até corrigir (ver Avisos)
       recusado: !!lote._rejeitado || (porLoteMov.get(lote.id) ?? []).some((m) => m._rejeitado),
       germinadas: Math.max(0, ...(porLoteEv.get(lote.id) ?? []).map((e) => Number(e.quantidade ?? 0))),
+      aguardando: !(porLoteMov.get(lote.id) ?? []).some((m) => !m.excluido && Number(m.quantidade ?? 0) !== 0),
     }))
     .sort((a, b) => String(b.lote.codigo).localeCompare(String(a.lote.codigo)));
 }
