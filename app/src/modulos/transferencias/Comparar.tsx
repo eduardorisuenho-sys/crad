@@ -40,10 +40,29 @@ export function Comparar() {
       .filter(Boolean)
       .join(' · ');
 
+  // Soma de cada viveiro, para a linha Total.
+  const somaViveiro = (lista: typeof linhas, id: string) => {
+    const t = { g: 0, unid: 0, mudas: 0, a_pesar: 0, lotes: 0 };
+    for (const l of lista) {
+      const c = l.por[id];
+      t.g = Math.round((t.g + c.g) * 100) / 100;
+      t.unid += c.unid;
+      t.mudas += c.mudas;
+      t.a_pesar += c.a_pesar;
+      t.lotes += c.lotes;
+    }
+    return t;
+  };
+
   function planilha() {
     const cab = ['Espécie', ...viveiros.flatMap((v) => [`${v.nome}: sementes (g)`, `${v.nome}: sementes (unidades)`, `${v.nome}: lotes a pesar`, `${v.nome}: mudas disponíveis`]), 'Viveiros sem a espécie'];
     const corpo = (r?.linhas ?? []).map((l) => [l.especie, ...viveiros.flatMap((v) => [l.por[v.id].g, l.por[v.id].unid, l.por[v.id].a_pesar, l.por[v.id].mudas]), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]);
-    const bytes = escreverXlsx([{ nome: 'Espécie por viveiro', linhas: [cab, ...corpo] }]);
+    const todas = r?.linhas ?? [];
+    const total = ['Total', ...viveiros.flatMap((v) => {
+      const t = somaViveiro(todas, v.id);
+      return [t.g, t.unid, t.a_pesar, t.mudas];
+    }), ''];
+    const bytes = escreverXlsx([{ nome: 'Espécie por viveiro', linhas: [cab, ...corpo, total] }]);
     baixar(
       new Blob([bytes as BlobPart], {
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -79,7 +98,10 @@ export function Comparar() {
     doc.secao('Espécie por viveiro', 'Sementes em estoque (gramas ou unidades), lotes ainda a pesar e mudas disponíveis (sem as reservadas). Traço = o viveiro não tem a espécie.');
     doc.tabela(
       [{ titulo: 'Espécie', largura: 50 }, ...viveiros.map((v) => ({ titulo: v.nome, largura: 34 })), { titulo: 'Falta em', largura: 40 }],
-      r.linhas.map((l) => [l.especie, ...viveiros.map((v) => celula(l.por[v.id]) || '—'), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]),
+      [
+        ...r.linhas.map((l) => [l.especie, ...viveiros.map((v) => celula(l.por[v.id]) || '—'), l.faltam.map((id) => viveiros.find((v) => v.id === id)?.nome).join(', ')]),
+        ['Total', ...viveiros.map((v) => celula(somaViveiro(r.linhas, v.id)) || '—'), ''],
+      ],
     );
     baixar(doc.fim(), `crad-comparar-viveiros-${new Date().toLocaleDateString('sv-SE')}.pdf`);
   }
@@ -166,6 +188,18 @@ export function Comparar() {
                     </tr>
                   )}
                 </tbody>
+                {linhas.length > 0 && (
+                  <tfoot>
+                    <tr>
+                      <th className="texto">Total ({numBR(linhas.length)} {linhas.length === 1 ? 'espécie' : 'espécies'})</th>
+                      {viveiros.map((v) => (
+                        <td key={v.id} className="texto">
+                          {celula(somaViveiro(linhas, v.id)) || '—'}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
               </table>
             </div>
           </section>

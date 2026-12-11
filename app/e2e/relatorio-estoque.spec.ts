@@ -56,6 +56,10 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
   await expect(totais.locator('li', { hasText: 'O catálogo atende' }).locator('strong')).toHaveText('64,3%');
   await expect(page.getByTestId('graficos-estoque')).toContainText('Árvore-do-estoque-contado');
   await expect(page.getByTestId('proximos-prontos')).toContainText('LM-2026-I-962');
+  // linhas Total no fim das tabelas e da lista
+  await expect(page.getByTestId('tabela-lotes').locator('tfoot td')).toHaveText(['170', '30', '90', '']);
+  await expect(page.getByTestId('tabela-lotes').locator('tfoot th')).toHaveText('Total (2 lotes)');
+  await expect(page.getByTestId('total-proximos')).toHaveText('Total: 1 lote · 50 mudas');
 
   // resumo atual no fim
   const resumo = page.getByTestId('resumo-estoque');

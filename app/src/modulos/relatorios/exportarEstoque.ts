@@ -4,6 +4,7 @@ import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 
 const dataBR = (d: string) => (d ? d.split('-').reverse().join('/') : '');
 const n = (v: number) => v.toLocaleString('pt-BR');
+const somar = <T,>(lista: T[], f: (x: T) => number) => lista.reduce((s, x) => s + f(x), 0);
 
 export function abasEstoque(r: RelatorioEstoque, recorte: string) {
   return [
@@ -18,17 +19,22 @@ export function abasEstoque(r: RelatorioEstoque, recorte: string) {
     },
     {
       nome: 'Por viveiro',
-      linhas: [['Viveiro', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas', 'No catálogo', 'Em formação', 'Pedidas (aguardando análise)'], ...r.porViveiro.map((v) => [v.viveiro, v.lotes, v.estoque, v.prontas, v.reservadas, v.disponiveis, v.formacao, v.pedidas_analise])],
+      linhas: [['Viveiro', 'Lotes', 'No viveiro', 'Prontas', 'Reservadas', 'No catálogo', 'Em formação', 'Pedidas (aguardando análise)'], ...r.porViveiro.map((v) => [v.viveiro, v.lotes, v.estoque, v.prontas, v.reservadas, v.disponiveis, v.formacao, v.pedidas_analise]), totalViveiros(r)],
     },
     {
       nome: 'Lotes',
-      linhas: [['Lote', 'Espécie', 'Viveiro', 'Fase', 'Origem', 'Canteiro', 'Mudas no lote', 'Reservadas', 'No catálogo', 'Fica pronto em', 'Data'], ...r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.origem, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em), l.pronta_em ? (l.data_marcada ? 'marcada (entra sozinho)' : 'prevista pela espécie') : ''])],
+      linhas: [['Lote', 'Espécie', 'Viveiro', 'Fase', 'Origem', 'Canteiro', 'Mudas no lote', 'Reservadas', 'No catálogo', 'Fica pronto em', 'Data'], ...r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.origem, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em), l.pronta_em ? (l.data_marcada ? 'marcada (entra sozinho)' : 'prevista pela espécie') : '']), ['Total', '', '', '', '', '', somar(r.lotes, (l) => l.saldo), somar(r.lotes, (l) => l.reservadas), somar(r.lotes, (l) => l.disponiveis), '', '']],
     },
     {
       nome: 'Próximos a ficar prontos',
-      linhas: [['Data', 'Lote', 'Espécie', 'Viveiro', 'Mudas', 'Data'], ...r.proximos.map((l) => [dataBR(l.pronta_em), l.codigo, l.especie, l.viveiro, l.saldo, l.data_marcada ? 'marcada' : 'prevista'])],
+      linhas: [['Data', 'Lote', 'Espécie', 'Viveiro', 'Mudas', 'Data'], ...r.proximos.map((l) => [dataBR(l.pronta_em), l.codigo, l.especie, l.viveiro, l.saldo, l.data_marcada ? 'marcada' : 'prevista']), ['Total', `${r.proximos.length} ${pl(r.proximos.length, 'lote')}`, '', '', somar(r.proximos, (l) => l.saldo), '']],
     },
   ];
+}
+
+function totalViveiros(r: RelatorioEstoque) {
+  const v = r.porViveiro;
+  return ['Total', somar(v, (x) => x.lotes), somar(v, (x) => x.estoque), somar(v, (x) => x.prontas), somar(v, (x) => x.reservadas), somar(v, (x) => x.disponiveis), somar(v, (x) => x.formacao), somar(v, (x) => x.pedidas_analise)];
 }
 
 export function planilhaEstoque(r: RelatorioEstoque, recorte: string): Blob {
@@ -108,6 +114,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
         { titulo: 'Pedidas (análise)', largura: 28, direita: true },
       ],
       r.porViveiro.map((v) => [v.viveiro, v.lotes, v.estoque, v.prontas, v.reservadas, v.disponiveis, v.formacao, v.pedidas_analise]),
+      totalViveiros(r),
     );
   }
 
@@ -123,6 +130,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
         { titulo: 'Data', largura: 30 },
       ],
       r.proximos.slice(0, 40).map((l) => [dataBR(l.pronta_em), l.codigo, l.especie, l.viveiro, l.saldo, l.data_marcada ? 'marcada' : 'prevista']),
+      ['Total', `${n(r.proximos.length)} ${pl(r.proximos.length, 'lote')}`, '', '', somar(r.proximos, (l) => l.saldo), ''],
     );
   }
 
@@ -140,6 +148,7 @@ export async function pdfEstoque(r: RelatorioEstoque, recorte: string, orgao: st
       { titulo: 'Fica pronto', largura: 20, direita: true },
     ],
     r.lotes.map((l) => [l.codigo, l.especie, l.viveiro, l.fase, l.canteiro, l.saldo, l.reservadas, l.disponiveis, dataBR(l.pronta_em)]),
+    [`Total (${n(r.lotes.length)} ${pl(r.lotes.length, 'lote')})`, '', '', '', '', somar(r.lotes, (l) => l.saldo), somar(r.lotes, (l) => l.reservadas), somar(r.lotes, (l) => l.disponiveis), ''],
   );
 
   doc.resumo('Resumo atual', r.resumo);

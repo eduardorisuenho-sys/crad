@@ -6,10 +6,12 @@ const PLANTIO: Record<string, string> = { comprovado: 'com fotos', 'sem fotos': 
 const dataBR = (d: string) => (d ? d.split('-').reverse().join('/') : '');
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
 
+const somar = <T,>(lista: T[], f: (x: T) => number) => lista.reduce((s, x) => s + f(x), 0);
+
 export function abasPedidos(r: RelatorioPedidos, recorte: string) {
   const grupo = (nome: string, primeira: string, linhas: RelatorioPedidos['porMunicipio']) => ({
     nome,
-    linhas: [[primeira, 'Pedidos', 'Mudas pedidas', 'Mudas entregues', '% entregue'], ...linhas.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.entregues, pct(g.entregues, g.pedidas)])],
+    linhas: [[primeira, 'Pedidos', 'Mudas pedidas', 'Mudas entregues', '% entregue'], ...linhas.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.entregues, pct(g.entregues, g.pedidas)]), ['Total', r.totais.pedidos, somar(linhas, (g) => g.pedidas), somar(linhas, (g) => g.entregues), pct(somar(linhas, (g) => g.entregues), somar(linhas, (g) => g.pedidas))]],
   });
   return [
     { nome: 'Resumo', linhas: [['Relatório de pedidos de mudas'], ['Filtros', recorte], [], ...r.resumo.map((f) => [f])] },
@@ -18,16 +20,17 @@ export function abasPedidos(r: RelatorioPedidos, recorte: string) {
       linhas: [
         ['Pedido', 'Data do pedido', 'Quem pediu', 'Tipo', 'Instituição', 'Onde pediu', 'Viveiro', 'Município', 'Finalidade', 'Área (ha)', 'Espécies (pedidas)', 'Mudas pedidas', 'Aprovadas', 'Entregues', 'Situação', 'Data da retirada', 'Plantando Água', 'Plantio', 'Sobrevivência (%)'],
         ...r.linhas.map((l) => [l.codigo, dataBR(l.data), l.solicitante, l.tipo, l.instituicao, l.canal, l.viveiro, l.municipio, l.finalidade, l.area_ha, l.especies, l.pedidas, l.aprovadas, l.entregues, ROTULO_GRUPO[l.situacao], dataBR(l.retirada), l.programa ? 'sim' : 'não', PLANTIO[l.plantio], l.sobrevivencia]),
+        ['Total', '', '', '', '', '', '', '', '', somar(r.linhas, (l) => Number(l.area_ha) || 0), '', r.totais.pedidas, r.totais.aprovadas, r.totais.entregues, '', '', '', '', ''],
       ],
     },
     {
       // uma linha por espécie de cada pedido (para tabela dinâmica)
       nome: 'Espécies de cada pedido',
-      linhas: [['Pedido', 'Data do pedido', 'Quem pediu', 'Município', 'Espécie', 'Pedidas', 'Aprovadas', 'Entregues', 'Situação'], ...r.linhas.flatMap((l) => l.itens.map((i) => [l.codigo, dataBR(l.data), l.solicitante, l.municipio, i.especie, i.pedidas, i.aprovadas, i.entregues, ROTULO_GRUPO[l.situacao]]))],
+      linhas: [['Pedido', 'Data do pedido', 'Quem pediu', 'Município', 'Espécie', 'Pedidas', 'Aprovadas', 'Entregues', 'Situação'], ...r.linhas.flatMap((l) => l.itens.map((i) => [l.codigo, dataBR(l.data), l.solicitante, l.municipio, i.especie, i.pedidas, i.aprovadas, i.entregues, ROTULO_GRUPO[l.situacao]])), ['Total', '', '', '', '', r.totais.pedidas, r.totais.aprovadas, r.totais.entregues, '']],
     },
     {
       nome: 'Por espécie',
-      linhas: [['Espécie', 'Pedidos', 'Mudas pedidas', 'Aprovadas', 'Mudas entregues', '% entregue'], ...r.porEspecie.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.aprovadas, g.entregues, pct(g.entregues, g.pedidas)])],
+      linhas: [['Espécie', 'Pedidos', 'Mudas pedidas', 'Aprovadas', 'Mudas entregues', '% entregue'], ...r.porEspecie.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.aprovadas, g.entregues, pct(g.entregues, g.pedidas)]), ['Total', r.totais.pedidos, r.totais.pedidas, r.totais.aprovadas, r.totais.entregues, pct(r.totais.entregues, r.totais.pedidas)]],
     },
     grupo('Por mês', 'Mês', r.porMes),
     grupo('Por município', 'Município', r.porMunicipio),
@@ -102,6 +105,7 @@ export async function pdfPedidos(r: RelatorioPedidos, recorte: string, orgao = '
       { titulo: '% entregue', largura: 22, direita: true },
     ],
     r.porMunicipio.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.entregues, pctTxt(g.entregues, g.pedidas)]),
+    ['Total', t.pedidos, somar(r.porMunicipio, (g) => g.pedidas), somar(r.porMunicipio, (g) => g.entregues), pctTxt(somar(r.porMunicipio, (g) => g.entregues), somar(r.porMunicipio, (g) => g.pedidas))],
   );
   doc.secao('Por quem pediu');
   doc.tabela(
@@ -112,6 +116,7 @@ export async function pdfPedidos(r: RelatorioPedidos, recorte: string, orgao = '
       { titulo: 'Entregues', largura: 24, direita: true },
     ],
     r.porSolicitante.map((g) => [g.rotulo, g.pedidos, g.pedidas, g.entregues]),
+    ['Total', t.pedidos, somar(r.porSolicitante, (g) => g.pedidas), somar(r.porSolicitante, (g) => g.entregues)],
   );
   doc.secao(`Pedidos (${n(r.linhas.length)})`);
   doc.tabela(

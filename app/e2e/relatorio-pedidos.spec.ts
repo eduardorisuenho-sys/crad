@@ -62,6 +62,16 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   await expect(page.getByTestId('graficos-pedidos').locator('figure', { hasText: 'Mudas entregues por espécie' })).toContainText('Árvore-do-relatório');
   await expect(page.getByTestId('tabela-especies').locator('tr', { hasText: 'Árvore-do-relatório' }).first()).toContainText('42');
   await expect(page.getByTestId('tabela-solicitantes')).toContainText('Escola Relatório Girassol');
+  // linha Total no fim das tabelas: a soma de cada coluna
+  const num = (t: string) => Number(t.replace(/\./g, '').replace(',', '.')) || 0;
+  for (const id of ['tabela-especies', 'tabela-solicitantes', 'tabela-municipios']) {
+    const t = page.getByTestId(id);
+    await expect(t.locator('tfoot th')).toHaveText('Total');
+    for (const col of [3, 4]) {
+      const soma = (await t.locator(`tbody tr td:nth-child(${col})`).allTextContents()).reduce((s, x) => s + num(x), 0);
+      expect(num(await t.locator(`tfoot tr > :nth-child(${col})`).innerText()), `${id} coluna ${col}`).toBe(soma);
+    }
+  }
 
   if (process.env.CRADS_FOTO_RELATORIO) await page.screenshot({ path: process.env.CRADS_FOTO_RELATORIO, fullPage: true });
   // filtros: espécie, situação e onde pediu
@@ -83,8 +93,9 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Planilha' }).click()]);
   const abas = lerXlsx(new Uint8Array(await readFile((await d.path())!)));
   const pedidos = abas.find((a) => a.nome === 'Pedidos')!.linhas;
-  expect(pedidos.slice(1).map((l) => l[0]).sort()).toEqual(['DO-2026-951', 'DO-2026-952']);
-  expect(abas.find((a) => a.nome === 'Espécies de cada pedido')!.linhas).toHaveLength(4);
+  expect(pedidos.slice(1, -1).map((l) => l[0]).sort()).toEqual(['DO-2026-951', 'DO-2026-952']);
+  expect(pedidos.at(-1)![0]).toBe('Total');
+  expect(abas.find((a) => a.nome === 'Espécies de cada pedido')!.linhas).toHaveLength(5);
   // PDF também sai
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()]);
   expect(pdf.suggestedFilename()).toMatch(/^crad-pedidos-\d{4}-\d{2}-\d{2}\.pdf$/);

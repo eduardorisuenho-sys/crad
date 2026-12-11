@@ -752,6 +752,12 @@ escolhido:
   ("1,5 kg · 3 litros · 40 frutos").
 - **Transferências:** o que este viveiro pode enviar e o histórico.
 - **Inventário:** mudas no sistema e mudas contadas.
+- **Relatórios:** toda tabela termina com a linha **Total**, na tela, no PDF e
+  na planilha. Vale para indicadores por viveiro; pedidos por espécie, por
+  quem pediu e por município; estoque por viveiro e lotes com mudas; próximos
+  lotes a ficar prontos; e comparar viveiros. O total soma todas as linhas,
+  mesmo as escondidas em "Mostrar todos". Nas tabelas por espécie, a coluna
+  Pedidos do total conta cada pedido uma vez só.
 - **Pós-plantio:** pedidos retirados, plantios registrados e mudas plantadas.
 - **Árvores, metas e espécies:** quantas árvores e espécies.
 

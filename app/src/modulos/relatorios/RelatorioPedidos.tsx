@@ -323,9 +323,9 @@ export function RelatorioPedidos() {
         )}
       </section>
 
-      <TabelaGrupo titulo="Por espécie" testId="tabela-especies" primeira="Espécie" linhas={r.porEspecie} comAprovadas />
-      <TabelaGrupo titulo="Por quem pediu" testId="tabela-solicitantes" primeira="Quem pediu" linhas={r.porSolicitante} />
-      <TabelaGrupo titulo="Por município" testId="tabela-municipios" primeira="Município" linhas={r.porMunicipio} />
+      <TabelaGrupo titulo="Por espécie" testId="tabela-especies" primeira="Espécie" linhas={r.porEspecie} comAprovadas totalPedidos={r.totais.pedidos} />
+      <TabelaGrupo titulo="Por quem pediu" testId="tabela-solicitantes" primeira="Quem pediu" linhas={r.porSolicitante} totalPedidos={r.totais.pedidos} />
+      <TabelaGrupo titulo="Por município" testId="tabela-municipios" primeira="Município" linhas={r.porMunicipio} totalPedidos={r.totais.pedidos} />
 
       {/* ---- baixar */}
       <section className="cartao">
@@ -355,8 +355,15 @@ export function RelatorioPedidos() {
   );
 }
 
-function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false }: { titulo: string; primeira: string; linhas: Relatorio['porEspecie'] | Relatorio['porMunicipio']; testId: string; comAprovadas?: boolean }) {
+function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false, totalPedidos }: { titulo: string; primeira: string; linhas: Relatorio['porEspecie'] | Relatorio['porMunicipio']; testId: string; comAprovadas?: boolean; totalPedidos?: number }) {
   const [todas, setTodas] = useState(false);
+  // Soma de todas as linhas (não só as visíveis).
+  const soma = { pedidas: 0, aprovadas: 0, entregues: 0 };
+  for (const g of linhas) {
+    soma.pedidas += g.pedidas;
+    soma.aprovadas += (g as { aprovadas?: number }).aprovadas ?? 0;
+    soma.entregues += g.entregues;
+  }
   const mostrar = todas ? linhas : linhas.slice(0, 15);
   if (!linhas.length) return null;
   return (
@@ -386,6 +393,16 @@ function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false }:
               </tr>
             ))}
           </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <td>{totalPedidos == null ? '' : mostrarNumero(totalPedidos)}</td>
+              <td>{mostrarNumero(soma.pedidas)}</td>
+              {comAprovadas && <td>{mostrarNumero(soma.aprovadas)}</td>}
+              <td>{mostrarNumero(soma.entregues)}</td>
+              <td>{soma.pedidas ? `${mostrarNumero(Math.round((soma.entregues / soma.pedidas) * 1000) / 10)}%` : '—'}</td>
+            </tr>
+          </tfoot>
         </table>
       </div>
       {linhas.length > 15 && (

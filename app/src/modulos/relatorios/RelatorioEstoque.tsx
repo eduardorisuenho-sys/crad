@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import { relatorioEstoque, pl } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 import { useApp } from '../../contexto';
 import { mostrarNumero } from '../../plataforma/numero';
 import { baixar, carregarDadosEstoque } from './dados';
@@ -219,6 +220,14 @@ export function RelatorioEstoque() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th>Total</th>
+                  {(['estoque', 'prontas', 'reservadas', 'disponiveis', 'formacao', 'pedidas_analise'] as const).map((k) => (
+                    <td key={k}>{mostrarNumero(r.porViveiro.reduce((s, v) => s + v[k], 0))}</td>
+                  ))}
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
@@ -244,6 +253,11 @@ export function RelatorioEstoque() {
               </li>
             ))}
           </ul>
+          <TotalDaLista
+            testid="total-proximos"
+            partes={[`${mostrarNumero(r.proximos.length)} ${pl(r.proximos.length, 'lote')}`, `${mostrarNumero(r.proximos.reduce((s, l) => s + l.saldo, 0))} mudas`]}
+          />
+          {r.proximos.length > 10 && <p className="dica">A lista mostra os 10 primeiros; o total conta todos.</p>}
         </section>
       )}
 
@@ -279,6 +293,19 @@ export function RelatorioEstoque() {
                 </tr>
               ))}
             </tbody>
+            {r.lotes.length > 0 && (
+              <tfoot>
+                <tr>
+                  <th className="texto" colSpan={4}>
+                    Total ({mostrarNumero(r.lotes.length)} {pl(r.lotes.length, 'lote')})
+                  </th>
+                  <td>{mostrarNumero(r.lotes.reduce((s, l) => s + l.saldo, 0))}</td>
+                  <td>{mostrarNumero(r.lotes.reduce((s, l) => s + l.reservadas, 0))}</td>
+                  <td>{mostrarNumero(r.lotes.reduce((s, l) => s + l.disponiveis, 0))}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
         {r.lotes.length > 30 && (

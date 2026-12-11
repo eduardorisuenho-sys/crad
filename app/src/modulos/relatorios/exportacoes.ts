@@ -1,5 +1,5 @@
 /** Planilha, CSV, KML e PDF dos relatórios, gerados no aparelho. */
-import { escreverCsv, escreverKml, escreverXlsx, pontoDoPlantio, type AbaExportar, type DadosRelatorio, type FiltroRelatorio, type Indicadores } from '@crads/dominio';
+import { escreverCsv, escreverKml, escreverXlsx, pontoDoPlantio, pl, somarMedidas, type AbaExportar, type DadosRelatorio, type FiltroRelatorio, type Indicadores } from '@crads/dominio';
 import { ROTULO_FASE } from '../viveiro/dados';
 import { logomarcaNoPdf } from '../../plataforma/logomarca';
 import { nomesDe } from './dados';
@@ -19,7 +19,7 @@ export function tabelas(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<st
   const especie = (id: unknown) => nomes.get(String(id)) ?? '';
   const doacoes = d.doacoes.filter((x) => doViveiro(x, f) && noPeriodo(x.criado_no_aparelho_em, f) && (!programa || programa.has(x.id)));
   const idsDoacoes = new Map(doacoes.map((x) => [x.id, x]));
-  return [
+  const abas: AbaExportar[] = [
     {
       nome: 'Árvores',
       linhas: [
@@ -61,6 +61,14 @@ export function tabelas(d: DadosRelatorio, f: FiltroRelatorio, programa?: Set<st
       ],
     },
   ];
+  // Linha Total no fim de cada aba (soma das colunas de números).
+  const soma = (linhas: unknown[][], col: number) => linhas.reduce((t, l) => t + (Number(l[col]) || 0), 0);
+  const [arv, col, lot, ped] = abas.map((a) => a.linhas.slice(1) as unknown[][]);
+  arv && abas[0].linhas.push([`Total: ${arv.length} ${pl(arv.length, 'árvore')}`]);
+  col && abas[1].linhas.push([`Total: ${col.length} ${pl(col.length, 'coleta')}`, '', '', somarMedidas(col.map((l) => ({ quantidade: Number(l[3]) || 0, unidade: String(l[4] ?? '') })))]);
+  lot && abas[2].linhas.push([`Total: ${lot.length} ${pl(lot.length, 'lote')}`, '', '', '', '', soma(lot, 5), '']);
+  ped && abas[3].linhas.push(['Total', '', '', soma(ped, 3), soma(ped, 4), soma(ped, 5), '', '', '', '']);
+  return abas;
 }
 
 export function indicadoresEmLinhas(r: Indicadores): unknown[][] {

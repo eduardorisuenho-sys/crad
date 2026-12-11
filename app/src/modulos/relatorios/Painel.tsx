@@ -167,13 +167,22 @@ export function PainelRelatorios() {
                 {porViveiro.map(({ v, r: x }) => (
                   <tr key={v.id}>
                     <td>{String(v.nome)}</td>
-                    <td>{x.matrizes.total}</td>
-                    <td>{x.mudas.prontas}</td>
-                    <td>{x.doacoes.mudas_entregues}</td>
-                    <td>{x.plantio.plantadas}</td>
+                    <td>{mostrarNumero(x.matrizes.total)}</td>
+                    <td>{mostrarNumero(x.mudas.prontas)}</td>
+                    <td>{mostrarNumero(x.doacoes.mudas_entregues)}</td>
+                    <td>{mostrarNumero(x.plantio.plantadas)}</td>
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr>
+                  <th>Total</th>
+                  <td>{mostrarNumero(porViveiro.reduce((s, { r: x }) => s + x.matrizes.total, 0))}</td>
+                  <td>{mostrarNumero(porViveiro.reduce((s, { r: x }) => s + x.mudas.prontas, 0))}</td>
+                  <td>{mostrarNumero(porViveiro.reduce((s, { r: x }) => s + x.doacoes.mudas_entregues, 0))}</td>
+                  <td>{mostrarNumero(porViveiro.reduce((s, { r: x }) => s + x.plantio.plantadas, 0))}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </section>
