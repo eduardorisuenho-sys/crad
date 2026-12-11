@@ -1,7 +1,7 @@
 /** Catálogo público: espécies com mudas prontas para doação, sem login. */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { chaveCatalogo, normalizarBusca, type ItemCatalogo, type ResumoCatalogo, pl } from '@crads/dominio';
+import { chaveCatalogo, normalizarBusca, type ItemCatalogo, type ResumoCatalogo, pl, contar } from '@crads/dominio';
 import { BotaoPdf } from '../../componentes/BotaoPdf';
 import { Icone } from '../../componentes/Icone';
 import { dataCarimbo } from '../../componentes/Miniatura';
@@ -10,6 +10,7 @@ import { useApp } from '../../contexto';
 import { lerCatalogo, servidorPublico, urlFoto } from './api';
 import { Pagina } from './Pagina';
 import { DiagnosticoCatalogo } from './DiagnosticoCatalogo';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 export function Catalogo() {
   const { sessao, perfis } = useApp();
@@ -112,6 +113,9 @@ export function Catalogo() {
           );
         })}
       </ul>
+      <TotalDaLista
+        partes={[contar(lista.length, 'espécie'), contar(lista.reduce((s, i) => s + (viveiro ? i.por_viveiro.find((v) => v.viveiro_id === viveiro)?.disponivel ?? 0 : i.total), 0), 'muda pronta', 'mudas prontas')]}
+      />
       {itens && !lista.length && <p className="vazio">Nenhuma muda pronta {busca ? 'com esse nome' : 'no momento'}.</p>}
       {itens && !itens.length && !guardado && (
         // catálogo vazio: diz o que o servidor tem (só contagens) e de onde o app leu

@@ -6,11 +6,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useSearchParams } from 'react-router-dom';
-import { descreverMaterial, descreverQuantidade, fmtG, normalizarBusca, numBR, ROTULO_TRANSFERENCIA, type Registro, type SituacaoTransferencia, type TipoTransferencia } from '@crads/dominio';
+import { descreverMaterial, descreverQuantidade, fmtG, normalizarBusca, numBR, ROTULO_TRANSFERENCIA, type Registro, type SituacaoTransferencia, type TipoTransferencia, contar, somarMedidas } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { lerEstoques, type Estoques } from './api';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 /** Quanto o lote de sementes tem; o lote ainda sem peso aparece "a pesar", com o que foi coletado. */
 const quantoTem = (l: { g: number; unid: number; a_pesar?: boolean; nota?: string; material?: string; unidade?: string; quantidade?: number }) =>
@@ -128,6 +129,14 @@ export function Transferencias() {
               </li>
             ))}
           </ul>
+          <TotalDaLista
+            partes={[
+              contar(daqui.length, 'lote'),
+              tipo === 'mudas'
+                ? contar(daqui.reduce((s, l) => s + Number(l.disponiveis ?? 0), 0), 'muda disponível', 'mudas disponíveis')
+                : somarMedidas(daqui.flatMap((l): { quantidade: unknown; unidade: unknown }[] => (l.unidade ? [{ quantidade: l.quantidade, unidade: l.unidade }] : [{ quantidade: l.g, unidade: 'g' }, { quantidade: l.unid, unidade: 'sementes' }]))),
+            ]}
+          />
         </section>
       )}
 
@@ -147,6 +156,15 @@ export function Transferencias() {
           ))}
           {!historico.length && <li className="vazio">Nenhuma transferência ainda.</li>}
         </ul>
+        <TotalDaLista
+          partes={[
+            contar(historico.length, 'transferência', 'transferências'),
+            tipo === 'mudas'
+              ? contar(historico.reduce((s, t) => s + Number(t.quantidade_mudas ?? 0), 0), 'muda')
+              : somarMedidas(historico.flatMap((t) => (t.unidade && Number(t.quantidade ?? 0) > 0 ? [{ quantidade: t.quantidade, unidade: t.unidade }] : [{ quantidade: t.quantidade_g, unidade: 'g' }, { quantidade: t.quantidade_unid, unidade: 'sementes' }]))),
+          ]}
+          testid="total-historico"
+        />
       </section>
     </Tela>
   );

@@ -1,7 +1,7 @@
 /** Relatório de serviço do coletor: comprova o trabalho no período (matrizes com fotos, coletas, flor e fruto). */
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { servicoColetor } from '@crads/dominio';
+import { servicoColetor, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Miniatura } from '../../componentes/Miniatura';
 import { Tela } from '../../componentes/Tela';
@@ -12,6 +12,7 @@ import { fotoGuardadaOuBaixada } from '../../dados/arquivos';
 import { baixar } from '../relatorios/dados';
 import { nomesEspecies } from './dados';
 import { pdfServicoColetor } from './pdfServico';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 type Periodo = 'mes' | 'anterior' | 'ano' | 'outro';
 const hoje = () => new Date().toISOString().slice(0, 10);
@@ -173,6 +174,7 @@ export function RelatorioServico() {
                   </li>
                 ))}
               </ul>
+              <TotalDaLista partes={[contar(servico.matrizes.length, 'árvore')]} />
             </section>
           )}
         </>

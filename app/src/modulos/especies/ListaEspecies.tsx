@@ -2,12 +2,13 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { buscarNomes, pl } from '@crads/dominio';
+import { buscarNomes, pl, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { criarPerguntasPadrao } from '../assistente/dados';
 import { indiceBusca } from './dados';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 export function ListaEspecies() {
   const { db, repo, pode } = useApp();
@@ -84,6 +85,7 @@ export function ListaEspecies() {
         ))}
         {!lista.length && <li className="vazio">{busca ? 'Nenhuma espécie com esse nome.' : 'Nenhuma espécie cadastrada. Use "Importar".'}</li>}
       </ul>
+      <TotalDaLista partes={[contar(lista.length, 'espécie'), lista.length > 200 && 'a lista mostra as 200 primeiras: use a busca']} />
     </Tela>
   );
 }

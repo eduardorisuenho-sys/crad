@@ -1,13 +1,14 @@
 /** Inventário: conta cada lote; as diferenças viram ajustes no estoque. */
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ajustesInventario, pl, rotuloCanteiro } from '@crads/dominio';
+import { ajustesInventario, pl, rotuloCanteiro, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { nomesEspecies } from '../coleta/dados';
 import { lotesDeMudas, ROTULO_FASE } from './dados';
 import { useMarcarVisto } from '../../dados/usePendencias';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 export function Inventario() {
   const { repo, db, sessao, viveiroId } = useApp();
@@ -67,6 +68,13 @@ export function Inventario() {
         })}
         {!lotes.length && <li className="vazio">Nenhum lote de mudas para contar.</li>}
       </ul>
+      <TotalDaLista
+        partes={[
+          contar(lotes.length, 'lote'),
+          `${contar(lotes.reduce((s, l) => s + Math.max(0, l.saldo), 0), 'muda')} no sistema`,
+          contados > 0 && `${contar(itens.reduce((s, i) => s + (i.contado ?? 0), 0), 'muda contada', 'mudas contadas')} em ${contar(contados, 'lote')}`,
+        ]}
+      />
       <button className="botao-principal" disabled={!contados} onClick={() => void fechar()}>
         <Icone nome="certo" /> Fechar inventário ({ajustes.length} {pl(ajustes.length, 'ajuste')})
       </button>

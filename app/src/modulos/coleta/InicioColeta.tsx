@@ -12,6 +12,8 @@ import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { mostrarNumero } from '../../plataforma/numero';
 import { nomesEspecies } from './dados';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
+import { contar, somarMedidas } from '@crads/dominio';
 
 export function InicioColeta() {
   const { repo, db, perfis, sessao, pode, viveiroId } = useApp();
@@ -78,6 +80,7 @@ export function InicioColeta() {
               );
             })}
           </ul>
+          <TotalDaLista partes={[contar(minhas.length, 'coleta'), somarMedidas(minhas.map((c) => ({ quantidade: c.quantidade, unidade: c.unidade })))]} />
           {minhas.some((c) => !loteDe?.get(c.id) && c.versao !== 0 && !(matrizes?.get(String(c.matriz_id))?.especie_id ?? c.especie_id)) && (
             <p className="dica">Coleta de árvore sem espécie não vira lote de sementes. Abra a árvore em Árvores e diga a espécie: o lote nasce sozinho.</p>
           )}

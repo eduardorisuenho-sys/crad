@@ -739,6 +739,22 @@ O que a etapa 1 entrega:
   - cadastro de viveiros;
   - guia de instalação no iPhone.
 
+## Totais no fim das listas
+
+Toda lista com quantidades termina com uma linha de total, que segue o filtro
+escolhido:
+
+- **Mudas (pedidos):** quantos pedidos e quantas mudas pedidas.
+- **Viveiro:** quantos lotes, quantas mudas e, nos recém-semeados, quantas
+  sementes semeadas.
+- **Catálogo:** quantas espécies e quantas mudas prontas.
+- **Sementes:** quantas coletas e quanto foi coletado, sem misturar medidas
+  ("1,5 kg · 3 litros · 40 frutos").
+- **Transferências:** o que este viveiro pode enviar e o histórico.
+- **Inventário:** mudas no sistema e mudas contadas.
+- **Pós-plantio:** pedidos retirados, plantios registrados e mudas plantadas.
+- **Árvores, metas e espécies:** quantas árvores e espécies.
+
 ## Auditoria técnica (dezembro de 2026)
 
 O que a auditoria mudou no comportamento do app:

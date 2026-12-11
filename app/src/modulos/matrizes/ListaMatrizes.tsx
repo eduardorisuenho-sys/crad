@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { metasPorEspecie, normalizarBusca, parametro } from '@crads/dominio';
+import { metasPorEspecie, normalizarBusca, parametro, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { escolherFoto, FotoDaLista, PARTES_MATRIZ, useFotosDe } from '../../componentes/FotoDaLista';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 type Filtro = 'todas' | 'minhas' | 'metas';
 export const ROTULO_CERTEZA: Record<string, string> = { certo: 'certo', provavel: 'provável', a_identificar: 'a identificar' };
@@ -64,6 +65,7 @@ export function ListaMatrizes() {
       </div>
 
       {filtro === 'metas' ? (
+        <>
         <ul className="lista">
           <li className="dica">Meta: {meta} árvores por espécie.</li>
           {metas.map((m) => (
@@ -79,6 +81,8 @@ export function ListaMatrizes() {
           ))}
           {!metas.length && <li className="vazio">Nenhuma árvore com espécie definida.</li>}
         </ul>
+        <TotalDaLista partes={[contar(metas.length, 'espécie'), contar(metas.reduce((s, m) => s + Number(m.matrizes ?? 0), 0), 'árvore'), contar(metas.filter((m) => !m.faltam).length, 'espécie com a meta cumprida', 'espécies com a meta cumprida')]} />
+        </>
       ) : (
         <>
           <input className="campo-busca" type="search" placeholder="Código ou espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar árvore" />
@@ -97,6 +101,7 @@ export function ListaMatrizes() {
             ))}
             {!lista.length && <li className="vazio">Nenhuma árvore aqui.</li>}
           </ul>
+          <TotalDaLista partes={[contar(lista.length, 'árvore'), contar(new Set(lista.map((m) => m.especie_id).filter(Boolean)).size, 'espécie')]} />
         </>
       )}
     </Tela>

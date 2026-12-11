@@ -3,7 +3,7 @@ import { BotaoTransferencias } from '../transferencias/BotaoTransferencias';
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { alertasLoteMudas, atrasado, dataPrevistaPronta, parametro, taxaGerminacao } from '@crads/dominio';
+import { alertasLoteMudas, atrasado, dataPrevistaPronta, parametro, taxaGerminacao, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { escolherFoto, FotoDaLista, PARTES_MUDAS, useFotosDe } from '../../componentes/FotoDaLista';
 import { Tela } from '../../componentes/Tela';
@@ -11,6 +11,7 @@ import { useApp } from '../../contexto';
 import { nomesEspecies } from '../coleta/dados';
 import { lotesDeMudas, RECIPIENTES } from './dados';
 import { mostrarNumero } from '../../plataforma/numero';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 export function InicioViveiro() {
   const { repo, db, viveiroId, pode } = useApp();
@@ -136,6 +137,13 @@ export function InicioViveiro() {
         })}
         {!lista.length && <li className="vazio">Nenhum lote de mudas aqui.</li>}
       </ul>
+      <TotalDaLista
+        partes={[
+          contar(lista.length, 'lote'),
+          contar(lista.reduce((s, l) => s + Math.max(0, l.saldo), 0), 'muda'),
+          contar(lista.filter((l) => l.aguardando && l.saldo <= 0).reduce((s, l) => s + Number(l.lote.sementes_semeadas ?? 0), 0), 'semente semeada', 'sementes semeadas'),
+        ]}
+      />
       {prontasPorEspecie.length > 0 && (
         <section className="cartao">
           <h2>Mudas prontas por espécie</h2>

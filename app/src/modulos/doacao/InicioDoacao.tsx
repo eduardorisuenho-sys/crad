@@ -2,13 +2,14 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
-import { SITUACOES_APROVADAS, SITUACOES_EM_ANALISE } from '@crads/dominio';
+import { SITUACOES_APROVADAS, SITUACOES_EM_ANALISE, contar } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { usePedidosQueEsperam } from '../../dados/usePendencias';
 import { IconeAgua } from './BotaoPlantandoAgua';
 import { doacoesNoPrograma, ROTULO_SITUACAO } from './dados';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
 
 type Filtro = 'analisar' | 'retirar' | 'retirados' | 'todos' | 'programa';
 
@@ -94,6 +95,7 @@ export function InicioDoacao() {
         ))}
         {!lista.length && <li className="vazio">Nenhum pedido aqui.</li>}
       </ul>
+      <TotalDaLista partes={[contar(lista.length, 'pedido'), contar(lista.reduce((s, d) => s + (totais?.get(d.id) ?? 0), 0), 'muda')]} />
     </Tela>
   );
 }

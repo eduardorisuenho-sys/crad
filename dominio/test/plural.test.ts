@@ -15,3 +15,14 @@ describe('plural e canteiro', () => {
     expect(rotuloCanteiro('')).toBe('');
   });
 });
+
+describe('somar medidas', () => {
+  it('junta g e kg num peso só e separa as outras medidas', async () => {
+    const { somarMedidas, contar } = await import('../src');
+    expect(somarMedidas([{ quantidade: 500, unidade: 'g' }, { quantidade: 1, unidade: 'kg' }, { quantidade: 3, unidade: 'litros' }, { quantidade: 1, unidade: 'frutos' }, { quantidade: 0, unidade: 'g' }])).toBe('1,5 kg · 3 litros · 1 fruto');
+    expect(somarMedidas([{ quantidade: 250, unidade: 'g' }])).toBe('250 g');
+    expect(somarMedidas([])).toBe('');
+    expect(contar(3178, 'muda')).toBe('3.178 mudas');
+    expect(contar(1, 'pedido')).toBe('1 pedido');
+  });
+});

@@ -7,6 +7,8 @@ import { useApp } from '../../contexto';
 import { resumoPlantio } from './dados';
 import { mostrarNumero } from '../../plataforma/numero';
 import { useMarcarVisto } from '../../dados/usePendencias';
+import { TotalDaLista } from '../../componentes/TotalDaLista';
+import { contar } from '@crads/dominio';
 
 export function InicioPosPlantio() {
   const { db, perfis, sessao, viveiroId } = useApp();
@@ -49,6 +51,15 @@ export function InicioPosPlantio() {
         ))}
         {linhas && !linhas.length && <li className="vazio">Nenhum pedido retirado ainda.</li>}
       </ul>
+      {linhas && (
+        <TotalDaLista
+          partes={[
+            contar(linhas.length, 'pedido retirado', 'pedidos retirados'),
+            contar(linhas.filter((l) => l.plantio).length, 'plantio registrado', 'plantios registrados'),
+            contar(linhas.reduce((s, l) => s + Number(l.resumo?.sobrevivencia.plantadas ?? 0), 0), 'muda plantada', 'mudas plantadas'),
+          ]}
+        />
+      )}
     </Tela>
   );
 }
