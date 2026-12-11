@@ -1871,29 +1871,43 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     const meu = depois.solicitante_usuario_id === ctx.id;
     const rota = `/doacao/${id}`;
     if (EM_ANALISE.includes(String(depois.situacao)) && (!antes || !EM_ANALISE.includes(String(antes.situacao))) && !meu && temPermissao(ctx, "aprovar_doacao", depois.viveiro_id)) {
-      return { titulo: "Novo pedido de mudas", texto: `O pedido ${codigo} est\xE1 aguardando an\xE1lise.`, rota };
+      return { titulo: "Novo pedido de mudas", texto: `O pedido ${codigo} est\xE1 aguardando an\xE1lise.`, rota, tipo: "atencao" };
     }
     if (mudou2(antes, depois, "situacao") && APROVADA.includes(String(depois.situacao))) {
-      if (meu) return { titulo: "Seu pedido de mudas foi aprovado!", texto: `Pedido ${codigo}: fale com o viveiro para combinar o dia da retirada.`, rota };
-      if (temPermissao(ctx, "retirada", depois.viveiro_id)) return { titulo: "Pedido aprovado", texto: `O pedido ${codigo} foi aprovado: combine a retirada com quem pediu.`, rota };
+      if (meu) return { titulo: "Seu pedido de mudas foi aprovado!", texto: `Pedido ${codigo}: fale com o viveiro para combinar o dia da retirada.`, rota, tipo: "bom" };
+      if (temPermissao(ctx, "retirada", depois.viveiro_id)) return { titulo: "Pedido aprovado", texto: `O pedido ${codigo} foi aprovado: combine a retirada com quem pediu.`, rota, tipo: "bom" };
     }
     if (meu && mudou2(antes, depois, "situacao") && depois.situacao === "negada") {
-      return { titulo: "Seu pedido de mudas n\xE3o foi aprovado", texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota };
+      return { titulo: "Seu pedido de mudas n\xE3o foi aprovado", texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota, tipo: "atencao" };
     }
     if (meu && depois.retirada_combinada && mudou2(antes, depois, "retirada_combinada")) {
-      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia3(depois.retirada_combinada)}.`, rota };
+      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia3(depois.retirada_combinada)}.`, rota, tipo: "bom" };
+    }
+    if (antes && mudou2(antes, depois, "situacao")) {
+      if (meu && depois.situacao === "retirada") return { titulo: "Mudas entregues", texto: `Pedido ${codigo}: depois de plantar as mudas em APP, registre o plantio com fotos em P\xF3s-plantio (pedidos do Plantando \xC1gua n\xE3o precisam).`, rota, tipo: "bom" };
+      if (meu && depois.situacao === "expirada") return { titulo: "Prazo de retirada vencido", texto: `Pedido ${codigo}: as mudas voltaram para o cat\xE1logo. Se ainda precisar, fa\xE7a um pedido novo.`, rota, tipo: "atencao" };
+      if (depois.situacao === "cancelada") {
+        if (meu) return { titulo: "Pedido cancelado", texto: `O pedido ${codigo} foi cancelado pelo viveiro. Veja o motivo no pedido.`, rota, tipo: "atencao" };
+        if (temPermissao(ctx, "aprovar_doacao", depois.viveiro_id)) return { titulo: "Pedido cancelado", texto: `Quem pediu cancelou o pedido ${codigo}.${APROVADA.includes(String(antes.situacao)) || antes.situacao === "aguardando_retirada" ? " As mudas reservadas voltaram para o cat\xE1logo." : ""}`, rota, tipo: "atencao" };
+      }
     }
     return null;
+  }
+  if (colecao2 === "plantio" && !antes && temPermissao(ctx, "vistoria", depois.viveiro_id)) {
+    return { titulo: "Plantio registrado", texto: "Quem recebeu as mudas registrou o plantio. Confira as fotos.", rota: `/pos-plantio/${id}`, tipo: "bom" };
+  }
+  if (colecao2 === "lote_mudas" && antes && mudou2(antes, depois, "fase_atual") && depois.fase_atual === "pronta" && temPermissao(ctx, "producao", depois.viveiro_id)) {
+    return { titulo: "Lote pronto para ir ao campo", texto: `O lote ${codigo} ficou pronto e j\xE1 est\xE1 no cat\xE1logo.`, rota: `/viveiro/lotes/${id}`, tipo: "bom" };
   }
   if (colecao2 === "transferencia") {
     const perm = depois.tipo === "mudas" ? "producao" : "lotes_sementes";
     const oque = `${descreverQuantidade(depois)} de ${String((_c = depois.especie_nome) != null ? _c : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
     const rota = `/transferencias/${id}`;
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_d = depois.viveiro_origem_nome) != null ? _d : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_e = depois.lote_destino_codigo) != null ? _e : "novo")} deste viveiro.`, rota };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_d = depois.viveiro_origem_nome) != null ? _d : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_e = depois.lote_destino_codigo) != null ? _e : "novo")} deste viveiro.`, rota, tipo: "bom" };
     return null;
   }
   if (colecao2 === "pedido_acesso" && !antes && depois.situacao === "pendente" && temPermissao(ctx, "equipe", depois.viveiro_id)) {
-    return { titulo: "Novo pedido de acesso", texto: `${String((_f = depois.nome) != null ? _f : "Algu\xE9m")} quer entrar na equipe como ${String((_g = depois.perfil) != null ? _g : "")}.`, rota: "/equipe" };
+    return { titulo: "Novo pedido de acesso", texto: `${String((_f = depois.nome) != null ? _f : "Algu\xE9m")} quer entrar na equipe como ${String((_g = depois.perfil) != null ? _g : "")}.`, rota: "/equipe", tipo: "atencao" };
   }
   return null;
 }
@@ -2999,7 +3013,8 @@ function expirarPrazos(app, hoje = hojeISO()) {
       if (SITUACOES_APROVADAS.includes(String(d2.situacao)) && d2.retirar_ate && String(d2.retirar_ate).slice(0, 10) < dia4) {
         gravar(tx, colecao("doacao"), __spreadProps(__spreadValues({}, d2), {
           situacao: "expirada",
-          versao: Number(d2.versao) + 1
+          versao: Number(d2.versao) + 1,
+          atualizado_por: "sistema"
         }));
         auditar(tx, {
           colecao: "doacao",

@@ -1,14 +1,16 @@
 /** Moldura de toda tela: título grande, botão voltar e a faixa de sincronização. */
 import { RodapeLogomarca } from './RodapeLogomarca';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { tomDaRota } from './tons';
 import { BarraSync } from './BarraSync';
 import { Icone } from './Icone';
 
 export function Tela({ titulo, children, voltar = true, voltarPara, acima }: { titulo: string; children: ReactNode; voltar?: boolean; voltarPara?: string; acima?: ReactNode }) {
   const navegar = useNavigate();
+  const tom = tomDaRota(useLocation().pathname);
   return (
-    <div className="tela">
+    <div className={tom ? `tela tom-${tom}` : 'tela'} data-tom={tom ?? undefined}>
       {acima}
       <header className="topo">
         {voltar ? (

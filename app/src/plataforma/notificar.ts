@@ -20,10 +20,56 @@ export function ligarSom(ligado: boolean) {
   }
 }
 
-let contexto: AudioContext | null = null;
+const CHAVE_VIBRAR = 'crads_vibrar';
 
-/** Duas notas curtas e agradáveis. */
-export function tocarSom() {
+export function vibrarLigado(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_VIBRAR) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function ligarVibrar(ligado: boolean) {
+  try {
+    localStorage.setItem(CHAVE_VIBRAR, ligado ? '1' : '0');
+  } catch {
+    /* sem armazenamento: fica o padrão (ligado) */
+  }
+}
+
+/** Celular que vibra (o iPhone não deixa app web vibrar). */
+export const podeVibrar = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+
+export type TipoAviso = 'bom' | 'atencao';
+
+let contexto: AudioContext | null = null;
+let ultimoToque = 0;
+
+/** Quando foi o último toque (para não tocar duas vezes o mesmo aviso). */
+export const msDesdeUltimoToque = () => Date.now() - ultimoToque;
+
+/**
+ * Toque do aviso, com vibração:
+ * - "bom" (salvou, aprovou, chegaram mudas): duas notas agudas e vibração curta;
+ * - "atencao" (erro, recusado, prazo vencido, falta muda): dois toques graves e vibração longa.
+ * Som e vibração ligam e desligam separados, em Ajustes.
+ */
+export function tocarSom(tipo: TipoAviso = 'bom') {
+  ultimoToque = Date.now();
+  // para os testes e para conferir: o último aviso tocado
+  try {
+    document.documentElement.dataset.ultimoToque = tipo;
+  } catch {
+    /* sem documento */
+  }
+  if (vibrarLigado()) {
+    try {
+      navigator.vibrate?.(tipo === 'atencao' ? [300, 120, 300, 120, 300] : [120, 60, 120]);
+    } catch {
+      /* sem vibração neste aparelho */
+    }
+  }
   if (!somLigado()) return;
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -31,22 +77,28 @@ export function tocarSom() {
     contexto ??= new Ctx();
     void contexto.resume();
     const t = contexto.currentTime;
-    for (const [freq, inicio] of [
-      [880, 0],
-      [1320, 0.18],
-    ] as const) {
+    const notas: (readonly [number, number, number])[] =
+      tipo === 'atencao'
+        ? [
+            [392, 0, 0.32],
+            [294, 0.26, 0.42],
+          ]
+        : [
+            [880, 0, 0.35],
+            [1320, 0.18, 0.35],
+          ];
+    for (const [freq, inicio, dur] of notas) {
       const osc = contexto.createOscillator();
       const vol = contexto.createGain();
-      osc.type = 'sine';
+      osc.type = tipo === 'atencao' ? 'triangle' : 'sine';
       osc.frequency.value = freq;
       vol.gain.setValueAtTime(0.0001, t + inicio);
-      vol.gain.exponentialRampToValueAtTime(0.35, t + inicio + 0.02);
-      vol.gain.exponentialRampToValueAtTime(0.0001, t + inicio + 0.35);
+      vol.gain.exponentialRampToValueAtTime(tipo === 'atencao' ? 0.5 : 0.35, t + inicio + 0.02);
+      vol.gain.exponentialRampToValueAtTime(0.0001, t + inicio + dur);
       osc.connect(vol).connect(contexto.destination);
       osc.start(t + inicio);
-      osc.stop(t + inicio + 0.4);
+      osc.stop(t + inicio + dur + 0.05);
     }
-    navigator.vibrate?.([120, 60, 120]);
   } catch {
     /* sem som neste aparelho */
   }
@@ -62,11 +114,11 @@ export async function pedirPermissaoNotificacao(): Promise<NotificationPermissio
 }
 
 /** Notificação do sistema (aparece mesmo com o app em segundo plano, enquanto ele estiver aberto). */
-export async function notificarNoAparelho(titulo: string, texto: string) {
+export async function notificarNoAparelho(titulo: string, texto: string, tipo: TipoAviso = 'bom') {
   if (permissaoNotificacao() !== 'granted') return;
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) await reg.showNotification(titulo, { body: texto, icon: '/icones/icone-192.png', badge: '/icones/icone-192.png', tag: titulo });
+    if (reg) await reg.showNotification(titulo, { body: texto, icon: '/icones/icone-192.png', badge: '/icones/icone-192.png', tag: titulo, silent: false, vibrate: vibrarLigado() ? (tipo === 'atencao' ? [300, 120, 300, 120, 300] : [120, 60, 120]) : undefined } as NotificationOptions);
     else new Notification(titulo, { body: texto });
   } catch {
     /* sem notificação do sistema: fica o aviso na tela */

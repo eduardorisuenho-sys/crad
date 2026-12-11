@@ -749,6 +749,45 @@ O que a etapa 1 entrega:
   - cadastro de viveiros;
   - guia de instalação no iPhone.
 
+## Tons por módulo
+
+Cada módulo tem um tom claro próprio, tirado só das 3 cores da logomarca (nenhuma
+cor nova), para reconhecer o módulo pela cor:
+
+| Módulo | Tom |
+|---|---|
+| Mudas (pedidos) | verde claro |
+| Pós-plantio | verde bem claro |
+| Catálogo | verde-azulado claro |
+| Viveiro (e Transferências, Manual) | azul claro |
+| Sementes | azul bem claro |
+| Árvores | azul-escuro claro |
+| Relatórios, Identificar, Espécies | azul-escuro bem claro |
+| Viveiros, Equipe, Lixeira | branco com borda |
+
+O tom aparece no botão redondo da tela inicial (fundo claro, ícone na cor forte)
+e segue dentro do módulo: o topo da tela e os botões grandes ficam no tom. O
+botão principal de cada tela continua verde; tons escuros só no que pede
+atenção (número vermelho de pendências, erros, "faltam N"). Os tons ficam em
+`app/src/estilo.css` (`.tom-…`) e a regra de qual tela é de qual módulo em
+`app/src/componentes/tons.ts`.
+
+## Avisos com som e vibração
+
+- **Dois toques:** boa notícia (salvou, aprovou, chegaram mudas) toca duas
+  notas agudas e vibra curto; o que pede atenção (erro, recusado, prazo
+  vencido, novo pedido para analisar) toca dois toques graves e vibra mais.
+- **Avisos que chegam** (com o app aberto ou fechado): novo pedido, aprovado,
+  recusado, retirada combinada, **mudas entregues** (pede o plantio com fotos),
+  **prazo de retirada vencido**, **pedido cancelado**, **plantio registrado**
+  (para quem faz vistoria), **lote pronto para ir ao campo**, mudas ou
+  sementes de outro viveiro e pedido de acesso.
+- **Mensagens da tela** que respondem a uma ação (salvou, não foi possível…)
+  também tocam e vibram. As que já estão na tela ao abrir não tocam.
+- **Ajustes:** "Tocar som nos avisos" e "Vibrar nos avisos" ligam e desligam
+  separados; dá para ouvir os dois toques. No iPhone não há vibração (a Apple
+  não deixa app web vibrar): fica só o som.
+
 ## Totais no fim das listas
 
 Toda lista com quantidades termina com uma linha de total, que segue o filtro

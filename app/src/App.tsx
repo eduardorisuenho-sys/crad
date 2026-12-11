@@ -58,6 +58,7 @@ import { Lixeira } from './modulos/lixeira/Lixeira';
 import { RelatorioServico } from './modulos/coleta/RelatorioServico';
 import { ListaAjuda, VideoAjuda } from './modulos/ajuda/Ajuda';
 import { Manuais } from './modulos/manuais/Manuais';
+import { SomDasMensagens } from './componentes/SomDasMensagens';
 
 function Rotas() {
   const { sessao, carregando, viveiroId, escolherViveiro } = useApp();
@@ -82,11 +83,14 @@ function Rotas() {
   );
   if (!sessao) {
     return (
-      <Routes>
-        {publicas}
-        <Route path="/criar-conta" element={<CriarConta />} />
-        <Route path="*" element={<Entrar />} />
-      </Routes>
+      <>
+        <SomDasMensagens />
+        <Routes>
+          {publicas}
+          <Route path="/criar-conta" element={<CriarConta />} />
+          <Route path="*" element={<Entrar />} />
+        </Routes>
+      </>
     );
   }
   const precisaEscolher = !viveiroId && (viveiros?.length ?? 0) > 1;
@@ -94,6 +98,7 @@ function Rotas() {
   return (
     <>
     <Notificacoes />
+    <SomDasMensagens />
     <EmblemaDoApp />
     <Guarda>
     <Routes>

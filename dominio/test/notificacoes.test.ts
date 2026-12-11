@@ -48,4 +48,30 @@ describe('notificações', () => {
     expect(notificacaoPara('pedido_acesso', undefined, p, gestor)?.titulo).toBe('Novo pedido de acesso');
     expect(notificacaoPara('pedido_acesso', undefined, p, viveirista)).toBeNull();
   });
+
+  it('mudas entregues, prazo vencido e pedido cancelado avisam quem pediu; cancelamento avisa quem aprova', () => {
+    const aprovado = { ...pedido, situacao: 'aguardando_retirada' };
+    const retirado = { ...pedido, situacao: 'retirada', atualizado_por: 'vv' };
+    expect(notificacaoPara('doacao', aprovado, retirado, solicitante)).toMatchObject({ titulo: 'Mudas entregues', tipo: 'bom' });
+    expect(notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'expirada', atualizado_por: 'sistema' }, solicitante)).toMatchObject({ titulo: 'Prazo de retirada vencido', tipo: 'atencao' });
+    expect(notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'cancelada', atualizado_por: 'g' }, solicitante)).toMatchObject({ titulo: 'Pedido cancelado', tipo: 'atencao' });
+    // quem pediu cancelou: avisa quem aprova, e diz que as reservadas voltaram
+    const cancelou = notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'cancelada', atualizado_por: 's' }, gestor);
+    expect(cancelou?.texto).toBe('Quem pediu cancelou o pedido DO-2026-001. As mudas reservadas voltaram para o catálogo.');
+    expect(notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'cancelada', atualizado_por: 's' }, coletor)).toBeNull();
+  });
+
+  it('plantio registrado avisa quem faz vistoria; lote pronto avisa o viveiro', () => {
+    const plantio = { id: 'pl1', viveiro_id: V, doacao_id: 'd1', criado_por: 's', atualizado_por: 's' };
+    expect(notificacaoPara('plantio', undefined, plantio, gestor)).toMatchObject({ titulo: 'Plantio registrado', rota: '/pos-plantio/pl1' });
+    expect(notificacaoPara('plantio', undefined, plantio, coletor)).toBeNull();
+    const lote = { id: 'l1', codigo: 'LM-2026-001', viveiro_id: V, fase_atual: 'crescimento', atualizado_por: 'x' };
+    expect(notificacaoPara('lote_mudas', lote, { ...lote, fase_atual: 'pronta', atualizado_por: 'sistema' }, viveirista)).toMatchObject({ titulo: 'Lote pronto para ir ao campo', tipo: 'bom', rota: '/viveiro/lotes/l1' });
+    expect(notificacaoPara('lote_mudas', lote, { ...lote, fase_atual: 'pronta', atualizado_por: 'sistema' }, solicitante)).toBeNull();
+  });
+
+  it('todo aviso diz se é boa notícia ou atenção', () => {
+    expect(notificacaoPara('doacao', undefined, { ...pedido, situacao: 'enviada' }, gestor)?.tipo).toBe('atencao');
+    expect(notificacaoPara('doacao', { ...pedido, situacao: 'enviada' }, { ...pedido, situacao: 'aprovada', atualizado_por: 'g' }, solicitante)?.tipo).toBe('bom');
+  });
 });

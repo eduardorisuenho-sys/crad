@@ -1,7 +1,7 @@
 /** Ajuste dos avisos: som ligado/desligado e permissão de notificação do aparelho. */
 import { useEffect, useState } from 'react';
 import { useApp } from '../contexto';
-import { inscreverAvisosComAppFechado, ligarSom, pedirPermissaoNotificacao, permissaoNotificacao, somLigado, testarAvisoComAppFechado, tocarSom, type ResultadoInscricao, type ResultadoTeste } from '../plataforma/notificar';
+import { inscreverAvisosComAppFechado, ligarSom, ligarVibrar, podeVibrar, vibrarLigado, pedirPermissaoNotificacao, permissaoNotificacao, somLigado, testarAvisoComAppFechado, tocarSom, type ResultadoInscricao, type ResultadoTeste } from '../plataforma/notificar';
 import { Icone } from './Icone';
 
 const TEXTO_TESTE: Record<ResultadoTeste, string> = {
@@ -15,6 +15,7 @@ const TEXTO_TESTE: Record<ResultadoTeste, string> = {
 
 export function AjusteAvisos() {
   const [som, setSom] = useState(somLigado());
+  const [vibrar, setVibrar] = useState(vibrarLigado());
   const { sessao } = useApp();
   const [permissao, setPermissao] = useState(permissaoNotificacao());
   const [fechado, setFechado] = useState<ResultadoInscricao | null>(null);
@@ -34,8 +35,10 @@ export function AjusteAvisos() {
     <section className="cartao" data-testid="ajuste-avisos">
       <h2>Avisos com som</h2>
       <p className="dica">
-        O app avisa com som quando chega um pedido de mudas, uma aprovação, uma retirada combinada ou um pedido de acesso. Com as notificações permitidas, o aviso
-        chega <b>mesmo com o app fechado</b>, com o som de notificação do celular.
+        O app avisa com som e vibração quando chega um pedido de mudas, uma aprovação, uma recusa, uma retirada combinada, a entrega das mudas, um prazo vencido, um
+        plantio registrado, um lote pronto, mudas ou sementes de outro viveiro ou um pedido de acesso. As mensagens da tela (salvou, erro) também tocam. Boa notícia
+        tem um toque agudo; o que pede atenção tem dois toques graves e vibra mais. Com as notificações permitidas, o aviso chega <b>mesmo com o app fechado</b>,
+        com o som de notificação do celular.
       </p>
       <label className="linha-check">
         <input
@@ -49,9 +52,27 @@ export function AjusteAvisos() {
         />{' '}
         Tocar som nos avisos
       </label>
-      <button className="botao-secundario" onClick={tocarSom}>
-        Ouvir o som
-      </button>
+      <label className="linha-check">
+        <input
+          type="checkbox"
+          checked={vibrar}
+          onChange={(e) => {
+            ligarVibrar(e.target.checked);
+            setVibrar(e.target.checked);
+            if (e.target.checked) tocarSom();
+          }}
+        />{' '}
+        Vibrar nos avisos
+      </label>
+      {!podeVibrar() && <p className="dica">Este aparelho não deixa o app vibrar (no iPhone, a Apple não permite). Fica só o som.</p>}
+      <div className="acoes">
+        <button className="botao-secundario" onClick={() => tocarSom('bom')}>
+          Ouvir: boa notícia
+        </button>
+        <button className="botao-secundario" onClick={() => tocarSom('atencao')}>
+          Ouvir: atenção
+        </button>
+      </div>
       {permissao === 'granted' && (
         <p className="dica" data-testid="avisos-fechado">
           <Icone nome="certo" tamanho={18} /> Notificações do aparelho ligadas

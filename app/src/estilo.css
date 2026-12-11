@@ -536,3 +536,29 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .manual .guardado { display: flex; gap: 4px; align-items: center; }
 .link.perigo { color: var(--azul-escuro); align-self: flex-start; }
 .campo-com-unidade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* ---------- tons por módulo (só tons claros das 3 cores da logomarca) ----------
+   --tom-fundo: fundo claro (círculo da tela inicial e topo da tela)
+   --tom-borda: borda dos botões do módulo
+   --tom-icone: cor do ícone */
+.tom-mudas { --tom-fundo: #dae1d5; --tom-borda: #b6c2ac; --tom-icone: var(--verde); } /* verde 20% / 40% */
+.tom-posplantio { --tom-fundo: #edf0ea; --tom-borda: #c8d1c1; --tom-icone: var(--verde); } /* verde 10% / 30% */
+.tom-catalogo { --tom-fundo: #d8e5e3; --tom-borda: #b0cac6; --tom-icone: var(--verde); } /* verde + azul, 20% / 40% */
+.tom-viveiro { --tom-fundo: #d3ebf6; --tom-borda: #a8d7ee; --tom-icone: var(--azul-escuro); } /* azul 20% / 40% */
+.tom-sementes { --tom-fundo: #e9f5fb; --tom-borda: #bee1f2; --tom-icone: var(--azul); } /* azul 10% / 30% */
+.tom-arvores { --tom-fundo: #ccd8e3; --tom-borda: #adc0d1; --tom-icone: var(--azul-escuro); } /* azul-escuro 25% / 40% */
+.tom-consulta { --tom-fundo: #ebeff4; --tom-borda: #ccd8e3; --tom-icone: var(--azul-escuro); } /* azul-escuro 10% / 25% */
+.tom-admin { --tom-fundo: #ffffff; --tom-borda: #ccd8e3; --tom-icone: var(--azul-escuro); }
+
+/* tela inicial: círculo claro com o ícone na cor forte */
+.bloco[class*='tom-'] .circulo { background: var(--tom-fundo); color: var(--tom-icone); border: 2px solid var(--tom-borda); box-shadow: 0 3px 8px rgba(51, 97, 141, 0.14); }
+.bloco[class*='tom-']:active .circulo { background: var(--tom-borda); }
+.bloco.tom-admin .circulo { border-color: var(--azul-escuro-25); }
+.bloco-secundario .circulo { background: var(--branco); color: var(--azul-escuro); border: 2px solid var(--azul-escuro-25); box-shadow: 0 3px 8px rgba(51, 97, 141, 0.14); }
+.bloco-secundario:active .circulo { background: var(--azul-escuro-10); }
+
+/* dentro do módulo: o topo e os botões grandes seguem o tom */
+.tela[data-tom] .topo { background: var(--tom-fundo); border-bottom: 3px solid var(--tom-borda); }
+.tela[data-tom] .botao-grande:not(.verde) { border-color: var(--tom-borda); }
+.tela[data-tom] .botao-grande:not(.verde) svg { color: var(--tom-icone); }
+.tela[data-tom] .botao-grande.ativo:not(.verde) { background: var(--tom-fundo); border-color: var(--tom-icone); }

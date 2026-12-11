@@ -194,6 +194,7 @@ describe('avisos da transferência', () => {
       titulo: 'Chegaram sementes de outro viveiro',
       texto: 'CRAD ARAGUATINS enviou 20 frutos de Baru. Já estão no lote LS-2026-010 deste viveiro.',
       rota: '/transferencias/t1',
+      tipo: 'bom',
     });
     expect(notificacaoPara('transferencia', undefined, { ...feita, tipo: 'mudas', quantidade: null, quantidade_mudas: 40 }, vivP)?.titulo).toBe('Chegaram mudas de outro viveiro');
     expect(notificacaoPara('transferencia', undefined, feita, vivA)).toBeNull();

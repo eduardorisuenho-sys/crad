@@ -6,7 +6,7 @@
  * - Na primeira vez cria as chaves VAPID (vapid.json, fica só no servidor) e
  *   publica a chave pública em pb_public/push/chave.json para o app.
  * - Escuta só na própria máquina (127.0.0.1:8091). O PocketBase decide quem
- *   recebe o quê e manda aqui: POST /enviar { envios: [{ inscricao, titulo, texto, rota }] }.
+ *   recebe o quê e manda aqui: POST /enviar { envios: [{ inscricao, titulo, texto, rota, tipo }] }.
  * - Responde { enviados, mortas: [endpoints] } — inscrições que o celular
  *   cancelou, para o PocketBase apagar.
  * - Com { atraso: segundos } (aviso de teste) responde na hora e envia depois.
@@ -40,7 +40,7 @@ export async function enviar(envios, chaves, contato = CONTATO) {
   let enviados = 0;
   for (const e of envios ?? []) {
     try {
-      await webpush.sendNotification(e.inscricao, JSON.stringify({ titulo: e.titulo, texto: e.texto, rota: e.rota }), {
+      await webpush.sendNotification(e.inscricao, JSON.stringify({ titulo: e.titulo, texto: e.texto, rota: e.rota, tipo: e.tipo }), {
         TTL: 24 * 3600,
         urgency: 'high',
         vapidDetails: { subject: contato, publicKey: chaves.publicKey, privateKey: chaves.privateKey },

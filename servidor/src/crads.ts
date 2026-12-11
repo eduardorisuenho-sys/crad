@@ -1296,6 +1296,7 @@ export function expirarPrazos(app: App, hoje = hojeISO()) {
           ...d,
           situacao: 'expirada',
           versao: Number(d.versao) + 1,
+          atualizado_por: 'sistema',
         });
         auditar(tx, {
           colecao: 'doacao',

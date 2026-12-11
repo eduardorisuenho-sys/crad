@@ -80,8 +80,8 @@ export function ProvedorApp({ children }: { children: ReactNode }) {
           const n = notificacaoPara(colecao, antes, depois, { ...s, permissoes: matrizRef.current });
           if (!n) return;
           setNotificacoes((l) => [...l.filter((x) => x.titulo !== n.titulo || x.texto !== n.texto), { ...n, id: Date.now() + Math.random() }].slice(-5));
-          tocarSom();
-          void notificarNoAparelho(n.titulo, n.texto);
+          tocarSom(n.tipo);
+          void notificarNoAparelho(n.titulo, n.texto, n.tipo);
         },
       ),
     [],

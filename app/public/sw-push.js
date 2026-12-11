@@ -17,7 +17,8 @@ self.addEventListener('push', (evento) => {
       // com som e vibração mesmo com a tela apagada (o som é o de notificação do celular)
       silent: false,
       timestamp: Date.now(),
-      vibrate: [120, 60, 120],
+      // atenção: vibração mais longa; boa notícia: curta
+      vibrate: d.tipo === 'atencao' ? [300, 120, 300, 120, 300] : [120, 60, 120],
       data: { rota: d.rota || '/' },
     }),
   );

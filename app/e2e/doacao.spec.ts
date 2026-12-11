@@ -115,6 +115,8 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(analise.getByTestId('analise-comparacao')).toContainText(/Aprovando 25: ficam [\d.]+ livres no viveiro\./);
   await g.getByRole('button', { name: 'Aprovar e reservar' }).click();
   await expect(g.getByText('Pedido aprovado e mudas reservadas.')).toBeVisible();
+  // a mensagem de sucesso toca o toque de boa notícia
+  await expect.poll(() => g.evaluate(() => document.documentElement.dataset.ultimoToque)).toBe('bom');
   await expect(g.getByTestId('resumo-pedido')).toContainText('aprovado em parte');
   // aprovado: o aviso do ofício sai da ficha
   await expect(g.getByTestId('aviso-oficio')).toHaveCount(0);
