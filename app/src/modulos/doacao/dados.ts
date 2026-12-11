@@ -1,5 +1,5 @@
 /** Consultas do Módulo 5 (doação) no aparelho. */
-import { disponivelPorLote, marcadaNoPrograma, type Registro } from '@crads/dominio';
+import { disponivelPorLote, marcadaNoPrograma, saldoMudas, type Registro } from '@crads/dominio';
 import type { BancoCrads } from '../../dados/db';
 import type { Repositorio } from '../../dados/repositorio';
 import { lerCatalogo } from '../catalogo/api';
@@ -37,6 +37,28 @@ export async function disponivelLocal(db: BancoCrads, viveiroId: string): Promis
   const disp = disponivelPorLote({ lotesMudas: lotes, movimentos: await doViveiro('movimento_estoque_mudas'), reservas: await doViveiro('reserva') });
   const m = new Map<string, number>();
   for (const l of lotes) if (disp.has(l.id)) m.set(String(l.especie_id), (m.get(String(l.especie_id)) ?? 0) + (disp.get(l.id) ?? 0));
+  return m;
+}
+
+/**
+ * Para a análise do gestor: por espécie, o que está pronto no viveiro, o que
+ * já foi aprovado para outros pedidos (reservado) e o que está livre.
+ */
+export async function estoqueParaAnalise(db: BancoCrads, viveiroId: string): Promise<Map<string, { prontas: number; aprovadas: number; livres: number }>> {
+  const doViveiro = async (n: string) => ativos(await db.colecao(n).where('viveiro_id').equals(viveiroId).toArray());
+  const lotes = await doViveiro('lote_mudas');
+  const movimentos = await doViveiro('movimento_estoque_mudas');
+  const livres = disponivelPorLote({ lotesMudas: lotes, movimentos, reservas: await doViveiro('reserva') });
+  const m = new Map<string, { prontas: number; aprovadas: number; livres: number }>();
+  for (const l of lotes) {
+    if (!livres.has(l.id)) continue;
+    const saldo = Math.max(0, saldoMudas(movimentos.filter((x) => x.lote_mudas_id === l.id) as never));
+    const e = m.get(String(l.especie_id)) ?? { prontas: 0, aprovadas: 0, livres: 0 };
+    e.prontas += saldo;
+    e.livres += livres.get(l.id) ?? 0;
+    e.aprovadas = e.prontas - e.livres;
+    m.set(String(l.especie_id), e);
+  }
   return m;
 }
 

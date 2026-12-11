@@ -87,8 +87,8 @@ export function RelatorioPedidos() {
   const t = r.totais;
   const cartoes: [string, string, string?][] = [
     ['Pedidos', mostrarNumero(t.pedidos), `${mostrarNumero(t.solicitantes)} ${pl(t.solicitantes, 'solicitante')}`],
-    ['Mudas pedidas', mostrarNumero(t.pedidas), `${mostrarNumero(t.aprovadas)} aprovadas`],
-    ['Mudas entregues', mostrarNumero(t.entregues), t.atendimento == null ? '' : `${mostrarNumero(t.atendimento)}% do pedido`],
+    ['Mudas aprovadas', mostrarNumero(t.aprovadas), `de ${mostrarNumero(t.pedidas)} pedidas`],
+    ['Mudas entregues', mostrarNumero(t.entregues), t.atendimento == null ? '' : `${mostrarNumero(t.atendimento)}% do aprovado`],
     ['Espécies', mostrarNumero(t.especies), `${mostrarNumero(t.municipios)} ${pl(t.municipios, 'município')}`],
     ['Plantio comprovado', `${mostrarNumero(r.plantio.comprovados)} de ${mostrarNumero(r.plantio.retirados)}`, 'pedidos retirados, com fotos'],
     ['Área para plantio', `${mostrarNumero(t.area_ha)} ha`, 'informada nos pedidos'],
@@ -231,10 +231,10 @@ export function RelatorioPedidos() {
 
       {/* ---- gráficos */}
       <section className="cartao graficos-pedidos" data-testid="graficos-pedidos">
-        <Colunas titulo="Mudas por mês do pedido" series={['Pedidas', 'Entregues']} itens={r.porMes.map((m) => ({ rotulo: m.rotulo, valores: [m.pedidas, m.entregues] }))} />
+        <Colunas titulo="Mudas por mês do pedido" series={['Aprovadas', 'Entregues']} itens={r.porMes.map((m) => ({ rotulo: m.rotulo, valores: [m.aprovadas, m.entregues] }))} />
         <Barras titulo="Situação dos pedidos (pedidos)" itens={r.porSituacao.map((s) => ({ rotulo: s.rotulo, valor: s.pedidos }))} />
         <Barras titulo="Mudas entregues por espécie (as 10 mais)" itens={top(r.porEspecie.filter((e) => e.entregues > 0)).map((e) => ({ rotulo: e.rotulo, valor: e.entregues }))} />
-        <Barras titulo="Mudas pedidas por espécie (as 10 mais)" itens={top([...r.porEspecie].sort((a, b) => b.pedidas - a.pedidas)).map((e) => ({ rotulo: e.rotulo, valor: e.pedidas }))} />
+        <Barras titulo="Mudas aprovadas por espécie (as 10 mais)" itens={top([...r.porEspecie].filter((e) => e.aprovadas > 0).sort((a, b) => b.aprovadas - a.aprovadas)).map((e) => ({ rotulo: e.rotulo, valor: e.aprovadas }))} />
         <Barras titulo="Mudas entregues por município (os 10 mais)" itens={top(r.porMunicipio.filter((m) => m.entregues > 0)).map((m) => ({ rotulo: m.rotulo, valor: m.entregues }))} />
         <Barras titulo="Pedidos por finalidade" itens={r.porFinalidade.map((m) => ({ rotulo: m.rotulo, valor: m.pedidos }))} />
         {r.porViveiro.length > 1 && <Barras titulo="Mudas entregues por viveiro" itens={r.porViveiro.map((m) => ({ rotulo: m.rotulo, valor: m.entregues }))} />}
@@ -323,7 +323,7 @@ export function RelatorioPedidos() {
         )}
       </section>
 
-      <TabelaGrupo titulo="Por espécie" testId="tabela-especies" primeira="Espécie" linhas={r.porEspecie} comAprovadas totalPedidos={r.totais.pedidos} />
+      <TabelaGrupo titulo="Por espécie" testId="tabela-especies" primeira="Espécie" linhas={r.porEspecie} totalPedidos={r.totais.pedidos} />
       <TabelaGrupo titulo="Por quem pediu" testId="tabela-solicitantes" primeira="Quem pediu" linhas={r.porSolicitante} totalPedidos={r.totais.pedidos} />
       <TabelaGrupo titulo="Por município" testId="tabela-municipios" primeira="Município" linhas={r.porMunicipio} totalPedidos={r.totais.pedidos} />
 
@@ -355,13 +355,13 @@ export function RelatorioPedidos() {
   );
 }
 
-function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false, totalPedidos }: { titulo: string; primeira: string; linhas: Relatorio['porEspecie'] | Relatorio['porMunicipio']; testId: string; comAprovadas?: boolean; totalPedidos?: number }) {
+function TabelaGrupo({ titulo, primeira, linhas, testId, totalPedidos }: { titulo: string; primeira: string; linhas: Relatorio['porEspecie'] | Relatorio['porMunicipio']; testId: string; totalPedidos?: number }) {
   const [todas, setTodas] = useState(false);
   // Soma de todas as linhas (não só as visíveis).
   const soma = { pedidas: 0, aprovadas: 0, entregues: 0 };
   for (const g of linhas) {
     soma.pedidas += g.pedidas;
-    soma.aprovadas += (g as { aprovadas?: number }).aprovadas ?? 0;
+    soma.aprovadas += g.aprovadas;
     soma.entregues += g.entregues;
   }
   const mostrar = todas ? linhas : linhas.slice(0, 15);
@@ -376,9 +376,9 @@ function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false, t
               <th>{primeira}</th>
               <th>Pedidos</th>
               <th>Pedidas</th>
-              {comAprovadas && <th>Aprovadas</th>}
+              <th>Aprovadas</th>
               <th>Entregues</th>
-              <th>% entregue</th>
+              <th>% entregue (do aprovado)</th>
             </tr>
           </thead>
           <tbody>
@@ -387,9 +387,9 @@ function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false, t
                 <td>{g.rotulo}</td>
                 <td>{mostrarNumero(g.pedidos)}</td>
                 <td>{mostrarNumero(g.pedidas)}</td>
-                {comAprovadas && <td>{mostrarNumero((g as { aprovadas?: number }).aprovadas ?? 0)}</td>}
+                <td>{mostrarNumero(g.aprovadas)}</td>
                 <td>{mostrarNumero(g.entregues)}</td>
-                <td>{g.pedidas ? `${mostrarNumero(Math.round((g.entregues / g.pedidas) * 1000) / 10)}%` : '—'}</td>
+                <td>{g.aprovadas ? `${mostrarNumero(Math.round((g.entregues / g.aprovadas) * 1000) / 10)}%` : '—'}</td>
               </tr>
             ))}
           </tbody>
@@ -398,9 +398,9 @@ function TabelaGrupo({ titulo, primeira, linhas, testId, comAprovadas = false, t
               <th>Total</th>
               <td>{totalPedidos == null ? '' : mostrarNumero(totalPedidos)}</td>
               <td>{mostrarNumero(soma.pedidas)}</td>
-              {comAprovadas && <td>{mostrarNumero(soma.aprovadas)}</td>}
+              <td>{mostrarNumero(soma.aprovadas)}</td>
               <td>{mostrarNumero(soma.entregues)}</td>
-              <td>{soma.pedidas ? `${mostrarNumero(Math.round((soma.entregues / soma.pedidas) * 1000) / 10)}%` : '—'}</td>
+              <td>{soma.aprovadas ? `${mostrarNumero(Math.round((soma.entregues / soma.aprovadas) * 1000) / 10)}%` : '—'}</td>
             </tr>
           </tfoot>
         </table>

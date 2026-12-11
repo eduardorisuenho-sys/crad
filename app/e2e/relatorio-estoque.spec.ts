@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   const aprovado = await guardar('doacao', { codigo: 'DO-2026-961', solicitante_pessoa_id: pessoa.id, viveiro_id: V, situacao: 'aprovada' });
   const item = await guardar('doacao_item', { doacao_id: aprovado.id, especie_id: esp.id, qtd_pedida: 30, qtd_aprovada: 30, viveiro_id: V });
   await guardar('reserva', { doacao_item_id: item.id, lote_mudas_id: pronto.id, especie_id: esp.id, quantidade: 30, situacao: 'ativa', valida_ate: somarMeses(hoje, 1), viveiro_id: V });
-  // pedidos aguardando análise: 140 mudas (mais do que as 90 disponíveis)
+  // pedidos aguardando análise: 140 mudas. Não entram na conta: a base é o aprovado.
   for (const [codigo, q] of [['DO-2026-962', 100], ['DO-2026-963', 40]] as const) {
     const d = await guardar('doacao', { codigo, solicitante_pessoa_id: pessoa.id, viveiro_id: V, situacao: 'enviada' });
     await guardar('doacao_item', { doacao_id: d.id, especie_id: esp.id, qtd_pedida: q, viveiro_id: V });
@@ -46,14 +46,16 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
 
   const linha = page.getByTestId('tabela-estoque').locator('tbody tr');
   await expect(linha).toHaveCount(1);
-  // espécie, lotes, no viveiro, prontas, reservadas, no catálogo, em formação, próxima pronta, pedidas, sobra/falta
-  await expect(linha.locator('td')).toHaveText(['Árvore-do-estoque-contado Estocaria contada', '2', '170', '120', '30', '90', '50', daquiA2Meses.split('-').reverse().join('/'), '140', 'faltam 50']);
+  // espécie, lotes, no viveiro, prontas, aprovadas a retirar, pronto − aprovado, no catálogo, em formação, próxima pronta
+  await expect(linha.locator('td')).toHaveText(['Árvore-do-estoque-contado Estocaria contada', '2', '170', '120', '30', '90', '90', '50', daquiA2Meses.split('-').reverse().join('/')]);
   const totais = page.getByTestId('totais-estoque');
   await expect(totais.locator('li', { hasText: 'No catálogo (livres para pedir)' }).locator('strong')).toHaveText('90');
-  await expect(totais.locator('li', { hasText: 'Reservadas (pedidos aprovados)' }).locator('strong')).toHaveText('30');
-  await expect(totais.locator('li', { hasText: 'Reservadas (pedidos aprovados)' })).toContainText('1 pedido aguardando a retirada · fora do catálogo');
-  await expect(totais.locator('li', { hasText: 'Prontas para ir ao campo' })).toContainText('90 no catálogo + 30 reservadas');
-  await expect(totais.locator('li', { hasText: 'O catálogo atende' }).locator('strong')).toHaveText('64,3%');
+  await expect(totais.locator('li', { hasText: 'Aprovadas a retirar' }).locator('strong')).toHaveText('30');
+  await expect(totais.locator('li', { hasText: 'Aprovadas a retirar' })).toContainText('1 pedido aprovado · fora do catálogo');
+  await expect(totais.locator('li', { hasText: 'Prontas para ir ao campo' })).toContainText('30 aprovadas + 90 no catálogo');
+  await expect(totais.locator('li', { hasText: 'Aprovado × pronto' }).locator('strong')).toHaveText('25%');
+  // os pedidos ainda em análise (140) não entram na conta
+  await expect(totais).not.toContainText('140');
   await expect(page.getByTestId('graficos-estoque')).toContainText('Árvore-do-estoque-contado');
   await expect(page.getByTestId('proximos-prontos')).toContainText('LM-2026-I-962');
   // linhas Total no fim das tabelas e da lista
@@ -64,8 +66,8 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
   // resumo atual no fim
   const resumo = page.getByTestId('resumo-estoque');
   await expect(resumo).toContainText('No catálogo agora (livres para pedir): 90 mudas de 1 espécie.');
-  await expect(resumo).toContainText('Reservadas para pedidos aprovados: 30 mudas de 1 pedido aguardando a retirada. Elas já saíram do catálogo.');
-  await expect(resumo).toContainText('Faltam 50 mudas em 1 espécie para atender os pedidos em análise: Árvore-do-estoque-contado (faltam 50).');
+  await expect(resumo).toContainText('Aprovado × viveiro: 30 mudas aprovadas a retirar (1 pedido) para 120 prontas no viveiro: 25% do que está pronto já está aprovado. As aprovadas já saíram do catálogo.');
+  await expect(resumo).toContainText('O viveiro tem mudas prontas para todo o aprovado, espécie por espécie.');
 
   // PDF e planilha
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'PDF', exact: true }).click()]);
@@ -74,5 +76,5 @@ test('estoque e disponibilidade: prontas, reservadas, em formação, pedidas e o
   const [xlsx] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Planilha' }).click()]);
   const abas = lerXlsx(new Uint8Array(await readFile((await xlsx.path())!)));
   expect(abas.map((a) => a.nome)).toEqual(['Resumo', 'Por espécie', 'Por viveiro', 'Lotes', 'Próximos a ficar prontos']);
-  expect(abas[1].linhas[1].slice(0, 7)).toEqual(['Árvore-do-estoque-contado', 'Estocaria contada', 2, 170, 120, 30, 90]);
+  expect(abas[1].linhas[1].slice(0, 9)).toEqual(['Árvore-do-estoque-contado', 'Estocaria contada', 2, 170, 120, 30, 1, 90, 90]);
 });

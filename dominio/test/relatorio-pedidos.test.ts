@@ -62,7 +62,7 @@ describe('relatório dos pedidos de mudas', () => {
   });
 
   it('totais e agrupamentos (para os gráficos e as tabelas)', () => {
-    expect(r.totais).toMatchObject({ pedidos: 5, solicitantes: 2, pedidas: 118, aprovadas: 93, entregues: 80, atendimento: 67.8, especies: 3, municipios: 2, area_ha: 1.5 });
+    expect(r.totais).toMatchObject({ pedidos: 5, solicitantes: 2, pedidas: 118, aprovadas: 93, entregues: 80, atendimento: 86, especies: 3, municipios: 2, area_ha: 1.5 });
     expect(r.porEspecie[0]).toMatchObject({ rotulo: 'Ipê-amarelo', pedidos: 3, pedidas: 88, aprovadas: 83, entregues: 70 });
     expect(r.porEspecie.find((e) => e.chave === 'sem')?.rotulo).toBe('Especia sem nome');
     expect(r.porMes.map((m) => [m.rotulo, m.pedidos])).toEqual([['mar/26', 1], ['abr/26', 3], ['mai/26', 1]]);
@@ -89,7 +89,7 @@ describe('relatório dos pedidos de mudas', () => {
 
   it('resumo rápido em frases', () => {
     expect(r.resumo).toEqual([
-      '5 pedidos de 2 solicitantes: 118 mudas pedidas e 80 entregues (67,8% do que foi pedido).',
+      '5 pedidos de 2 solicitantes: 93 mudas aprovadas (de 118 pedidas) e 80 entregues (86% do aprovado).',
       'Espécie mais entregue: Ipê-amarelo (70 mudas), de 3 espécies no total.',
       'Município com mais mudas: Gurupi (50 entregues), de 2 municípios.',
       'Mês com mais pedidos: abr/26 (3).',

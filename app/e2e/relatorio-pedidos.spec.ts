@@ -56,6 +56,9 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   await expect(linhaAna).toContainText(new Date().toLocaleDateString('pt-BR'));
   await expect(tabela.locator('tfoot')).toContainText('46');
   await expect(page.getByTestId('totais-pedidos')).toContainText('2 solicitantes');
+  // a base de cálculo é o aprovado
+  await expect(page.getByTestId('totais-pedidos').locator('li', { hasText: 'Mudas aprovadas' })).toContainText('34');
+  await expect(page.getByTestId('totais-pedidos').locator('li', { hasText: 'Mudas entregues' })).toContainText('85,3% do aprovado');
 
   // gráficos e tabelas
   await expect(page.getByTestId('graficos-pedidos')).toContainText('Mudas por mês do pedido');
@@ -67,7 +70,7 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
   for (const id of ['tabela-especies', 'tabela-solicitantes', 'tabela-municipios']) {
     const t = page.getByTestId(id);
     await expect(t.locator('tfoot th')).toHaveText('Total');
-    for (const col of [3, 4]) {
+    for (const col of [3, 4, 5]) {
       const soma = (await t.locator(`tbody tr td:nth-child(${col})`).allTextContents()).reduce((s, x) => s + num(x), 0);
       expect(num(await t.locator(`tfoot tr > :nth-child(${col})`).innerText()), `${id} coluna ${col}`).toBe(soma);
     }
@@ -102,7 +105,7 @@ test('relatório dos pedidos: quem pediu, quantas, espécies e datas, com filtro
 
   // resumo rápido no fim
   const resumo = page.getByTestId('resumo-pedidos');
-  await expect(resumo).toContainText('2 pedidos de 2 solicitantes: 46 mudas pedidas e 29 entregues');
+  await expect(resumo).toContainText('2 pedidos de 2 solicitantes: 34 mudas aprovadas (de 46 pedidas) e 29 entregues (85,3% do aprovado)');
   await expect(resumo).toContainText('Espécie mais entregue: Árvore-do-relatório (25 mudas)');
   await expect(resumo).toContainText('Para fazer: 1 pedido aguardando análise');
   expect(await resumo.evaluate((s) => s.parentElement?.lastElementChild === s || s.nextElementSibling?.tagName === 'svg')).toBe(true);

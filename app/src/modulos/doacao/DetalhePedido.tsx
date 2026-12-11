@@ -14,7 +14,8 @@ import { BotaoPdf } from '../../componentes/BotaoPdf';
 import { gerarFichasPdf } from '../catalogo/fichasPdf';
 import { servidorPublico } from '../catalogo/api';
 import { AvisoOficio } from './AvisoOficio';
-import { disponivelLocal, doacoesNoPrograma, itensDoPedido, ROTULO_SITUACAO } from './dados';
+import { mostrarNumero } from '../../plataforma/numero';
+import { disponivelLocal, doacoesNoPrograma, estoqueParaAnalise, itensDoPedido, ROTULO_SITUACAO } from './dados';
 import { abrirPdf, relatorioPedido, termoDoacao, type DadosPdf } from './pdf';
 import { useMarcarVisto } from '../../dados/usePendencias';
 
@@ -33,6 +34,7 @@ export function DetalhePedido() {
   const municipio = useLiveQuery(() => (doacao?.municipio_plantio_id ? db.colecao('municipio').get(String(doacao.municipio_plantio_id)) : undefined), [doacao?.municipio_plantio_id]);
   const viveiro = useLiveQuery(() => (doacao ? db.colecao('viveiro').get(String(doacao.viveiro_id)) : undefined), [doacao?.viveiro_id]);
   const disp = useLiveQuery(() => (doacao ? disponivelLocal(db, String(doacao.viveiro_id)) : undefined), [doacao?.viveiro_id]);
+  const estoque = useLiveQuery(() => (doacao ? estoqueParaAnalise(db, String(doacao.viveiro_id)) : undefined), [doacao?.viveiro_id]);
   const instalacao = useLiveQuery(async () => (await db.colecao('instalacao').toArray())[0], [db]);
   const noPrograma = useLiveQuery(() => doacoesNoPrograma(db), [db]);
   // o que de fato saiu do estoque para cada item (vale mais que o número digitado)
@@ -220,10 +222,20 @@ export function DetalhePedido() {
           {!online && <p className="mensagem alerta">A análise precisa de internet para reservar as mudas.</p>}
           {itens.map((i) => {
             const d = disp?.get(String(i.especie_id)) ?? 0;
+            const e = estoque?.get(String(i.especie_id)) ?? { prontas: 0, aprovadas: 0, livres: 0 };
             const sugerido = Math.min(Number(i.qtd_pedida), d);
+            const aprovando = Number(aprovadas[i.id] ?? sugerido) || 0;
             return (
-              <label key={i.id}>
-                {nomes?.get(String(i.especie_id)) ?? ''} · pediu {String(i.qtd_pedida)} · disponível {d}
+              <label key={i.id} data-testid="analise-especie">
+                <span>
+                  <b>{nomes?.get(String(i.especie_id)) ?? ''}</b> · pediu {String(i.qtd_pedida)}
+                </span>
+                <small className="dica">
+                  No viveiro: {mostrarNumero(e.prontas)} prontas · {mostrarNumero(e.aprovadas)} já aprovadas para outros pedidos · <b>{mostrarNumero(d)} livres</b>
+                </small>
+                <small className={aprovando > d ? 'erro' : 'dica'} data-testid="analise-comparacao">
+                  {aprovando > d ? `Aprovando ${mostrarNumero(aprovando)}: passa do que está livre no viveiro (${mostrarNumero(d)}).` : `Aprovando ${mostrarNumero(aprovando)}: ficam ${mostrarNumero(d - aprovando)} livres no viveiro.`}
+                </small>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -236,16 +248,15 @@ export function DetalhePedido() {
               </label>
             );
           })}
-          {itens.length > 1 && (
-            <p className="total-prontas" data-testid="total-analise">
-              Total: pediu <b>{itens.reduce((t, i) => t + Number(i.qtd_pedida ?? 0), 0).toLocaleString('pt-BR')}</b> · vai aprovar{' '}
-              <b>
-                {itens
-                  .reduce((t, i) => t + (Number(aprovadas[i.id] ?? Math.min(Number(i.qtd_pedida), disp?.get(String(i.especie_id)) ?? 0)) || 0), 0)
-                  .toLocaleString('pt-BR')}
-              </b>
-            </p>
-          )}
+          {(() => {
+            const vaiAprovar = itens.reduce((t, i) => t + (Number(aprovadas[i.id] ?? Math.min(Number(i.qtd_pedida), disp?.get(String(i.especie_id)) ?? 0)) || 0), 0);
+            const livres = itens.reduce((t, i) => t + (disp?.get(String(i.especie_id)) ?? 0), 0);
+            return (
+              <p className="total-prontas" data-testid="total-analise">
+                Total: pediu <b>{mostrarNumero(itens.reduce((t, i) => t + Number(i.qtd_pedida ?? 0), 0))}</b> · vai aprovar <b>{mostrarNumero(vaiAprovar)}</b> · livres no viveiro <b>{mostrarNumero(livres)}</b> · ficam <b>{mostrarNumero(livres - vaiAprovar)}</b>
+              </p>
+            );
+          })()}
           <label>
             Observação (obrigatória para recusar)
             <input value={justificativa} onChange={(e) => setJustificativa(e.target.value)} />

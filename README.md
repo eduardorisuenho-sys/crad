@@ -351,21 +351,31 @@ O que o Módulo 7 entrega:
     entregas, plantio).
 - **Estoque e disponibilidade** (Relatórios → Estoque e disponibilidade),
   sem internet:
-  - por espécie: lotes, mudas no viveiro, prontas, reservadas para pedidos
-    aprovados, **disponíveis para distribuir**, em formação (e quantas ficam
-    prontas em 90 dias), o próximo lote a ficar pronto, as mudas pedidas
-    nos pedidos aguardando análise e o que **sobra ou falta** para
-    atendê-los;
+  - **a base de cálculo é sempre o aprovado, não o pedido.** Por espécie:
+    lotes, mudas no viveiro, prontas, **aprovadas a retirar** (já reservadas
+    e fora do catálogo), **pronto − aprovado** (em vermelho, "faltam N",
+    quando o aprovado passa do que está pronto, por exemplo se mudas
+    morreram depois da aprovação), no catálogo, em formação (e quantas
+    ficam prontas em 90 dias) e o próximo lote a ficar pronto. Pedidos
+    ainda em análise não entram na conta;
   - por viveiro, os próximos lotes a ficar prontos (data marcada ou
     prevista pelo tempo da espécie) e a lista de lotes;
   - filtros: espécie (nome popular ou científico) e viveiro;
-  - gráficos: mudas no viveiro por espécie (disponíveis + reservadas + em
-    formação) e pedidas × disponíveis;
+  - gráficos: mudas no viveiro por espécie (no catálogo + aprovadas + em
+    formação) e prontas no viveiro × aprovadas a retirar;
   - **PDF profissional** (paisagem, com as duas logomarcas, caixas de
     números, gráficos, tabelas e o resumo) e planilha (por espécie, por
     viveiro, lotes e próximos a ficar prontos);
-  - **resumo atual** no fim: quanto há, quanto dá para distribuir agora, o
-    que os pedidos em análise pedem, o que falta e o que fica pronto logo.
+  - **resumo atual** no fim: quanto há, quanto está no catálogo, a
+    comparação "Aprovado × viveiro" (quanto do que está pronto já foi
+    aprovado), onde falta e o que fica pronto logo.
+- **Pedidos de mudas:** as contas também são pelo aprovado. "% entregue" é
+  entregue ÷ aprovado; gráficos de mês e de espécie mostram aprovadas ×
+  entregues; as tabelas por espécie, município e quem pediu têm a coluna
+  Aprovadas.
+- **Análise do pedido (gestor):** para cada espécie aparece o que há no
+  viveiro (prontas, já aprovadas para outros pedidos e livres) e, enquanto
+  digita, quantas ficam livres depois de aprovar.
 - O PDF dos pedidos também ficou no mesmo padrão, com gráficos (por mês,
   situação, espécies, municípios e finalidade).
 - **Pedidos de mudas em detalhe** (Relatórios → Pedidos de mudas em

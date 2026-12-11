@@ -100,6 +100,8 @@ export interface Agrupado {
   rotulo: string;
   pedidos: number;
   pedidas: number;
+  /** a base de cálculo: o que foi aprovado */
+  aprovadas: number;
   entregues: number;
 }
 
@@ -108,7 +110,7 @@ export interface RelatorioPedidos {
   totais: { pedidos: number; solicitantes: number; pedidas: number; aprovadas: number; entregues: number; atendimento: number | null; especies: number; municipios: number; area_ha: number };
   porSituacao: Agrupado[];
   porMes: Agrupado[];
-  porEspecie: (Agrupado & { aprovadas: number })[];
+  porEspecie: Agrupado[];
   porMunicipio: Agrupado[];
   porFinalidade: Agrupado[];
   porSolicitante: Agrupado[];
@@ -129,15 +131,16 @@ function agrupar(linhas: LinhaPedido[], chave: (l: LinhaPedido) => string, rotul
   const m = new Map<string, Agrupado>();
   for (const l of linhas) {
     const k = chave(l) || '';
-    const g = m.get(k) ?? { chave: k, rotulo: rotulo(k) || 'não informado', pedidos: 0, pedidas: 0, entregues: 0 };
+    const g = m.get(k) ?? { chave: k, rotulo: rotulo(k) || 'não informado', pedidos: 0, pedidas: 0, aprovadas: 0, entregues: 0 };
     g.pedidos++;
     g.pedidas += l.pedidas;
+    g.aprovadas += l.aprovadas;
     g.entregues += l.entregues;
     m.set(k, g);
   }
   return [...m.values()];
 }
-const maisEntregues = (a: Agrupado, b: Agrupado) => b.entregues - a.entregues || b.pedidas - a.pedidas || a.rotulo.localeCompare(b.rotulo, 'pt-BR');
+const maisEntregues = (a: Agrupado, b: Agrupado) => b.entregues - a.entregues || b.aprovadas - a.aprovadas || b.pedidas - a.pedidas || a.rotulo.localeCompare(b.rotulo, 'pt-BR');
 
 export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): RelatorioPedidos {
   const nomeEspecie = new Map<string, string>();
@@ -239,7 +242,7 @@ export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): Relato
   const entregues = linhas.reduce((s, l) => s + l.entregues, 0);
 
   // por espécie: conta cada item (um pedido pode ter várias espécies)
-  const esp = new Map<string, Agrupado & { aprovadas: number }>();
+  const esp = new Map<string, Agrupado>();
   for (const l of linhas)
     for (const i of l.itens) {
       const g = esp.get(i.especie_id) ?? { chave: i.especie_id, rotulo: i.especie || 'espécie sem nome', pedidos: 0, pedidas: 0, aprovadas: 0, entregues: 0 };
@@ -274,7 +277,8 @@ export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): Relato
     pedidas,
     aprovadas,
     entregues,
-    atendimento: pct(entregues, pedidas),
+    // a base é o aprovado: quanto do aprovado já foi entregue
+    atendimento: pct(entregues, aprovadas),
     especies: esp.size,
     municipios: new Set(linhas.map((l) => l.municipio).filter(Boolean)).size,
     area_ha: Math.round(linhas.reduce((s, l) => s + (l.area_ha ?? 0), 0) * 100) / 100,
@@ -284,11 +288,11 @@ export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): Relato
   const resumo: string[] = [];
   if (!linhas.length) resumo.push('Nenhum pedido com estes filtros.');
   else {
-    resumo.push(`${num(totais.pedidos)} ${pl(totais.pedidos, 'pedido')} de ${num(totais.solicitantes)} ${pl(totais.solicitantes, 'solicitante')}: ${num(pedidas)} mudas pedidas e ${num(entregues)} entregues${totais.atendimento != null ? ` (${num(totais.atendimento)}% do que foi pedido)` : ''}.`);
+    resumo.push(`${num(totais.pedidos)} ${pl(totais.pedidos, 'pedido')} de ${num(totais.solicitantes)} ${pl(totais.solicitantes, 'solicitante')}: ${num(aprovadas)} mudas aprovadas (de ${num(pedidas)} pedidas) e ${num(entregues)} entregues${totais.atendimento != null ? ` (${num(totais.atendimento)}% do aprovado)` : ''}.`);
     const topE = porEspecie.find((e) => e.entregues > 0) ?? porEspecie[0];
-    if (topE) resumo.push(`Espécie mais ${topE.entregues > 0 ? `entregue: ${topE.rotulo} (${num(topE.entregues)} mudas)` : `pedida: ${topE.rotulo} (${num(topE.pedidas)} mudas)`}, de ${num(totais.especies)} ${pl(totais.especies, 'espécie')} no total.`);
+    if (topE) resumo.push(`Espécie mais ${topE.entregues > 0 ? `entregue: ${topE.rotulo} (${num(topE.entregues)} mudas)` : topE.aprovadas > 0 ? `aprovada: ${topE.rotulo} (${num(topE.aprovadas)} mudas)` : `pedida: ${topE.rotulo} (${num(topE.pedidas)} mudas, nenhuma aprovada ainda)`}, de ${num(totais.especies)} ${pl(totais.especies, 'espécie')} no total.`);
     const topM = porMunicipio.find((m) => m.chave);
-    if (topM) resumo.push(`Município com mais mudas: ${topM.rotulo} (${num(topM.entregues || topM.pedidas)} ${topM.entregues ? 'entregues' : 'pedidas'}), de ${num(totais.municipios)} ${pl(totais.municipios, 'município')}.`);
+    if (topM) resumo.push(`Município com mais mudas: ${topM.rotulo} (${num(topM.entregues || topM.aprovadas)} ${topM.entregues ? 'entregues' : 'aprovadas'}), de ${num(totais.municipios)} ${pl(totais.municipios, 'município')}.`);
     const topMes = [...porMes].sort((a, b) => b.pedidos - a.pedidos)[0];
     if (topMes && porMes.length > 1) resumo.push(`Mês com mais pedidos: ${topMes.rotulo} (${num(topMes.pedidos)}).`);
     const topS = porSolicitante.find((s) => s.entregues > 0);

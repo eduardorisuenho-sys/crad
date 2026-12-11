@@ -46,18 +46,17 @@ export function RelatorioEstoque() {
 
   const cartoes: [string, string, string, boolean?][] = [
     ['No catálogo (livres para pedir)', mostrarNumero(t.disponiveis), `${mostrarNumero(t.especies_disponiveis)} ${pl(t.especies_disponiveis, 'espécie')}`, true],
-    ['Reservadas (pedidos aprovados)', mostrarNumero(t.reservadas), `${mostrarNumero(t.pedidos_aprovados)} ${pl(t.pedidos_aprovados, 'pedido aguardando', 'pedidos aguardando')} a retirada · fora do catálogo`],
+    ['Aprovadas a retirar (reservadas)', mostrarNumero(t.aprovadas_retirada), `${mostrarNumero(t.pedidos_aprovados)} ${pl(t.pedidos_aprovados, 'pedido aprovado', 'pedidos aprovados')} · fora do catálogo`],
     ['Mudas no viveiro', mostrarNumero(t.estoque), `${mostrarNumero(t.lotes)} ${pl(t.lotes, 'lote')}, ${mostrarNumero(t.especies)} ${pl(t.especies, 'espécie')}`],
-    ['Prontas para ir ao campo', mostrarNumero(t.prontas), `${mostrarNumero(t.disponiveis)} no catálogo + ${mostrarNumero(t.reservadas)} reservadas`],
+    ['Prontas para ir ao campo', mostrarNumero(t.prontas), `${mostrarNumero(t.reservadas)} aprovadas + ${mostrarNumero(t.disponiveis)} no catálogo`],
     ['Em formação', mostrarNumero(t.formacao), `${mostrarNumero(t.prontas_90_dias)} prontas em 90 dias`],
-    ['Pedidas (aguardando análise)', mostrarNumero(t.pedidas_analise), `${mostrarNumero(t.pedidos_analise)} ${pl(t.pedidos_analise, 'pedido')}`],
-    ['O catálogo atende', t.cobertura == null ? '—' : `${mostrarNumero(t.cobertura)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'dos pedidos em análise'],
+    ['Aprovado × pronto', t.comprometido == null ? '—' : `${mostrarNumero(t.comprometido)}%`, t.falta ? `faltam ${mostrarNumero(t.falta)} em ${mostrarNumero(t.especies_em_falta)} ${pl(t.especies_em_falta, 'espécie')}` : 'do que está pronto já foi aprovado'],
   ];
   const lotes = todosLotes ? r.lotes : r.lotes.slice(0, 30);
 
   return (
     <Tela titulo="Estoque e disponibilidade">
-      <p className="dica">Quantas mudas há no viveiro, quantas estão no catálogo (livres para pedir), quantas estão reservadas para pedidos aprovados (já fora do catálogo) e quantas estão em formação, comparado com os pedidos que aguardam análise. Situação em {dataBR(r.hoje)}.</p>
+      <p className="dica">Quantas mudas há no viveiro, quantas estão no catálogo (livres para pedir), quantas foram aprovadas e aguardam a retirada (já fora do catálogo) e quantas estão em formação. A conta é sempre pelo aprovado: compara o que está pronto no viveiro com o que foi aprovado. Situação em {dataBR(r.hoje)}.</p>
 
       <section className="cartao" data-testid="filtros-estoque">
         <h2>Filtros</h2>
@@ -106,13 +105,13 @@ export function RelatorioEstoque() {
             .map((e) => ({ rotulo: e.especie, valores: [e.disponiveis, e.reservadas, e.formacao] }))}
         />
         <BarrasMulti
-          titulo="Pedidas (aguardando análise) × no catálogo"
-          series={['No catálogo', 'Pedidas']}
+          titulo="Prontas no viveiro × aprovadas a retirar"
+          series={['Prontas', 'Aprovadas']}
           itens={r.especies
-            .filter((e) => e.pedidas_analise > 0)
-            .sort((a, b) => b.pedidas_analise - a.pedidas_analise)
+            .filter((e) => e.aprovadas_retirada > 0)
+            .sort((a, b) => b.aprovadas_retirada - a.aprovadas_retirada)
             .slice(0, 15)
-            .map((e) => ({ rotulo: e.especie, valores: [e.disponiveis, e.pedidas_analise] }))}
+            .map((e) => ({ rotulo: e.especie, valores: [e.prontas, e.aprovadas_retirada] }))}
         />
         {r.porViveiro.length > 1 && (
           <BarrasMulti titulo="Por viveiro" series={['No catálogo', 'Reservadas', 'Em formação']} empilhado itens={r.porViveiro.map((v) => ({ rotulo: v.viveiro, valores: [v.disponiveis, v.reservadas, v.formacao] }))} />
@@ -130,12 +129,11 @@ export function RelatorioEstoque() {
                 <th>Lotes</th>
                 <th>No viveiro</th>
                 <th>Prontas</th>
-                <th>Reservadas</th>
+                <th>Aprovadas (a retirar)</th>
+                <th>Pronto − aprovado</th>
                 <th>No catálogo</th>
                 <th>Em formação</th>
                 <th>Próxima pronta</th>
-                <th>Pedidas (análise)</th>
-                <th>Sobra / falta</th>
               </tr>
             </thead>
             <tbody>
@@ -153,14 +151,13 @@ export function RelatorioEstoque() {
                   <td>{mostrarNumero(e.lotes)}</td>
                   <td>{mostrarNumero(e.estoque)}</td>
                   <td>{mostrarNumero(e.prontas)}</td>
-                  <td>{mostrarNumero(e.reservadas)}</td>
+                  <td>{mostrarNumero(e.aprovadas_retirada)}</td>
+                  <td className={e.sobra_apos_aprovado < 0 ? 'estoque-falta' : ''}>{e.sobra_apos_aprovado < 0 ? `faltam ${mostrarNumero(-e.sobra_apos_aprovado)}` : mostrarNumero(e.sobra_apos_aprovado)}</td>
                   <td>
                     <strong>{mostrarNumero(e.disponiveis)}</strong>
                   </td>
                   <td>{mostrarNumero(e.formacao)}</td>
                   <td>{dataBR(e.proxima)}</td>
-                  <td>{mostrarNumero(e.pedidas_analise)}</td>
-                  <td className={e.saldo_apos_pedidos < 0 ? 'estoque-falta' : ''}>{e.saldo_apos_pedidos < 0 ? `faltam ${mostrarNumero(-e.saldo_apos_pedidos)}` : mostrarNumero(e.saldo_apos_pedidos)}</td>
                 </tr>
               ))}
               {!r.especies.length && (
@@ -178,12 +175,11 @@ export function RelatorioEstoque() {
                   <td>{mostrarNumero(t.lotes)}</td>
                   <td>{mostrarNumero(t.estoque)}</td>
                   <td>{mostrarNumero(t.prontas)}</td>
-                  <td>{mostrarNumero(t.reservadas)}</td>
+                  <td>{mostrarNumero(t.aprovadas_retirada)}</td>
+                  <td className={t.falta ? 'estoque-falta' : ''}>{t.falta ? `faltam ${mostrarNumero(t.falta)}` : mostrarNumero(t.prontas - t.aprovadas_retirada)}</td>
                   <td>{mostrarNumero(t.disponiveis)}</td>
                   <td>{mostrarNumero(t.formacao)}</td>
                   <td />
-                  <td>{mostrarNumero(t.pedidas_analise)}</td>
-                  <td className={t.falta ? 'estoque-falta' : ''}>{t.falta ? `faltam ${mostrarNumero(t.falta)}` : ''}</td>
                 </tr>
               </tfoot>
             )}
@@ -201,10 +197,9 @@ export function RelatorioEstoque() {
                   <th>Viveiro</th>
                   <th>No viveiro</th>
                   <th>Prontas</th>
-                  <th>Reservadas</th>
+                  <th>Aprovadas (a retirar)</th>
                   <th>No catálogo</th>
                   <th>Em formação</th>
-                  <th>Pedidas (análise)</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,17 +208,16 @@ export function RelatorioEstoque() {
                     <td>{v.viveiro}</td>
                     <td>{mostrarNumero(v.estoque)}</td>
                     <td>{mostrarNumero(v.prontas)}</td>
-                    <td>{mostrarNumero(v.reservadas)}</td>
+                    <td className={v.aprovadas_retirada > v.prontas ? 'estoque-falta' : ''}>{mostrarNumero(v.aprovadas_retirada)}</td>
                     <td>{mostrarNumero(v.disponiveis)}</td>
                     <td>{mostrarNumero(v.formacao)}</td>
-                    <td>{mostrarNumero(v.pedidas_analise)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th>Total</th>
-                  {(['estoque', 'prontas', 'reservadas', 'disponiveis', 'formacao', 'pedidas_analise'] as const).map((k) => (
+                  {(['estoque', 'prontas', 'aprovadas_retirada', 'disponiveis', 'formacao'] as const).map((k) => (
                     <td key={k}>{mostrarNumero(r.porViveiro.reduce((s, v) => s + v[k], 0))}</td>
                   ))}
                 </tr>
@@ -272,7 +266,7 @@ export function RelatorioEstoque() {
                 <th className="texto">Viveiro</th>
                 <th className="texto">Fase</th>
                 <th>Mudas</th>
-                <th>Reservadas</th>
+                <th>Reservadas (aprovadas)</th>
                 <th>No catálogo</th>
                 <th>Fica pronto</th>
               </tr>

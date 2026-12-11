@@ -36,16 +36,19 @@ const d: DadosEstoque = {
     { id: 'i3', doacao_id: 'd2', especie_id: 'ipe', qtd_pedida: 50 },
     { id: 'i4', doacao_id: 'd3', especie_id: 'ipe', qtd_pedida: 20, qtd_aprovada: 20, qtd_entregue: 0 },
     { id: 'i5', doacao_id: 'd4', especie_id: 'ipe', qtd_pedida: 10, qtd_aprovada: 10, qtd_entregue: 10 },
+    // aprovado acima do que está pronto (ex.: mudas morreram depois da aprovação)
+    { id: 'i6', doacao_id: 'd3', especie_id: 'baru', qtd_pedida: 30, qtd_aprovada: 25, qtd_entregue: 0 },
   ],
 };
 
 describe('estoque de mudas e o que há para distribuir', () => {
   const r = relatorioEstoque(d, { hoje: '2026-11-30' });
 
-  it('por espécie: estoque, prontas, reservadas, disponíveis, em formação e a procura', () => {
+  it('por espécie: estoque, prontas, reservadas, disponíveis, em formação e o aprovado (não o pedido)', () => {
     const ipe = r.especies.find((e) => e.especie === 'Ipê-amarelo')!;
-    expect(ipe).toMatchObject({ lotes: 3, estoque: 190, prontas: 130, reservadas: 20, disponiveis: 110, formacao: 60, prontas_90_dias: 60, proxima: '2027-02-01', pedidas_analise: 80, pedidos_analise: 2, aprovadas_retirada: 20, saldo_apos_pedidos: 30 });
-    expect(r.especies.find((e) => e.especie === 'Baru')).toMatchObject({ estoque: 15, disponiveis: 15, pedidas_analise: 25, saldo_apos_pedidos: -10 });
+    // os pedidos em análise (30 + 50) não entram na conta; só o aprovado a retirar
+    expect(ipe).toMatchObject({ lotes: 3, estoque: 190, prontas: 130, reservadas: 20, disponiveis: 110, formacao: 60, prontas_90_dias: 60, proxima: '2027-02-01', aprovadas_retirada: 20, pedidos_aprovados: 1, sobra_apos_aprovado: 110 });
+    expect(r.especies.find((e) => e.especie === 'Baru')).toMatchObject({ estoque: 15, prontas: 15, aprovadas_retirada: 25, sobra_apos_aprovado: -10 });
     expect(r.especies.find((e) => e.especie === 'Jatobá')).toMatchObject({ estoque: 80, prontas: 0, formacao: 80, proxima: '2027-06-01' });
     // mais disponíveis primeiro
     expect(r.especies.map((e) => e.especie)).toEqual(['Ipê-amarelo', 'Baru', 'Jatobá']);
@@ -59,9 +62,9 @@ describe('estoque de mudas e o que há para distribuir', () => {
   });
 
   it('totais, por viveiro e filtros', () => {
-    expect(r.totais).toMatchObject({ estoque: 285, prontas: 145, reservadas: 20, disponiveis: 125, formacao: 140, pedidas_analise: 105, pedidos_analise: 2, pedidos_aprovados: 1, falta: 10, especies_em_falta: 1, cobertura: 90.5 });
-    expect(r.porViveiro.map((v) => [v.viveiro, v.disponiveis])).toEqual([['CRAD PALMAS', 85], ['CRAD GURUPI', 40]]);
-    expect(relatorioEstoque(d, { hoje: '2026-11-30', viveiro: 'gur' }).totais).toMatchObject({ estoque: 40, disponiveis: 40, pedidas_analise: 0 });
+    expect(r.totais).toMatchObject({ estoque: 285, prontas: 145, reservadas: 20, disponiveis: 125, formacao: 140, aprovadas_retirada: 45, pedidos_aprovados: 1, falta: 10, especies_em_falta: 1, comprometido: 31 });
+    expect(r.porViveiro.map((v) => [v.viveiro, v.prontas, v.aprovadas_retirada, v.disponiveis])).toEqual([['CRAD PALMAS', 105, 45, 85], ['CRAD GURUPI', 40, 0, 40]]);
+    expect(relatorioEstoque(d, { hoje: '2026-11-30', viveiro: 'gur' }).totais).toMatchObject({ estoque: 40, disponiveis: 40, aprovadas_retirada: 0, comprometido: 0 });
     expect(relatorioEstoque(d, { hoje: '2026-11-30', busca: 'dipteryx' }).especies.map((e) => e.especie)).toEqual(['Baru']);
     // hífen conta como espaço
     expect(relatorioEstoque(d, { hoje: '2026-11-30', busca: 'ipe amarelo' }).especies.map((e) => e.especie)).toEqual(['Ipê-amarelo']);
@@ -74,12 +77,11 @@ describe('estoque de mudas e o que há para distribuir', () => {
     expect(r.resumo).toEqual([
       'Hoje (30/11/2026) há 285 mudas no viveiro, em 5 lotes de 3 espécies: 145 prontas para ir ao campo e 140 em formação.',
       'No catálogo agora (livres para pedir): 125 mudas de 2 espécies.',
-      'Reservadas para pedidos aprovados: 20 mudas de 1 pedido aguardando a retirada. Elas já saíram do catálogo.',
+      'Aprovado × viveiro: 45 mudas aprovadas a retirar (1 pedido) para 145 prontas no viveiro: 31% do que está pronto já está aprovado. As aprovadas já saíram do catálogo.',
+      'Atenção: em 1 espécie o aprovado passa do que está pronto no viveiro, faltam 10 mudas: Baru (faltam 10). Confira os lotes antes da retirada.',
       'Mais mudas no catálogo: Ipê-amarelo (110), Baru (15).',
-      'Pedidos aguardando análise: 2, somando 105 mudas. O que está no catálogo atende 90,5% deles.',
-      'Faltam 10 mudas em 1 espécie para atender os pedidos em análise: Baru (faltam 10).',
       'Nos próximos 90 dias ficam prontas 60 mudas; o próximo lote é LM-3 (Ipê-amarelo, 60 mudas) em 01/02/2027.',
-      'Por viveiro: CRAD PALMAS 85 no catálogo; CRAD GURUPI 40 no catálogo.',
+      'Por viveiro: CRAD PALMAS 105 prontas, 45 aprovadas, 85 no catálogo; CRAD GURUPI 40 prontas, 0 aprovadas, 40 no catálogo.',
     ]);
     expect(relatorioEstoque({ ...d, lotesMudas: [], doacaoItens: [] }).resumo).toEqual(['Nenhuma muda no viveiro com estes filtros.']);
   });
