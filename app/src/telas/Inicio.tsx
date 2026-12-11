@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { tomDaRota } from '../componentes/tons';
 import type { Perfil } from '@crads/dominio';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BotaoInstalar } from '../componentes/BotaoInstalar';
@@ -91,7 +90,7 @@ export function Inicio() {
         {visiveis.map((b) => {
           const n = pendentes[b.rota as keyof typeof pendentes] ?? 0;
           return (
-            <Link key={b.rota} to={b.rota} className={`bloco tom-${tomDaRota(b.rota) ?? 'consulta'}`} aria-label={rotuloComPendencias(b.rotulo, n)}>
+            <Link key={b.rota} to={b.rota} className="bloco" aria-label={rotuloComPendencias(b.rotulo, n)}>
               <span className="circulo">
                 <Icone nome={b.icone} tamanho={42} />
                 <Contador valor={n} testId={`pendencias-${b.rota.slice(1)}`} />

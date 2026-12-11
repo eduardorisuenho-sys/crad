@@ -765,8 +765,8 @@ cor nova), para reconhecer o módulo pela cor:
 | Relatórios, Identificar, Espécies | azul-escuro bem claro |
 | Viveiros, Equipe, Lixeira | branco com borda |
 
-O tom aparece no botão redondo da tela inicial (fundo claro, ícone na cor forte)
-e segue dentro do módulo: o topo da tela e os botões grandes ficam no tom. O
+A tela inicial continua com os círculos azuis de sempre; o tom aparece dentro
+do módulo: o topo da tela e os botões grandes ficam no tom. O
 botão principal de cada tela continua verde; tons escuros só no que pede
 atenção (número vermelho de pendências, erros, "faltam N"). Os tons ficam em
 `app/src/estilo.css` (`.tom-…`) e a regra de qual tela é de qual módulo em
