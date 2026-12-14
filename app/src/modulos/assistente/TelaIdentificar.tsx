@@ -1,4 +1,5 @@
 /** Assistente avulso (para estudar ou conferir uma árvore sem cadastrar matriz). */
+import { BotaoFoto } from '../../componentes/BotaoFoto';
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
@@ -21,10 +22,9 @@ export function TelaIdentificar() {
     <Tela titulo="Identificar árvore">
       <details className="cartao" data-testid="por-foto">
         <summary>Pesquisar por foto (Google Lens)</summary>
-        <label className="botao-secundario botao-arquivo">
+        <BotaoFoto className="botao-secundario botao-arquivo" aoEscolher={async (f) => setFoto((await comprimirFoto(f)).foto)}>
           Tirar foto da árvore
-          <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => e.target.files?.[0] && setFoto((await comprimirFoto(e.target.files[0])).foto)} />
-        </label>
+        </BotaoFoto>
         {foto && <BotaoLens obterFoto={async () => foto} />}
       </details>
       {resultado ? (

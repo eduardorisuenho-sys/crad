@@ -749,6 +749,18 @@ O que a etapa 1 entrega:
   - cadastro de viveiros;
   - guia de instalação no iPhone.
 
+## Tirar ou anexar fotos
+
+Em todo lugar que pede foto há dois botões: o grande, que **abre a câmera**, e
+**"Anexar foto"** (borda tracejada), que abre a **galeria ou os arquivos** do
+aparelho. Vale para árvores, coletas, lotes de mudas, mudas que já estavam no
+viveiro, fotos das espécies, leitura do QR da plaqueta e identificação por foto.
+Nas fotos das espécies, o botão de anexar é o ícone de imagem ao lado de cada
+parte.
+
+**Exceção: a comprovação do pós-plantio** continua só com a câmera, porque a
+foto precisa ser tirada no local, com o GPS do momento.
+
 ## Tons por módulo
 
 Cada módulo tem um tom claro próprio, tirado só das 3 cores da logomarca (nenhuma

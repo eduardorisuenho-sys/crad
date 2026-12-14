@@ -53,7 +53,7 @@ export function FotosEspecie({ especieId, editavel }: { especieId: string; edita
       {editavel && (
         <div className="meses" style={{ marginTop: 10 }}>
           {PARTES.map((p) => (
-            <BotaoFoto key={p.parte} className="chip" aoEscolher={(f) => void adicionar(f, p.parte)}>
+            <BotaoFoto key={p.parte} className="chip" compacto rotuloAnexar={`Anexar foto: ${p.rotulo}`} aoEscolher={(f) => void adicionar(f, p.parte)}>
               <Icone nome="mais" tamanho={18} /> {p.rotulo}
             </BotaoFoto>
           ))}

@@ -25,6 +25,7 @@ const CAMINHOS: Record<string, string> = {
   certo: 'M5 13l4 4 10-10',
   folha: 'M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l7-7',
   camera: 'M4 8h4l2-3h4l2 3h4v12H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
+  imagem: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5a1.5 1.5 0 1 0 0-.01',
   compartilhar: 'M12 3v12M7 8l5-5 5 5M5 13v8h14v-8',
   lupa: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM14.5 14.5L21 21',
   sinal: 'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20v.5',

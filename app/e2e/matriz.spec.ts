@@ -29,9 +29,13 @@ test('coletor cadastra árvore em campo sem internet, com GPS, fotos, plaqueta e
   await page.getByRole('button', { name: 'Tenho certeza' }).click();
   // 3. Fotos (árvore e folha são obrigatórias)
   await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
-  await page.locator('label', { hasText: 'Árvore inteira' }).locator('input').setInputFiles(foto);
-  await page.locator('label', { hasText: 'Folhas' }).locator('input').setInputFiles(foto);
-  await page.locator('label', { hasText: 'Tronco e casca' }).locator('input').setInputFiles(foto);
+  await page.locator('label.opcao', { hasText: 'Árvore inteira' }).locator('input').setInputFiles(foto);
+  // Folhas: anexada da galeria (sem abrir a câmera).
+  const anexarFolhas = page.getByRole('button', { name: 'Anexar foto: Folhas' }).locator('input');
+  await expect(anexarFolhas).not.toHaveAttribute('capture', /.*/);
+  await expect(page.locator('label.opcao', { hasText: 'Folhas' }).locator('input')).toHaveAttribute('capture', 'environment');
+  await anexarFolhas.setInputFiles(foto);
+  await page.locator('label.opcao', { hasText: 'Tronco e casca' }).locator('input').setInputFiles(foto);
   await expect(page.locator('label.opcao.ativa')).toHaveCount(3);
   await page.getByRole('button', { name: 'Continuar' }).click();
   // 4. Árvore

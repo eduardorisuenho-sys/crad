@@ -308,7 +308,7 @@ export function NovaMatriz() {
 
       {etapa === 'fotos' && (
         <div className="assistente">
-          <h2 className="pergunta">Tire as fotos</h2>
+          <h2 className="pergunta">Tire ou anexe as fotos</h2>
           <div className="grade-opcoes">
             {PARTES_FOTO.map((p) => {
               const tiradas = fotos.filter((f) => f.parte === p.parte);
@@ -316,6 +316,7 @@ export function NovaMatriz() {
                 <BotaoFoto
                   key={p.parte}
                   className={`opcao ${tiradas.length ? 'ativa' : ''}`}
+                  rotuloAnexar={`Anexar foto: ${p.rotulo}`}
                   aoEscolher={async (arquivo) => {
                     // A compressão é assíncrona: junta à lista atual, não à de quando a foto foi tirada.
                     const nova = await prepararFoto(arquivo, p.parte, r.gps ?? null);

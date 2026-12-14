@@ -68,6 +68,7 @@ export function LerQr() {
       <p className="dica">Aponte a câmera para o QR code da plaqueta.</p>
       {erro && <p className="erro">{erro}</p>}
       <BotaoFoto
+        rotuloAnexar="Anexar foto do QR"
         aoEscolher={async (f) => {
           const t = await lerQrDeImagem(f);
           if (t) await abrir(t);

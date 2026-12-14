@@ -16,7 +16,7 @@ export function FotosComGps({ fotos, aoMudar, gps, parte = 'outro' }: { fotos: F
           </figure>
         ))}
       </div>
-      <BotaoFoto aoEscolher={async (arq) => aoMudar([...fotos, await prepararFoto(arq, parte, gps)])}>
+      <BotaoFoto soCamera aoEscolher={async (arq) => aoMudar([...fotos, await prepararFoto(arq, parte, gps)])}>
         <Icone nome="mais" tamanho={36} />
         <span>{fotos.length ? 'Tirar mais uma foto' : 'Tirar foto'}</span>
       </BotaoFoto>

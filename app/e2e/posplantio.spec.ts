@@ -37,6 +37,8 @@ test('solicitante registra o plantio e o acompanhamento sem internet; foto longe
   await s.getByLabel('Município').fill('Palmas');
   await s.getByRole('button', { name: 'Continuar' }).click();
   await expect(s.getByRole('button', { name: 'Salvar plantio' })).toBeDisabled();
+  // Comprovação do plantio: só a câmera, sem anexar da galeria.
+  await expect(s.getByTestId('anexar-foto')).toHaveCount(0);
   await s.locator('label', { hasText: 'Tirar foto' }).locator('input').setInputFiles(foto);
   await expect(s.locator('.galeria figcaption')).toContainText('GPS ±7 m');
   await s.getByRole('button', { name: 'Salvar plantio' }).click();

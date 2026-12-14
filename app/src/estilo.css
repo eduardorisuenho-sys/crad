@@ -557,3 +557,12 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .tela[data-tom] .botao-grande:not(.verde) { border-color: var(--tom-borda); }
 .tela[data-tom] .botao-grande:not(.verde) svg { color: var(--tom-icone); }
 .tela[data-tom] .botao-grande.ativo:not(.verde) { background: var(--tom-fundo); border-color: var(--tom-icone); }
+
+/* ---------- foto: tirar com a câmera ou anexar da galeria ---------- */
+.foto-par { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.foto-par > label:first-child { flex: 1; }
+.botao-anexar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 12px; border-radius: var(--raio); border: 2px dashed var(--azul-escuro-25); background: var(--branco); color: var(--azul-escuro); font-weight: 700; cursor: pointer; }
+.botao-anexar:active { transform: translateY(1px); }
+.foto-par.compacto { flex-direction: row; gap: 2px; }
+.chip-anexar { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 6px 10px; border-radius: 99px; border: 2px dashed var(--azul-escuro-25); background: var(--branco); color: var(--azul-escuro); cursor: pointer; }
+.linha-foto .foto-par { flex-direction: row; flex-wrap: wrap; }
