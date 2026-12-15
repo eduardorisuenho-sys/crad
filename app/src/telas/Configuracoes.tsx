@@ -5,6 +5,7 @@ import { codigosRestantes, pl } from '@crads/dominio';
 import { AjusteAvisos } from '../componentes/AjusteAvisos';
 import { EditarAssinatura } from '../componentes/EditarAssinatura';
 import { EditarLogomarca } from '../componentes/EditarLogomarca';
+import { EditarSecretario } from '../componentes/EditarSecretario';
 import { EditarTermo } from '../componentes/EditarTermo';
 import { useInstalacao } from '../plataforma/instalacao';
 import { sairDosAvisos } from '../plataforma/notificar';
@@ -61,6 +62,7 @@ export function Configuracoes() {
       {/* quem entrega mudas assina o e-mail que sai depois da retirada */}
       {!!sessao && (sessao.gestorGeral || Object.values(sessao.perfisPorViveiro ?? {}).some((ps) => ps.includes('viveirista') || ps.includes('gestor'))) && <EditarAssinatura />}
       {sessao?.gestorGeral && <EditarTermo />}
+      {sessao?.gestorGeral && <EditarSecretario />}
       {/* convidar alguém: a mensagem leva à página de baixar o app (celular ou computador) */}
       <a className="botao-secundario" href={linkWhatsApp(window.location.origin)} target="_blank" rel="noopener noreferrer" data-testid="convidar-whatsapp">
         <Icone nome="compartilhar" /> Enviar o app pelo WhatsApp

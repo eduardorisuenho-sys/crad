@@ -59,6 +59,8 @@ test('viveirista semeia, conta germinação, registra perda, marca como pronta e
   await registrar('Contar germinação');
   await page.getByLabel('Total de plântulas nascidas até hoje').fill('120');
   await registrar('Registrar');
+  // espera a contagem entrar antes de abrir a próxima (sem correr na frente da tela)
+  await expect(page.getByTestId('germinacao')).toHaveText('120 de 200 (60%)');
   await registrar('Contar germinação');
   await page.getByLabel('Total de plântulas nascidas até hoje').fill('150');
   await registrar('Registrar');

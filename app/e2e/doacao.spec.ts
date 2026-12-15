@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { dispensarComprovacaoDoSolicitante, abrirModulo, entrarComoGestora, entrarComoSolicitante, entrarComoViveirista, lerDoServidor, noCatalogo, PB } from './apoio';
 
@@ -7,6 +9,8 @@ test.beforeAll(async () => void (desfazer = await dispensarComprovacaoDoSolicita
 test.afterAll(() => desfazer());
 
 const ESPECIE = 'Árvore-da-doação';
+const LOGO = process.env.CRADS_LOGO_OFICIO ?? fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url));
+const textoPdf = (arquivo: string) => execFileSync('pdftotext', ['-layout', arquivo, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ');
 
 test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada sem internet com assinatura e termo', async ({ browser }) => {
   // ---- 1. solicitante pede mudas
@@ -60,6 +64,11 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(texto).toContainText(`(${ESPECIE}: 30; total 30 mudas)`);
   await expect(texto).toContainText('NATURATINS');
   await expect(texto).toContainText("Declaro que o plantio será em Área de Preservação Permanente (margem de curso d'água e/ou entorno de nascente), conforme a Lei nº 12.651/2012.");
+  // ofício: número e logo da instituição (opcionais)
+  const camposOficio = s.getByTestId('oficio-campos');
+  await camposOficio.getByLabel('Número do ofício (opcional)').fill('045/2026');
+  await camposOficio.getByRole('button', { name: 'Anexar a logo' }).locator('input').setInputFiles(LOGO);
+  await expect(camposOficio.getByTestId('logo-oficio').getByRole('img', { name: 'Logo da instituição' })).toBeVisible();
   if (process.env.CRADS_FOTO_TERMO) await s.screenshot({ path: process.env.CRADS_FOTO_TERMO, fullPage: true });
   await termo.getByLabel('Li e aceito o termo de compromisso e declaração').check();
   await s.getByRole('button', { name: 'Enviar pedido' }).click();
@@ -68,15 +77,31 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   const oficio = s.getByTestId('aviso-oficio');
   await expect(oficio).toContainText('Próximo passo: envie o ofício à SEMARH');
   await expect(oficio.getByRole('link', { name: 'protocolo@semarh.to.gov.br' })).toHaveAttribute('href', /^mailto:protocolo@semarh\.to\.gov\.br\?subject=Solicita/);
-  // o próprio app gera a solicitação em PDF
+  // o próprio app gera o ofício em PDF, preenchido com o pedido
   const pdfSolicitacao = s.waitForEvent('download');
-  await s.getByRole('button', { name: 'Baixar a solicitação em PDF' }).click();
-  expect((await pdfSolicitacao).suggestedFilename()).toMatch(/^solicitacao-DO-.*\.pdf$/);
+  await s.getByRole('button', { name: 'Baixar o ofício em PDF' }).click();
+  const baixado = await pdfSolicitacao;
+  expect(baixado.suggestedFilename()).toMatch(/^oficio-DO-.*\.pdf$/);
+  const oficioTexto = textoPdf((await baixado.path())!);
+  if (process.env.CRADS_PDF_OFICIO) await baixado.saveAs(process.env.CRADS_PDF_OFICIO);
+  expect(oficioTexto).toContain('Ofício nº 045/2026');
+  expect(oficioTexto).toMatch(/Palmas – TO, \d{1,2} de [a-zç]+ de \d{4}\./);
+  expect(oficioTexto).toContain('MARCELLO DE LIMA LELIS');
+  expect(oficioTexto).toContain('Senhor Secretário,');
+  expect(oficioTexto).toContain('30 (trinta) mudas nativas');
+  expect(oficioTexto).toContain('margem de rio ou córrego');
+  expect(oficioTexto).toMatch(new RegExp(`${ESPECIE}.*30 Total 30`));
+  expect(oficioTexto).toContain('Lei nº 12.651/2012');
+  expect(oficioTexto).toContain('Solicitante Teste');
   await expect(s.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
   const codigo = (await s.getByRole('heading', { level: 1 }).innerText()).replace('Pedido ', '').trim();
   // o termo aceito fica no pedido e no servidor
   await expect(s.getByTestId('termo-aceito')).toContainText('Termo de compromisso aceito em');
   await expect.poll(async () => String((await lerDoServidor('doacao')).find((d) => d.codigo === codigo)?.termo_texto ?? ''), { timeout: 20_000 }).toContain(`${ESPECIE}: 30`);
+  // o número e a logo do ofício ficam no pedido
+  const noServidor = (await lerDoServidor('doacao')).find((d) => d.codigo === codigo);
+  expect(noServidor?.oficio_numero).toBe('045/2026');
+  expect(String((noServidor?.oficio_logo as { imagem?: string } | null)?.imagem ?? '')).toMatch(/^data:image\/(png|jpeg);base64,/);
   expect(codigo).toMatch(/^DO-\d{4}-\d{3}$/);
   // enquanto aguarda análise, o aviso continua na ficha do pedido
   await s.goto(s.url().split('?')[0]);
@@ -84,10 +109,19 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await cs.close();
 
   // ---- 2. gestora marca no Plantando Água e aprova em parte (com internet)
-  const cg = await browser.newContext();
+  const cg = await browser.newContext({ acceptDownloads: true });
   const g = await cg.newPage();
   await entrarComoGestora(g);
   await expect(g.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
+  // Ajustes: o administrador muda o secretário da SEMARH (destinatário do ofício)
+  await g.getByRole('link', { name: 'Ajustes' }).click();
+  const secretario = g.getByTestId('editar-secretario');
+  await secretario.locator('summary').click();
+  await expect(secretario.getByLabel('Nome do secretário')).toHaveValue('Marcello de Lima Lelis');
+  await secretario.getByLabel('Nome do secretário').fill('Ana Exemplo Souza');
+  await secretario.getByLabel('Cargo').fill('Secretária do Meio Ambiente e Recursos Hídricos do Tocantins – SEMARH');
+  await secretario.getByRole('button', { name: 'Salvar secretário' }).click();
+  await expect(secretario.getByText('Salvo. Os ofícios baixados a partir de agora saem com este nome.')).toBeVisible();
   // tela inicial: número vermelho de pendências no botão "Doação de mudas"
   await g.goto('/');
   await expect(g.getByTestId('pendencias-doacao')).toHaveText(/^\d+\+?$/);
@@ -120,6 +154,20 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(g.getByTestId('resumo-pedido')).toContainText('aprovado em parte');
   // aprovado: o aviso do ofício sai da ficha
   await expect(g.getByTestId('aviso-oficio')).toHaveCount(0);
+  // o ofício continua na ficha, agora para a secretária nova
+  const oficioGestora = g.waitForEvent('download');
+  await g.getByRole('button', { name: 'Ofício de solicitação (PDF)' }).click();
+  const textoGestora = textoPdf((await (await oficioGestora).path())!);
+  expect(textoGestora).toContain('ANA EXEMPLO SOUZA');
+  expect(textoGestora).toContain('Ilma. Senhora');
+  expect(textoGestora).toContain('Senhora Secretária,');
+  expect(textoGestora).toContain('Ofício nº 045/2026');
+  // volta ao original
+  await g.goto('/');
+  await g.getByRole('link', { name: 'Ajustes' }).click();
+  await g.getByTestId('editar-secretario').locator('summary').click();
+  await g.getByTestId('editar-secretario').getByRole('button', { name: 'Voltar ao nome original' }).click();
+  await expect(g.getByTestId('editar-secretario').getByLabel('Nome do secretário')).toHaveValue('Marcello de Lima Lelis');
   expect(await noCatalogo(ESPECIE)).toBe(75);
   await cg.close();
 

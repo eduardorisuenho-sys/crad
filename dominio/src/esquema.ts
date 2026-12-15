@@ -541,6 +541,9 @@ export const COLECOES: Colecao[] = [
       // termo de compromisso aceito por quem pediu (cópia do texto aceito, já preenchido)
       d('termo_aceito_em'),
       t('termo_texto'),
+      // ofício gerado pelo app: número (opcional) e logo da instituição de quem pede (opcional)
+      t('oficio_numero'),
+      j('oficio_logo'),
     ],
     indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
     leitura: 'todos',

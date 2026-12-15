@@ -1,8 +1,9 @@
-import { logomarcaNoPdf } from '../../plataforma/logomarca';
+import { localEData, paragrafoCompromisso, paragrafoFecho, paragrafoPedido, vocativo, type Secretario } from '@crads/dominio';
+import { logomarcaNoPdf, type Logomarca } from '../../plataforma/logomarca';
 import { FINALIDADES, finalidadesDe } from './dados';
 /**
  * PDFs do Módulo 5, gerados no próprio aparelho (funcionam sem internet):
- * solicitação de mudas (o próprio documento do pedido, não precisa de ofício)
+ * ofício de solicitação de mudas (preenchido com o pedido, padrão de ofício)
  * e termo de doação (na retirada).
  * O texto do termo vem da configuração da instalação; o modelo oficial da
  * secretaria entra aí quando for enviado.
@@ -32,6 +33,16 @@ export interface DadosPdf {
   recebedor?: string;
   assinatura?: Blob | null;
   entreguePor?: string;
+  /** ofício: número (opcional), logo da instituição de quem pede, data do pedido e destinatário */
+  oficioNumero?: string;
+  oficioLogo?: Logomarca | null;
+  dataPedido?: Date;
+  secretario?: Secretario;
+  uf?: string;
+  /** só o município (sem o local), para "Município – TO, data" e o rodapé */
+  municipioNome?: string;
+  /** nomes científicos, para a tabela do ofício */
+  cientificos?: (string | undefined)[];
   /** termo de compromisso aceito (texto já preenchido) e quando */
   termoCompromisso?: string;
   termoAceitoEm?: string;
@@ -145,27 +156,173 @@ export function textoSolicitacao(d: Pick<DadosPdf, 'solicitante' | 'instituicao'
   );
 }
 
-/** Solicitação de mudas em PDF: gerada pelo app, substitui o ofício. */
+/** Solicitação de mudas em PDF, no padrão de ofício (preto, A4), preenchida com o pedido. */
 export async function relatorioPedido(d: DadosPdf): Promise<Blob> {
-  const { pdf, y: y0 } = await documento('Solicitação de mudas nativas', d);
-  let y = y0;
-  pdf.setFontSize(10);
-  const texto = pdf.splitTextToSize(textoSolicitacao(d), 180);
-  pdf.text(texto, 15, y);
-  y += 5 * texto.length + 22;
-  pdf.text(`Local e data: ______________________________, ${d.data}`, 15, y);
-  y += 22;
-  pdf.line(15, y, 105, y);
-  pdf.text(d.solicitante || 'Solicitante', 15, y + 5);
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+  const ESQ = 25;
+  const DIR = 188;
+  const LARG = DIR - ESQ;
+  pdf.setTextColor(0, 0, 0);
+  pdf.setDrawColor(0, 0, 0);
+  const inst = d.instituicao && !/^particular$/i.test(d.instituicao.trim()) ? d.instituicao.trim() : '';
+  const quem = inst || d.solicitante;
+
+  // cabeçalho: a logo de quem pede ou, sem ela, o nome da instituição (ou da pessoa)
+  let y = 12;
+  const logo = d.oficioLogo;
+  let comLogo = false;
+  if (logo) {
+    const escala = Math.min(70 / logo.largura, 24 / logo.altura);
+    const w = logo.largura * escala;
+    const h = logo.altura * escala;
+    try {
+      pdf.addImage(logo.imagem, logo.imagem.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG', (ESQ + DIR) / 2 - w / 2, y + (24 - h) / 2, w, h);
+      comLogo = true;
+    } catch {
+      /* imagem com defeito: usa o nome */
+    }
+  }
+  if (!comLogo) {
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(13);
+    const nome = pdf.splitTextToSize(quem.toUpperCase(), LARG) as string[];
+    pdf.text(nome, (ESQ + DIR) / 2, y + 10, { align: 'center' });
+    if (inst && d.solicitante) {
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(10);
+      pdf.text(d.municipioNome ? `${d.municipioNome} – ${d.uf ?? 'TO'}` : '', (ESQ + DIR) / 2, y + 10 + 6 * nome.length, { align: 'center' });
+    }
+  }
+  y += 28;
+  pdf.setLineWidth(0.3);
+  pdf.line(ESQ, y, DIR, y);
+
+  // número e data
+  y += 10;
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(11);
+  const ano = (d.dataPedido ?? new Date()).getFullYear();
+  pdf.text(`Ofício nº ${d.oficioNumero?.trim() ? d.oficioNumero.trim() : '________'}${d.oficioNumero?.includes('/') ? '' : ` /${ano}`}`, ESQ, y);
+  pdf.setFont('helvetica', 'normal');
+  y += 7;
+  pdf.text(localEData(d.municipioNome, d.uf ?? 'TO', d.dataPedido ?? new Date()), DIR, y, { align: 'right' });
+
+  // destinatário
+  const sec = d.secretario;
+  y += 11;
+  const trat = vocativo(sec?.cargo ?? '');
+  for (const [l, negrito] of [[trat.tratamento.startsWith('Ilma') ? 'À' : 'Ao', false], [trat.tratamento, false], [(sec?.nome ?? '').toUpperCase(), true]] as [string, boolean][]) {
+    pdf.setFont('helvetica', negrito ? 'bold' : 'normal');
+    pdf.text(l, ESQ, y);
+    y += 5.5;
+  }
+  pdf.setFont('helvetica', 'normal');
+  const cargo = pdf.splitTextToSize(sec?.cargo ?? '', LARG) as string[];
+  pdf.text(cargo, ESQ, y);
+  y += 5.5 * cargo.length + 5;
+
+  // assunto
+  pdf.setFont('helvetica', 'bold');
+  pdf.text('Assunto:', ESQ, y);
+  pdf.setFont('helvetica', 'normal');
+  const assunto = pdf.splitTextToSize('Solicitação de mudas nativas para plantio em Área de Preservação Permanente (APP).', LARG - 18) as string[];
+  pdf.text(assunto, ESQ + 18, y);
+  y += 5.5 * assunto.length + 6;
+  pdf.text(`${trat.vocativo},`, ESQ, y);
+  y += 8;
+
+  const FIM = 268; // acima do rodapé
+  const novaPagina = () => {
+    rodape();
+    pdf.addPage();
+    pdf.setTextColor(0, 0, 0);
+    y = 20;
+  };
+  const paragrafo = (texto: string) => {
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(11);
+    // recuo da primeira linha
+    const primeira = pdf.splitTextToSize(texto, LARG - 12.5) as string[];
+    const l0 = primeira[0];
+    const resto = pdf.splitTextToSize(texto.slice(l0.length).trim(), LARG) as string[];
+    const todas: [string, number, boolean][] = [[l0, ESQ + 12.5, resto.length > 0], ...resto.map((l, i) => [l, ESQ, i < resto.length - 1] as [string, number, boolean])];
+    for (const [l, x, justificar] of todas) {
+      if (y > FIM) novaPagina();
+      if (justificar) pdf.text(l, x, y, { maxWidth: DIR - x, align: 'justify' });
+      else pdf.text(l, x, y);
+      y += 5.6;
+    }
+    y += 2.5;
+  };
+
+  const total = d.itens.reduce((s, i) => s + i.pedida, 0);
+  const app = d.finalidade && finalidadesDe(d.finalidade).every((f) => FINALIDADES.includes(f)) ? finalidadesDe(d.finalidade).join(', ') : undefined;
+  paragrafo(paragrafoPedido({ solicitante: d.solicitante, instituicao: d.instituicao, viveiro: d.viveiro, total, app, local: [d.local, d.local?.includes(d.municipioNome ?? '§') ? '' : d.municipioNome].filter(Boolean).join(', ') || undefined }));
+
+  // tabela das espécies, com o total
+  const linhaTabela = (esp: string, qtd: string, negrito: boolean, fundo: boolean) => {
+    if (y + 7 > FIM) novaPagina();
+    if (fundo) {
+      pdf.setFillColor(235, 235, 235);
+      pdf.rect(ESQ, y - 4.8, LARG, 7, 'F');
+    }
+    pdf.rect(ESQ, y - 4.8, LARG, 7);
+    pdf.line(DIR - 32, y - 4.8, DIR - 32, y + 2.2);
+    pdf.setFont('helvetica', negrito ? 'bold' : 'normal');
+    pdf.setFontSize(10);
+    pdf.text(pdf.splitTextToSize(esp, LARG - 36)[0] as string, ESQ + 2, y);
+    pdf.text(qtd, DIR - 2, y, { align: 'right' });
+    y += 7;
+  };
+  y += 1;
+  linhaTabela('Espécie', 'Quantidade', true, true);
+  d.itens.forEach((i, k) => linhaTabela(d.cientificos?.[k] ? `${i.especie} (${d.cientificos[k]})` : i.especie, String(i.pedida), false, false));
+  linhaTabela('Total', String(total), true, false);
+  y += 4;
+
+  paragrafo(paragrafoCompromisso(!!inst));
+  paragrafo(paragrafoFecho(!!inst));
+  y += 2;
+  if (y > FIM - 40) novaPagina();
+  pdf.text('Atenciosamente,', ESQ, y);
+
+  // assinatura: quem pede e a instituição
+  y += 24;
+  pdf.setLineWidth(0.3);
+  pdf.line(105 - 42, y, 105 + 42, y);
+  y += 5;
+  pdf.setFont('helvetica', 'bold');
+  pdf.text(d.solicitante || 'Solicitante', 105, y, { align: 'center' });
+  pdf.setFont('helvetica', 'normal');
+  if (inst) {
+    y += 5.5;
+    pdf.text(pdf.splitTextToSize(`${inst}${d.municipioNome ? ` – ${d.uf ?? 'TO'}` : ''}`, LARG)[0] as string, 105, y, { align: 'center' });
+  }
+  y += 8;
   pdf.setFontSize(8);
-  pdf.text('Assinatura do solicitante', 15, y + 10);
-  pdf.text(`Pedido ${d.codigo} registrado pelo app do CRAD. Acompanhe a análise pelo app.`, 15, 285);
+  pdf.setTextColor(60, 60, 60);
+  pdf.text(`Pedido ${d.codigo} · gerado pelo aplicativo CRAD em ${d.data}`, DIR, y, { align: 'right' });
+  rodape();
+
+  // rodapé: preenchido com quem pede (sem CPF, telefone nem e-mail: LGPD)
+  function rodape() {
+    pdf.setTextColor(0, 0, 0);
+    pdf.setLineWidth(0.3);
+    pdf.line(ESQ, 278, DIR, 278);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8.5);
+    pdf.text(inst ? `${inst} · ${d.solicitante}` : d.solicitante, 105, 283, { align: 'center' });
+    pdf.text([d.municipioNome ? `${d.municipioNome} – ${d.uf ?? 'TO'}` : '', `Pedido de mudas ${d.codigo} · Centro de Recuperação de Áreas Degradadas (CRAD)`].filter(Boolean).join(' · '), 105, 287.5, { align: 'center' });
+    pdf.setFontSize(11);
+  }
+
   if (d.termoCompromisso) {
     // o termo aceito no app vai junto, nas páginas seguintes
     pdf.addPage();
     let yt = 18;
     pdf.setFontSize(10);
-    pdf.setTextColor(...AZUL_ESCURO);
+    pdf.setTextColor(0, 0, 0);
     for (const par of d.termoCompromisso.split('\n')) {
       const linhas = par.trim() ? (pdf.splitTextToSize(par, 180) as string[]) : [''];
       for (const l of linhas) {

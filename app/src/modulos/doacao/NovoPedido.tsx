@@ -16,9 +16,29 @@ import { nomesEspecies } from '../coleta/dados';
 import { listaMunicipios, municipioDoNome, municipioDoPonto } from '../municipios/dados';
 import { IconeAgua } from './BotaoPlantandoAgua';
 import { consultarComprovacao, type Consulta } from './comprovacao';
-import { useLogomarca } from '../../plataforma/logomarca';
+import { ehLogomarca, prepararLogomarca, useLogomarca, type Logomarca } from '../../plataforma/logomarca';
+import { BotaoFoto } from '../../componentes/BotaoFoto';
 import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
 import { AvisoApp } from './AvisoApp';
+
+// a última logo do ofício fica no aparelho de quem pede (próximo pedido já vem com ela)
+const LOGO_OFICIO = 'crads_logo_oficio';
+function logoGuardada(): Logomarca | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOGO_OFICIO) ?? 'null');
+    return ehLogomarca(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function guardarLogo(l: Logomarca | null) {
+  try {
+    if (l) localStorage.setItem(LOGO_OFICIO, JSON.stringify(l));
+    else localStorage.removeItem(LOGO_OFICIO);
+  } catch {
+    /* sem espaço: fica só neste pedido */
+  }
+}
 
 type Etapa = 'aviso' | 'viveiro' | 'mudas' | 'plantio' | 'pessoa' | 'conferir';
 
@@ -33,6 +53,10 @@ export function NovoPedido() {
   const [plantio, setPlantio] = useState({ finalidade: '', municipio: '', local: '', area: '', lat: null as number | null, lon: null as number | null });
   const [pessoa, setPessoa] = useState({ nome: equipe ? '' : sessao?.nome ?? '', instituicao: '', tipo: 'fisica', documento: '', telefone: '', email: '' });
   const [programa, setPrograma] = useState(false);
+  // ofício: número (opcional) e logo da instituição (opcional; quem pede pelo app reaproveita a última)
+  const [oficioNumero, setOficioNumero] = useState('');
+  const [oficioLogo, setOficioLogo] = useState<Logomarca | null>(() => (equipe ? null : logoGuardada()));
+  const [erroLogo, setErroLogo] = useState('');
   const [erros, setErros] = useState<string[]>([]);
   // todos os campos do pedido são obrigatórios: o que falta em cada etapa
   const [faltas, setFaltas] = useState<string[]>([]);
@@ -124,7 +148,10 @@ export function NovoPedido() {
       // cópia do termo aceito, já preenchido (vale como prova do compromisso)
       termo_aceito_em: new Date().toISOString(),
       termo_texto: termo,
+      oficio_numero: oficioNumero.trim() || null,
+      oficio_logo: oficioLogo,
     });
+    if (!equipe) guardarLogo(oficioLogo);
     for (const i of itens) await repo.salvar('doacao_item', { doacao_id: doacao.id, especie_id: i.especie_id, qtd_pedida: i.quantidade, viveiro_id: viveiro, ...(equipe ? {} : { solicitante_usuario_id: sessao?.id }) });
     if (programa) await marcarPrograma(db, repo, doacao, true, sessao?.nome ?? '');
     navegar(`/doacao/${doacao.id}?novo=1`, { replace: true });
@@ -382,6 +409,41 @@ export function NovoPedido() {
               </span>
             </button>
           )}
+          <section className="cartao" data-testid="oficio-campos">
+            <h2>Ofício</h2>
+            <p className="dica">O app prepara o ofício de solicitação, endereçado ao Secretário da SEMARH, com os dados do pedido. Sem a logo, o cabeçalho sai com o nome {pessoa.instituicao && !/^particular$/i.test(pessoa.instituicao.trim()) ? 'da instituição' : 'de quem pede'}.</p>
+            <label className="formulario">
+              Número do ofício (opcional)
+              <input value={oficioNumero} onChange={(e) => setOficioNumero(e.target.value)} placeholder="Ex.: 012/2026" />
+            </label>
+            <p>
+              <strong>Logo da instituição (opcional)</strong>
+            </p>
+            {oficioLogo ? (
+              <div className="linha-foto" data-testid="logo-oficio">
+                <img src={oficioLogo.imagem} alt="Logo da instituição" style={{ maxWidth: 160, maxHeight: 64 }} />
+                <button type="button" className="botao-secundario" onClick={() => setOficioLogo(null)}>
+                  <Icone nome="lixo" /> Tirar a logo
+                </button>
+              </div>
+            ) : (
+              <BotaoFoto
+                className="botao-secundario"
+                rotuloAnexar="Anexar a logo"
+                aoEscolher={async (f) => {
+                  setErroLogo('');
+                  try {
+                    setOficioLogo(await prepararLogomarca(f));
+                  } catch (e) {
+                    setErroLogo(e instanceof Error ? e.message : String(e));
+                  }
+                }}
+              >
+                <Icone nome="camera" /> Tirar foto da logo
+              </BotaoFoto>
+            )}
+            {erroLogo && <p className="erro">{erroLogo}</p>}
+          </section>
           <section className="cartao termo" data-testid="termo">
             {/* cabeçalho do termo: símbolo do CRAD e a logomarca da instituição (Ajustes) */}
             <div className="cabecalho-termo" data-testid="cabecalho-termo">

@@ -193,7 +193,7 @@ Termo de compromisso e declaração:
 
 - Pedido registrado (no app ou no balcão): aviso em destaque para **enviar
   o ofício de solicitação de mudas ao Secretário** pelo e-mail
-  protocolo@semarh.to.gov.br, com a solicitação em PDF do app em anexo. O
+  protocolo@semarh.to.gov.br: o app já prepara o ofício em PDF. O
   aviso fica na ficha enquanto o pedido aguarda análise; o gestor autoriza
   ou não pelo app.
 - No fim do pedido de mudas, quem pede vê o **Termo de compromisso e
@@ -471,10 +471,28 @@ O que o Módulo 5 entrega:
   - CPF, CNPJ e telefone ficam na tabela que só o gestor lê. A exceção é o
     telefone, que quem entrega as mudas vê depois da aprovação para combinar a
     retirada (fica registrado na auditoria).
-- **Solicitação de mudas em PDF**, gerada no aparelho (também sem internet):
-  é o documento do pedido, com dados, mudas, texto de compromisso e linha
-  para assinatura. O botão **Baixar a solicitação em PDF** aparece logo
-  depois de enviar e fica na ficha do pedido.
+- **Ofício de solicitação de mudas em PDF**, gerado no aparelho (também sem
+  internet), no padrão de ofício (A4, tudo em preto). O botão **Baixar o ofício
+  em PDF** aparece logo depois de enviar e fica na ficha do pedido ("Ofício de
+  solicitação (PDF)"). O app preenche tudo com o pedido:
+  - **cabeçalho**: a **logo da instituição**, que quem pede coloca no fim do
+    pedido (tirar foto ou anexar; opcional). Sem logo, sai o **nome da
+    instituição** (ou da pessoa, se pediu como particular). Quem pede pelo app
+    reaproveita a última logo no próximo pedido;
+  - **Ofício nº**: o número digitado no pedido (opcional); sem ele, fica o
+    espaço "________ /ano" para escrever à mão;
+  - **município e data** do pedido, por extenso;
+  - **destinatário**: o secretário da SEMARH, que o administrador edita em
+    **Ajustes → Secretário da SEMARH (ofício)** ("Ilmo. Senhor"/"Senhor
+    Secretário" ou "Ilma. Senhora"/"Senhora Secretária", pelo cargo escrito);
+  - **texto**: quem pede, o viveiro, o total de mudas por extenso, a APP e o
+    local; a tabela das espécies (com o nome científico) e o **Total**; a
+    declaração de APP (Lei nº 12.651/2012) e o compromisso de comprovar o
+    plantio com fotos;
+  - **assinatura** com o nome de quem pede e a instituição;
+  - **rodapé** com quem pede, o município e o código do pedido. CPF, telefone
+    e e-mail não entram (LGPD: o ofício passa por muitas mãos).
+  - Nas páginas seguintes vai o termo de compromisso aceito no app.
 - **Análise** (aprovar tudo, em parte ou recusar com motivo):
   - **precisa de internet**: o servidor reserva as mudas dos **lotes prontos
     mais antigos primeiro**, numa transação, e duas pessoas nunca reservam a

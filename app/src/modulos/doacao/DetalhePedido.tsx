@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bloqueioRetirada, SITUACOES_APROVADAS, SITUACOES_EM_ANALISE } from '@crads/dominio';
+import { bloqueioRetirada, CHAVE_SECRETARIO, secretarioEmVigor, SITUACOES_APROVADAS, SITUACOES_EM_ANALISE } from '@crads/dominio';
+import { ehLogomarca } from '../../plataforma/logomarca';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -37,6 +38,13 @@ export function DetalhePedido() {
   const estoque = useLiveQuery(() => (doacao ? estoqueParaAnalise(db, String(doacao.viveiro_id)) : undefined), [doacao?.viveiro_id]);
   const instalacao = useLiveQuery(async () => (await db.colecao('instalacao').toArray())[0], [db]);
   const noPrograma = useLiveQuery(() => doacoesNoPrograma(db), [db]);
+  // ofício: o secretário (Ajustes) e os nomes científicos da tabela
+  const secretario = useLiveQuery(async () => secretarioEmVigor((await db.colecao('parametro').toArray()).find((p) => p.chave === CHAVE_SECRETARIO && !p.viveiro_id && !p.excluido)?.valor), [db]);
+  const cientificos = useLiveQuery(async () => {
+    const m = new Map<string, string>();
+    for (const e of await db.colecao('especie').toArray()) if (e.nome_cientifico) m.set(e.id, String(e.nome_cientifico));
+    return m;
+  }, [db]);
   // o que de fato saiu do estoque para cada item (vale mais que o número digitado)
   const baixado = useLiveQuery(async () => {
     const m = new Map<string, number>();
@@ -76,6 +84,14 @@ export function DetalhePedido() {
       programa: noPrograma?.has(doacao!.id) ? 'Plantando Água' : undefined,
       textoTermo: instalacao?.texto_termo_doacao ? String(instalacao.texto_termo_doacao) : undefined,
       termoCompromisso: doacao!.termo_texto ? String(doacao!.termo_texto) : undefined,
+      oficioNumero: doacao!.oficio_numero ? String(doacao!.oficio_numero) : undefined,
+      oficioLogo: ehLogomarca(doacao!.oficio_logo) ? doacao!.oficio_logo : null,
+      dataPedido: new Date(String(doacao!.criado_no_aparelho_em ?? doacao!.created ?? new Date().toISOString())),
+      secretario: secretario ?? secretarioEmVigor(null),
+      uf: String(instalacao?.uf_padrao ?? 'TO'),
+      // o município escolhido; sem ele, o que foi digitado antes do local ("Palmas · Sítio…")
+      municipioNome: municipio ? String(municipio.nome) : String(doacao!.local_plantio ?? '').includes(' · ') ? String(doacao!.local_plantio).split(' · ')[0] : undefined,
+      cientificos: itens.map((i) => cientificos?.get(String(i.especie_id))),
       termoAceitoEm: doacao!.termo_aceito_em ? String(doacao!.termo_aceito_em) : undefined,
       itens: itens.map((i) => ({
         especie: nomes?.get(String(i.especie_id)) ?? '',
@@ -113,8 +129,8 @@ export function DetalhePedido() {
   }
 
   const botaoSolicitacao = (
-    <button className="botao-principal" onClick={async () => abrirPdf(await relatorioPedido(dadosPdf()), `solicitacao-${String(doacao.codigo)}.pdf`)}>
-      <Icone nome="baixar" /> Baixar a solicitação em PDF
+    <button className="botao-principal" onClick={async () => abrirPdf(await relatorioPedido(dadosPdf()), `oficio-${String(doacao.codigo)}.pdf`)}>
+      <Icone nome="baixar" /> Baixar o ofício em PDF
     </button>
   );
 
@@ -289,8 +305,8 @@ export function DetalhePedido() {
 
       <div className="acoes">
         {!params.get('novo') && situacao !== 'enviada' && (
-          <button className="botao-secundario" onClick={async () => abrirPdf(await relatorioPedido(dadosPdf()), `solicitacao-${String(doacao.codigo)}.pdf`)}>
-            <Icone nome="baixar" /> Solicitação de mudas (PDF)
+          <button className="botao-secundario" onClick={async () => abrirPdf(await relatorioPedido(dadosPdf()), `oficio-${String(doacao.codigo)}.pdf`)}>
+            <Icone nome="baixar" /> Ofício de solicitação (PDF)
           </button>
         )}
         <BotaoPdf
