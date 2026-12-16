@@ -18,7 +18,7 @@ import { IconeAgua } from './BotaoPlantandoAgua';
 import { consultarComprovacao, type Consulta } from './comprovacao';
 import { ehLogomarca, prepararLogomarca, useLogomarca, type Logomarca } from '../../plataforma/logomarca';
 import { BotaoFoto } from '../../componentes/BotaoFoto';
-import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, itensDoPedido, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
+import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
 import { AvisoApp } from './AvisoApp';
 
 // a última logo do ofício fica no aparelho de quem pede (próximo pedido já vem com ela)
@@ -87,8 +87,7 @@ export function NovoPedido() {
     if (!antigoValido || preenchido) return;
     setPreenchido(true);
     void (async () => {
-      const its = await itensDoPedido(db, antigoValido.id);
-      setQuantidades(Object.fromEntries(its.map((i) => [String(i.especie_id), String(Number(i.qtd_pedida ?? 0))])));
+      // as mudas não vêm do pedido antigo: a pessoa escolhe entre as disponíveis no viveiro novo
       const local = String(antigoValido.local_plantio ?? '');
       const [mun, ...resto] = local.includes(' · ') ? local.split(' · ') : ['', local];
       const ponto = (antigoValido.geometria_plantio as { coordinates?: [number, number] } | null)?.coordinates;

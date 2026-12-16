@@ -1,6 +1,7 @@
 /**
- * Cancelar pedido aprovado e "Pedir em outro viveiro": o pedido novo vem
- * preenchido, o viveiro antigo sai da lista e, ao enviar, o antigo é
+ * Cancelar pedido aprovado e "Pedir em outro viveiro": o viveiro antigo sai
+ * da lista, as mudas se escolhem de novo no viveiro novo (o resto vem
+ * preenchido) e, ao enviar, o antigo é
  * cancelado e as mudas reservadas para ele voltam ao catálogo.
  */
 import { expect, test } from '@playwright/test';
@@ -68,7 +69,7 @@ test.afterAll(async () => {
   await desfazer();
 });
 
-test('pedido aprovado: "Pedir em outro viveiro" refaz o pedido já preenchido; o antigo é cancelado e as reservas voltam ao catálogo', async ({ page }) => {
+test('pedido aprovado: "Pedir em outro viveiro" refaz o pedido (as mudas se escolhem de novo, no viveiro novo); o antigo é cancelado e as reservas voltam ao catálogo', async ({ page }) => {
   expect(await noCatalogo(NOME)).toBe(60); // 30 − 10 reservadas + 40
   await entrarComoSolicitante(page);
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 15_000 });
@@ -78,9 +79,10 @@ test('pedido aprovado: "Pedir em outro viveiro" refaz o pedido já preenchido; o
   await page.getByTestId('pedir-outro-viveiro').click();
 
   await page.getByTestId('aviso-app').getByRole('button', { name: 'Vou plantar em APP' }).click();
-  // o viveiro antigo sai da lista: sobra o outro, e vai direto para as mudas, já preenchidas
+  // o viveiro antigo sai da lista: sobra o outro, e vai direto para as mudas dele, sem a seleção antiga
   await expect(page.getByTestId('aviso-refazer')).toContainText('Pedido novo no lugar do DO-2026-R81 (Viveiro Teste)');
-  await expect(page.getByLabel(`Quantidade de ${NOME}`)).toHaveValue('10');
+  await expect(page.getByLabel(`Quantidade de ${NOME}`)).toHaveValue('');
+  await page.getByLabel(`Quantidade de ${NOME}`).fill('10');
   await page.getByRole('button', { name: 'Continuar (10 mudas)' }).click();
   await expect(page.getByLabel('Município')).toHaveValue('Palmas');
   await expect(page.getByLabel('Endereço ou como chegar')).toHaveValue('Sítio Teste');

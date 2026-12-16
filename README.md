@@ -158,9 +158,10 @@ Reserva e catálogo:
   vencido ou recusado **não pode mais ser cancelado** (o servidor recusa), para
   ninguém escapar da comprovação do plantio.
 - **Pedir em outro viveiro** (quem pede pelo app, com mais de um viveiro): o
-  pedido novo vem **preenchido** com o antigo (espécies, quantidades, APP,
-  local, área, nome, instituição, número e logo do ofício); o viveiro antigo
-  sai da lista. CPF e telefone se digitam de novo (só o gestor os lê). Ao
+  viveiro antigo sai da lista e a pessoa **escolhe as mudas de novo, entre as
+  disponíveis no viveiro novo** (a seleção antiga não vem). O resto vem
+  preenchido com o antigo (APP, local, área, nome, instituição, número e logo
+  do ofício). CPF e telefone se digitam de novo (só o gestor os lê). Ao
   **enviar** o novo, o antigo é cancelado ("Pedido refeito em outro viveiro:
   …") e as mudas reservadas para ele voltam ao catálogo. Se a pessoa desistir
   no meio, o pedido antigo continua valendo.
