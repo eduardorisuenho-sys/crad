@@ -544,6 +544,8 @@ export const COLECOES: Colecao[] = [
       // ofício gerado pelo app: número (opcional) e logo da instituição de quem pede (opcional)
       t('oficio_numero'),
       j('oficio_logo'),
+      // cancelamento: o motivo (quem e quando ficam na auditoria)
+      t('cancelado_motivo'),
     ],
     indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
     leitura: 'todos',

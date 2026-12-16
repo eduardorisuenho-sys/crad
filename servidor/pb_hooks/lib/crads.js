@@ -594,7 +594,9 @@ var COLECOES = [
       t("termo_texto"),
       // ofício gerado pelo app: número (opcional) e logo da instituição de quem pede (opcional)
       t("oficio_numero"),
-      j("oficio_logo")
+      j("oficio_logo"),
+      // cancelamento: o motivo (quem e quando ficam na auditoria)
+      t("cancelado_motivo")
     ],
     indices: ["codigo", "situacao", "solicitante_usuario_id"],
     leitura: "todos",
@@ -882,6 +884,81 @@ function ordenar2(v) {
   return v;
 }
 
+// ../dominio/src/doacao.ts
+var ativos = (rs) => rs.filter((r2) => !r2.excluido);
+var dia = (s) => String(s != null ? s : "").slice(0, 10);
+var SITUACOES_EM_ANALISE = ["enviada", "em_analise"];
+var SITUACOES_APROVADAS = ["aprovada", "aprovada_parcial"];
+var SITUACOES_CANCELAVEIS = ["rascunho", "enviada", "em_analise", "aprovada", "aprovada_parcial", "aguardando_retirada"];
+function reservaAtiva(r2, hoje) {
+  return !r2.excluido && r2.situacao === "ativa" && (!r2.valida_ate || dia(r2.valida_ate) >= dia(hoje));
+}
+function bloqueiosPedido(itens, disponivelPorEspecie, nomes) {
+  var _a, _b;
+  const b2 = [];
+  const validos = itens.filter((i) => i.quantidade > 0);
+  if (!validos.length) b2.push("Escolha pelo menos uma esp\xE9cie.");
+  for (const i of validos) {
+    const nome = (_a = nomes == null ? void 0 : nomes.get(i.especie_id)) != null ? _a : i.especie_id;
+    if (!Number.isInteger(i.quantidade)) b2.push(`Quantidade de ${nome} deve ser um n\xFAmero inteiro.`);
+    const disp = (_b = disponivelPorEspecie.get(i.especie_id)) != null ? _b : 0;
+    if (i.quantidade > disp) b2.push(`H\xE1 ${disp} mudas de ${nome} dispon\xEDveis.`);
+  }
+  return b2;
+}
+function planejarReservas(itens, lotes) {
+  var _a, _b;
+  const restante = new Map(lotes.map((l) => [l.id, l.disponivel]));
+  const ordenados = [...lotes].sort((a, b2) => a.data_semeadura.localeCompare(b2.data_semeadura) || a.id.localeCompare(b2.id));
+  const reservas = [];
+  for (const item of itens) {
+    let falta = item.quantidade;
+    for (const l of ordenados) {
+      if (falta <= 0) break;
+      if (l.especie_id !== item.especie_id) continue;
+      const q = Math.min(falta, (_a = restante.get(l.id)) != null ? _a : 0);
+      if (q <= 0) continue;
+      reservas.push({ doacao_item_id: item.doacao_item_id, lote_mudas_id: l.id, quantidade: q });
+      restante.set(l.id, ((_b = restante.get(l.id)) != null ? _b : 0) - q);
+      falta -= q;
+    }
+    if (falta > 0) return { erro: `Faltam ${falta} mudas prontas para atender o item ${item.doacao_item_id}.` };
+  }
+  return { reservas };
+}
+function situacaoAposAnalise(itens) {
+  const aprovado = itens.reduce((s, i) => s + i.qtd_aprovada, 0);
+  if (!aprovado) return "negada";
+  return itens.every((i) => i.qtd_aprovada >= i.qtd_pedida) ? "aprovada" : "aprovada_parcial";
+}
+function prazoRetirada(aprovadoEm, dias) {
+  const d2 = /* @__PURE__ */ new Date(`${dia(aprovadoEm)}T12:00:00Z`);
+  d2.setUTCDate(d2.getUTCDate() + dias);
+  return d2.toISOString().slice(0, 10);
+}
+function marcadaNoPrograma(historico, doacaoId, programaId) {
+  const h = ativos(historico).filter((x) => x.doacao_id === doacaoId && x.programa_id === programaId).sort((a, b2) => {
+    var _a, _b, _c, _d;
+    return String((_b = (_a = a.criado_no_aparelho_em) != null ? _a : a.created) != null ? _b : "").localeCompare(String((_d = (_c = b2.criado_no_aparelho_em) != null ? _c : b2.created) != null ? _d : ""));
+  });
+  return h.length ? h[h.length - 1].acao === "marcou" : false;
+}
+var PROGRAMA_SEM_COMPROVACAO = "plantandoagua01";
+function retiradasSemComprovacao(doacoes, plantios, fotos, historicoProgramas) {
+  const comFoto = new Set(ativos(fotos).filter((f) => f.entidade === "plantio").map((f) => String(f.registro_id)));
+  const comprovadas = new Set(ativos(plantios).filter((p) => comFoto.has(p.id)).map((p) => String(p.doacao_id)));
+  return ativos(doacoes).filter((d2) => d2.situacao === "retirada" && !comprovadas.has(d2.id) && !marcadaNoPrograma(historicoProgramas, d2.id, PROGRAMA_SEM_COMPROVACAO));
+}
+function mensagemSemComprovacao(pendentes) {
+  var _a;
+  const codigos = pendentes.map((d2) => {
+    var _a2;
+    return String((_a2 = d2.codigo) != null ? _a2 : "");
+  }).filter(Boolean);
+  const quais = codigos.length > 1 ? `dos pedidos ${codigos.slice(0, -1).join(", ")} e ${codigos[codigos.length - 1]}` : `do pedido ${(_a = codigos[0]) != null ? _a : "anterior"}`;
+  return `Antes de pedir mudas de novo, comprove o plantio ${quais}: em P\xF3s-plantio, registre o plantio com fotos. (Pedidos do Plantando \xC1gua n\xE3o precisam.)`;
+}
+
 // ../dominio/src/regras-escrita.ts
 var SITUACOES_SO_SERVIDOR = ["aprovada", "aprovada_parcial", "negada", "expirada"];
 var CAMPOS_ANALISE = ["analisado_por", "analisado_em", "justificativa", "retirar_ate"];
@@ -928,6 +1005,9 @@ function violacaoRegra(col, antes, depois, ctx) {
     }
     if (mudou(antes, depois, "situacao") && SITUACOES_SO_SERVIDOR.includes(String(depois.situacao))) {
       return "A aprova\xE7\xE3o do pedido \xE9 feita com internet, para reservar as mudas no servidor.";
+    }
+    if (antes && mudou(antes, depois, "situacao") && depois.situacao === "cancelada" && !SITUACOES_CANCELAVEIS.includes(String(antes.situacao))) {
+      return "Este pedido n\xE3o pode mais ser cancelado: as mudas j\xE1 foram retiradas, o prazo venceu ou o pedido foi recusado.";
     }
     if (soSolicitante(ctx, depois)) {
       if (CAMPOS_ANALISE.some((c) => mudou(antes, depois, c))) return "O solicitante n\xE3o altera a an\xE1lise do pedido.";
@@ -1247,80 +1327,6 @@ function disponivel(saldo, reservasAtivas) {
     var _a;
     return s + Number((_a = r2.quantidade) != null ? _a : 0);
   }, 0));
-}
-
-// ../dominio/src/doacao.ts
-var ativos = (rs) => rs.filter((r2) => !r2.excluido);
-var dia = (s) => String(s != null ? s : "").slice(0, 10);
-var SITUACOES_EM_ANALISE = ["enviada", "em_analise"];
-var SITUACOES_APROVADAS = ["aprovada", "aprovada_parcial"];
-function reservaAtiva(r2, hoje) {
-  return !r2.excluido && r2.situacao === "ativa" && (!r2.valida_ate || dia(r2.valida_ate) >= dia(hoje));
-}
-function bloqueiosPedido(itens, disponivelPorEspecie, nomes) {
-  var _a, _b;
-  const b2 = [];
-  const validos = itens.filter((i) => i.quantidade > 0);
-  if (!validos.length) b2.push("Escolha pelo menos uma esp\xE9cie.");
-  for (const i of validos) {
-    const nome = (_a = nomes == null ? void 0 : nomes.get(i.especie_id)) != null ? _a : i.especie_id;
-    if (!Number.isInteger(i.quantidade)) b2.push(`Quantidade de ${nome} deve ser um n\xFAmero inteiro.`);
-    const disp = (_b = disponivelPorEspecie.get(i.especie_id)) != null ? _b : 0;
-    if (i.quantidade > disp) b2.push(`H\xE1 ${disp} mudas de ${nome} dispon\xEDveis.`);
-  }
-  return b2;
-}
-function planejarReservas(itens, lotes) {
-  var _a, _b;
-  const restante = new Map(lotes.map((l) => [l.id, l.disponivel]));
-  const ordenados = [...lotes].sort((a, b2) => a.data_semeadura.localeCompare(b2.data_semeadura) || a.id.localeCompare(b2.id));
-  const reservas = [];
-  for (const item of itens) {
-    let falta = item.quantidade;
-    for (const l of ordenados) {
-      if (falta <= 0) break;
-      if (l.especie_id !== item.especie_id) continue;
-      const q = Math.min(falta, (_a = restante.get(l.id)) != null ? _a : 0);
-      if (q <= 0) continue;
-      reservas.push({ doacao_item_id: item.doacao_item_id, lote_mudas_id: l.id, quantidade: q });
-      restante.set(l.id, ((_b = restante.get(l.id)) != null ? _b : 0) - q);
-      falta -= q;
-    }
-    if (falta > 0) return { erro: `Faltam ${falta} mudas prontas para atender o item ${item.doacao_item_id}.` };
-  }
-  return { reservas };
-}
-function situacaoAposAnalise(itens) {
-  const aprovado = itens.reduce((s, i) => s + i.qtd_aprovada, 0);
-  if (!aprovado) return "negada";
-  return itens.every((i) => i.qtd_aprovada >= i.qtd_pedida) ? "aprovada" : "aprovada_parcial";
-}
-function prazoRetirada(aprovadoEm, dias) {
-  const d2 = /* @__PURE__ */ new Date(`${dia(aprovadoEm)}T12:00:00Z`);
-  d2.setUTCDate(d2.getUTCDate() + dias);
-  return d2.toISOString().slice(0, 10);
-}
-function marcadaNoPrograma(historico, doacaoId, programaId) {
-  const h = ativos(historico).filter((x) => x.doacao_id === doacaoId && x.programa_id === programaId).sort((a, b2) => {
-    var _a, _b, _c, _d;
-    return String((_b = (_a = a.criado_no_aparelho_em) != null ? _a : a.created) != null ? _b : "").localeCompare(String((_d = (_c = b2.criado_no_aparelho_em) != null ? _c : b2.created) != null ? _d : ""));
-  });
-  return h.length ? h[h.length - 1].acao === "marcou" : false;
-}
-var PROGRAMA_SEM_COMPROVACAO = "plantandoagua01";
-function retiradasSemComprovacao(doacoes, plantios, fotos, historicoProgramas) {
-  const comFoto = new Set(ativos(fotos).filter((f) => f.entidade === "plantio").map((f) => String(f.registro_id)));
-  const comprovadas = new Set(ativos(plantios).filter((p) => comFoto.has(p.id)).map((p) => String(p.doacao_id)));
-  return ativos(doacoes).filter((d2) => d2.situacao === "retirada" && !comprovadas.has(d2.id) && !marcadaNoPrograma(historicoProgramas, d2.id, PROGRAMA_SEM_COMPROVACAO));
-}
-function mensagemSemComprovacao(pendentes) {
-  var _a;
-  const codigos = pendentes.map((d2) => {
-    var _a2;
-    return String((_a2 = d2.codigo) != null ? _a2 : "");
-  }).filter(Boolean);
-  const quais = codigos.length > 1 ? `dos pedidos ${codigos.slice(0, -1).join(", ")} e ${codigos[codigos.length - 1]}` : `do pedido ${(_a = codigos[0]) != null ? _a : "anterior"}`;
-  return `Antes de pedir mudas de novo, comprove o plantio ${quais}: em P\xF3s-plantio, registre o plantio com fotos. (Pedidos do Plantando \xC1gua n\xE3o precisam.)`;
 }
 
 // ../dominio/src/catalogo.ts

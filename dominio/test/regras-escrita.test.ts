@@ -21,6 +21,14 @@ describe('regras de escrita da doação', () => {
     expect(resolverOperacao(op({ colecao: 'doacao', registro_id: 'd1', tipo: 'alterar', base_versao: 1, dados: { situacao: 'cancelada' } }), atual, solicitante, porta).resultado.status).toBe('aplicada');
   });
 
+  it('cancelar: em análise ou aprovado, sim; retirado, vencido ou recusado, não', () => {
+    const cancelar = (situacao: string, quem = solicitante) =>
+      resolverOperacao(op({ colecao: 'doacao', registro_id: 'd', tipo: 'alterar', base_versao: 1, dados: { situacao: 'cancelada', cancelado_motivo: 'Vou pedir em outro viveiro' } }), { id: 'd', versao: 1, ...pedido, situacao, solicitante_usuario_id: solicitante.id }, quem, porta).resultado;
+    for (const s of ['enviada', 'aprovada', 'aprovada_parcial', 'aguardando_retirada']) expect(cancelar(s).status).toBe('aplicada');
+    expect(cancelar('aprovada', viveiristaPalmas).status).toBe('aplicada');
+    for (const s of ['retirada', 'expirada', 'negada']) expect(cancelar(s)).toMatchObject({ status: 'rejeitada', motivo: expect.stringMatching(/não pode mais ser cancelado/) });
+  });
+
   it('quem pede pelo app precisa aceitar o termo de compromisso; a equipe no balcão não', () => {
     const semTermo = { ...pedido, termo_aceito_em: '', termo_texto: '' };
     const r = resolverOperacao(op({ colecao: 'doacao', registro_id: 'd9', tipo: 'criar', dados: semTermo }), null, solicitante, porta);

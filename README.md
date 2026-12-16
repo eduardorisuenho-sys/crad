@@ -151,6 +151,19 @@ Reserva e catálogo:
 - As reservadas **voltam ao catálogo** quando: o pedido é **cancelado** (na
   hora), o prazo de retirada **vence**, ou na retirada sobra o que não foi
   levado.
+- **Cancelar pedido**: quem pediu, ou quem aprova pedidos no viveiro, cancela
+  o pedido **em análise ou já aprovado**, escolhendo o motivo ("Vou pedir em
+  outro viveiro", "Não preciso mais das mudas" ou outro, escrito). O motivo
+  aparece na ficha; quem e quando ficam na auditoria. Pedido já retirado,
+  vencido ou recusado **não pode mais ser cancelado** (o servidor recusa), para
+  ninguém escapar da comprovação do plantio.
+- **Pedir em outro viveiro** (quem pede pelo app, com mais de um viveiro): o
+  pedido novo vem **preenchido** com o antigo (espécies, quantidades, APP,
+  local, área, nome, instituição, número e logo do ofício); o viveiro antigo
+  sai da lista. CPF e telefone se digitam de novo (só o gestor os lê). Ao
+  **enviar** o novo, o antigo é cancelado ("Pedido refeito em outro viveiro:
+  …") e as mudas reservadas para ele voltam ao catálogo. Se a pessoa desistir
+  no meio, o pedido antigo continua valendo.
 - No relatório **Estoque e disponibilidade**: "No catálogo (livres para
   pedir)", "Reservadas (pedidos aprovados)" com quantos pedidos aguardam a
   retirada, e "Prontas para ir ao campo" = no catálogo + reservadas.
@@ -518,7 +531,8 @@ O que o Módulo 5 entrega:
 - **Proteções no servidor:**
   - nenhum aparelho aprova pedido, cria reserva ou muda quantidade aprovada
     pela sincronização;
-  - o solicitante só envia ou cancela o próprio pedido.
+  - o solicitante só envia ou cancela o próprio pedido;
+  - pedido retirado, vencido ou recusado não é cancelado.
 
 O que o Módulo 4 entrega:
 

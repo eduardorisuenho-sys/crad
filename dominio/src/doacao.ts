@@ -6,6 +6,8 @@ const dia = (s: unknown) => String(s ?? '').slice(0, 10);
 
 export const SITUACOES_EM_ANALISE = ['enviada', 'em_analise'];
 export const SITUACOES_APROVADAS = ['aprovada', 'aprovada_parcial'];
+/** Pode cancelar: em análise ou aprovado (as mudas reservadas voltam ao catálogo). Retirado, vencido ou recusado, não. */
+export const SITUACOES_CANCELAVEIS = ['rascunho', 'enviada', 'em_analise', 'aprovada', 'aprovada_parcial', 'aguardando_retirada'];
 
 /** Reserva que ainda segura mudas: ativa e dentro do prazo. */
 export function reservaAtiva(r: { situacao?: unknown; valida_ate?: unknown; excluido?: boolean }, hoje: string): boolean {

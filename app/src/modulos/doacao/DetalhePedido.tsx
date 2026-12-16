@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bloqueioRetirada, CHAVE_SECRETARIO, secretarioEmVigor, SITUACOES_APROVADAS, SITUACOES_EM_ANALISE } from '@crads/dominio';
+import { bloqueioRetirada, CHAVE_SECRETARIO, secretarioEmVigor, SITUACOES_APROVADAS, SITUACOES_CANCELAVEIS, SITUACOES_EM_ANALISE } from '@crads/dominio';
+import { CancelarPedido } from './CancelarPedido';
 import { ehLogomarca } from '../../plataforma/logomarca';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
@@ -25,7 +26,7 @@ const data = (s: unknown) => (s ? new Date(String(s).slice(0, 10) + 'T12:00').to
 export function DetalhePedido() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { db, repo, perfis, pode, sessao, sincronizar, online } = useApp();
+  const { db, perfis, pode, sessao, sincronizar, online } = useApp();
   // abrir esta tela tira a pendência do número vermelho
   useMarcarVisto(id && `doacao:${id}:`);
   const doacao = useLiveQuery(() => db.colecao('doacao').get(id!), [id]);
@@ -38,6 +39,8 @@ export function DetalhePedido() {
   const estoque = useLiveQuery(() => (doacao ? estoqueParaAnalise(db, String(doacao.viveiro_id)) : undefined), [doacao?.viveiro_id]);
   const instalacao = useLiveQuery(async () => (await db.colecao('instalacao').toArray())[0], [db]);
   const noPrograma = useLiveQuery(() => doacoesNoPrograma(db), [db]);
+  // "Pedir em outro viveiro" só aparece se há mais de um viveiro ativo
+  const viveirosComMudas = useLiveQuery(async () => (await db.colecao('viveiro').toArray()).filter((v) => !v.excluido && v.ativo !== false).length, [db]);
   // ofício: o secretário (Ajustes) e os nomes científicos da tabela
   const secretario = useLiveQuery(async () => secretarioEmVigor((await db.colecao('parametro').toArray()).find((p) => p.chave === CHAVE_SECRETARIO && !p.viveiro_id && !p.excluido)?.valor), [db]);
   const cientificos = useLiveQuery(async () => {
@@ -355,16 +358,22 @@ export function DetalhePedido() {
         </Link>
       )}
 
-      {!equipe && SITUACOES_EM_ANALISE.includes(situacao) && (
-        <button
-          className="botao-secundario"
-          onClick={async () => {
-            if (confirm('Cancelar este pedido?')) await repo.salvar('doacao', { situacao: 'cancelada' }, id);
-          }}
-        >
-          Cancelar pedido
-        </button>
+      {/* cancelar: quem pediu ou quem aprova, em análise ou aprovado (as reservas voltam ao catálogo) */}
+      {SITUACOES_CANCELAVEIS.includes(situacao) && (!equipe || pode('aprovar_doacao', doacao.viveiro_id)) && (
+        <>
+          {!equipe && (viveirosComMudas ?? 0) > 1 && (
+            <Link to={`/doacao/novo?refazer=${doacao.id}`} className="botao-secundario" data-testid="pedir-outro-viveiro">
+              <Icone nome="viveiro" /> Pedir em outro viveiro
+            </Link>
+          )}
+          <CancelarPedido doacaoId={doacao.id} aprovado={!SITUACOES_EM_ANALISE.includes(situacao)} equipe={equipe} />
+        </>
       )}
+      {situacao === 'cancelada' && doacao.cancelado_motivo ? (
+        <p className="dica" data-testid="motivo-cancelamento">
+          Cancelado: {String(doacao.cancelado_motivo)}
+        </p>
+      ) : null}
     </Tela>
   );
 }

@@ -4,8 +4,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useNavigate } from 'react-router-dom';
-import { bloqueiosPedido, faltaNaPessoa, faltaNoPlantio, parametro, preencherTermo, termoEmVigor } from '@crads/dominio';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { bloqueiosPedido, SITUACOES_CANCELAVEIS, faltaNaPessoa, faltaNoPlantio, parametro, preencherTermo, termoEmVigor } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
@@ -18,7 +18,7 @@ import { IconeAgua } from './BotaoPlantandoAgua';
 import { consultarComprovacao, type Consulta } from './comprovacao';
 import { ehLogomarca, prepararLogomarca, useLogomarca, type Logomarca } from '../../plataforma/logomarca';
 import { BotaoFoto } from '../../componentes/BotaoFoto';
-import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
+import { disponivelLocal, disponivelPublico, FINALIDADES, finalidadesDe, itensDoPedido, marcarPrograma, SEPARADOR_FINALIDADE } from './dados';
 import { AvisoApp } from './AvisoApp';
 
 // a última logo do ofício fica no aparelho de quem pede (próximo pedido já vem com ela)
@@ -76,6 +76,31 @@ export function NovoPedido() {
   // quem já retirou mudas comprova o plantio com fotos antes de pedir de novo (Plantando Água não precisa)
   const logomarca = useLogomarca();
   const [semComprovar, setSemComprovar] = useState<Consulta | null>(null);
+  // "Pedir em outro viveiro": o pedido novo vem preenchido com o antigo, que é cancelado quando o novo é enviado
+  const [params] = useSearchParams();
+  const refazerId = equipe ? null : params.get('refazer');
+  const antigo = useLiveQuery(() => (refazerId ? db.colecao('doacao').get(refazerId) : undefined), [refazerId]);
+  const antigoValido = antigo && !antigo.excluido && SITUACOES_CANCELAVEIS.includes(String(antigo.situacao)) ? antigo : undefined;
+  const viveiroAntigo = useLiveQuery(() => (antigoValido ? db.colecao('viveiro').get(String(antigoValido.viveiro_id)) : undefined), [antigoValido?.viveiro_id]);
+  const [preenchido, setPreenchido] = useState(false);
+  useEffect(() => {
+    if (!antigoValido || preenchido) return;
+    setPreenchido(true);
+    void (async () => {
+      const its = await itensDoPedido(db, antigoValido.id);
+      setQuantidades(Object.fromEntries(its.map((i) => [String(i.especie_id), String(Number(i.qtd_pedida ?? 0))])));
+      const local = String(antigoValido.local_plantio ?? '');
+      const [mun, ...resto] = local.includes(' · ') ? local.split(' · ') : ['', local];
+      const ponto = (antigoValido.geometria_plantio as { coordinates?: [number, number] } | null)?.coordinates;
+      setPlantio({ finalidade: String(antigoValido.finalidade ?? ''), municipio: mun, local: resto.join(' · '), area: antigoValido.area_ha ? String(antigoValido.area_ha).replace('.', ',') : '', lat: ponto ? ponto[1] : null, lon: ponto ? ponto[0] : null });
+      const p = await db.colecao('pessoa').get(String(antigoValido.solicitante_pessoa_id));
+      setPessoa((atual) => ({ ...atual, nome: String(p?.nome ?? atual.nome), instituicao: String(antigoValido.instituicao ?? p?.instituicao ?? ''), tipo: String(p?.tipo ?? atual.tipo) }));
+      if (antigoValido.oficio_numero) setOficioNumero(String(antigoValido.oficio_numero));
+      if (ehLogomarca(antigoValido.oficio_logo)) setOficioLogo(antigoValido.oficio_logo);
+    })();
+  }, [antigoValido, preenchido, db]);
+  // no pedido refeito, o viveiro antigo sai da lista
+  const viveirosOpcoes = (publico?.viveiros ?? []).filter((v) => v.id !== antigoValido?.viveiro_id);
   const [conferindo, setConferindo] = useState(false);
 
   useEffect(() => {
@@ -88,14 +113,14 @@ export function NovoPedido() {
     disponivelPublico(servidorPublico(sessao?.servidor))
       .then((p) => {
         setPublico(p);
-        if (p.viveiros.length === 1) {
+        if (p.viveiros.length === 1 && !refazerId) {
           setViveiro(p.viveiros[0].id);
           // depois do aviso: um viveiro só, vai direto para as mudas
           setEtapa((e) => (e === 'viveiro' ? 'mudas' : e));
         }
       })
       .catch((e) => setErroCatalogo((e as Error).message));
-  }, [equipe, sessao?.servidor]);
+  }, [equipe, sessao?.servidor, refazerId]);
 
   const local = useLiveQuery(() => (equipe && viveiro ? disponivelLocal(db, viveiro) : undefined), [equipe, viveiro]);
   const nomesLocais = useLiveQuery(() => nomesEspecies(db), [db]);
@@ -152,6 +177,8 @@ export function NovoPedido() {
       oficio_logo: oficioLogo,
     });
     if (!equipe) guardarLogo(oficioLogo);
+    // pedido refeito em outro viveiro: o antigo é cancelado (as reservas dele voltam ao catálogo)
+    if (antigoValido) await repo.salvar('doacao', { situacao: 'cancelada', cancelado_motivo: `Pedido refeito em outro viveiro: ${viveirosOpcoes.find((v) => v.id === viveiro)?.nome ?? 'outro viveiro'}` }, antigoValido.id);
     for (const i of itens) await repo.salvar('doacao_item', { doacao_id: doacao.id, especie_id: i.especie_id, qtd_pedida: i.quantidade, viveiro_id: viveiro, ...(equipe ? {} : { solicitante_usuario_id: sessao?.id }) });
     if (programa) await marcarPrograma(db, repo, doacao, true, sessao?.nome ?? '');
     navegar(`/doacao/${doacao.id}?novo=1`, { replace: true });
@@ -180,14 +207,28 @@ export function NovoPedido() {
         </div>
       ) : (
         <>
-      {etapa === 'aviso' && <AvisoApp equipe={equipe} aoContinuar={() => setEtapa(equipe || (publico?.viveiros.length === 1 && viveiro) ? 'mudas' : 'viveiro')} />}
+      {antigoValido && etapa !== 'aviso' && (
+        <p className="mensagem alerta" data-testid="aviso-refazer">
+          Pedido novo no lugar do {String(antigoValido.codigo)}{viveiroAntigo ? ` (${String(viveiroAntigo.nome)})` : ''}. Quando você enviar este pedido, o {String(antigoValido.codigo)} é cancelado e as mudas reservadas para ele voltam ao catálogo.
+        </p>
+      )}
+      {etapa === 'aviso' && (
+        <AvisoApp
+          equipe={equipe}
+          aoContinuar={() => {
+            if (equipe) return setEtapa('mudas');
+            if (viveirosOpcoes.length === 1) setViveiro(viveirosOpcoes[0].id);
+            setEtapa(viveirosOpcoes.length === 1 ? 'mudas' : 'viveiro');
+          }}
+        />
+      )}
 
       {etapa === 'viveiro' && (
         <div className="assistente">
           <h2 className="pergunta">De qual viveiro?</h2>
           {erroCatalogo && <p className="erro">{erroCatalogo}</p>}
           {!publico && !erroCatalogo && <p className="vazio">Carregando o catálogo…</p>}
-          {publico && !publico.viveiros.length && (
+          {publico && !viveirosOpcoes.length && (
             <div className="cartao" data-testid="sem-mudas">
               <p>Nenhum viveiro tem mudas prontas para ir ao campo neste momento.</p>
               <p className="dica">As mudas aparecem aqui assim que o viveiro marcar um lote como pronto para ir ao campo. Tente de novo mais tarde.</p>
@@ -197,7 +238,7 @@ export function NovoPedido() {
             </div>
           )}
           <div className="lista-grande">
-            {publico?.viveiros.map((v) => (
+            {viveirosOpcoes.map((v) => (
               <button
                 key={v.id}
                 className="botao-grande"
