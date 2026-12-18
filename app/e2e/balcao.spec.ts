@@ -46,11 +46,14 @@ test('pedido no balcão: registrar, aprovar e dar baixa no mesmo aparelho; quem 
   await page.getByLabel(/Instituição \(escola/).fill('Associação');
   await page.getByLabel('CNPJ').fill('11.222.333/0001-81');
   await page.getByLabel('Telefone').fill('63 90000-0010');
-  // e-mail opcional: escrito errado não passa
-  await page.getByLabel('E-mail (opcional)').fill('contato@meliponativa');
+  // e-mail obrigatório: sem ele, ou escrito errado, não passa
+  await page.getByLabel(/^E-mail/).evaluate((e) => e.removeAttribute('required'));
   await page.getByRole('button', { name: 'Continuar' }).click();
-  await expect(page.getByTestId('faltas')).toHaveText('Confira o e-mail (ou deixe em branco).');
-  await page.getByLabel('E-mail (opcional)').fill('contato@meliponativa.org.br');
+  await expect(page.getByTestId('faltas')).toHaveText('Escreva o e-mail (para receber o termo de entrega e o aviso do plantio).');
+  await page.getByLabel(/^E-mail/).fill('contato@meliponativa');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByTestId('faltas')).toHaveText('Confira o e-mail.');
+  await page.getByLabel(/^E-mail/).fill('contato@meliponativa.org.br');
   await page.getByRole('button', { name: 'Continuar' }).click();
   await page.getByLabel('Li e aceito o termo de compromisso e declaração').check();
   await page.getByRole('button', { name: 'Enviar pedido' }).click();

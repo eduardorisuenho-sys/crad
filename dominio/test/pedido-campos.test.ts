@@ -23,6 +23,11 @@ describe('pedido de mudas: todos os campos obrigatórios', () => {
     // e-mail opcional: vazio passa; escrito errado, não
     expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000', email: 'ana@exemplo.com' })).toEqual([]);
     expect(faltaNaPessoa({ tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000', email: 'ana@' })).toEqual(['Confira o e-mail (ou deixe em branco).']);
+    // no balcão o e-mail é obrigatório
+    const ok = { tipo: 'fisica', nome: 'Ana Souza', instituicao: 'particular', documento: '529.982.247-25', telefone: '63 99999-0000' } as const;
+    expect(faltaNaPessoa(ok, { exigirEmail: true })).toEqual(['Escreva o e-mail (para receber o termo de entrega e o aviso do plantio).']);
+    expect(faltaNaPessoa({ ...ok, email: 'ana@' }, { exigirEmail: true })).toEqual(['Confira o e-mail.']);
+    expect(faltaNaPessoa({ ...ok, email: 'ana@exemplo.com' }, { exigirEmail: true })).toEqual([]);
     expect(faltaNaPessoa({ tipo: 'juridica', nome: 'Ana Souza', instituicao: 'Escola X', documento: '529.982.247-25', telefone: '63 99999-0000' })).toEqual(['CNPJ incompleto ou com número errado.']);
   });
 });

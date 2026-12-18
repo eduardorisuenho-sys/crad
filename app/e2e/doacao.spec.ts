@@ -47,6 +47,8 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await s.getByLabel(/Instituição/).fill('particular');
   await s.getByLabel('CPF').fill('529.982.247-25');
   await s.getByLabel('Telefone').fill('63 90000-0003');
+  // pelo app, o e-mail é o da conta (o aviso da retirada e o termo de entrega vão para ele)
+  await expect(s.getByTestId('email-da-conta')).toContainText('solicitante@teste.local');
   await expect(s.getByText(/Ofício/)).toHaveCount(0); // não precisa anexar ofício
   // todos os campos são obrigatórios: CPF errado não passa
   await s.getByLabel('CPF').fill('111.111.111-11');

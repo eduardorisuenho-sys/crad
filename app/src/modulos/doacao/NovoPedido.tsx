@@ -366,7 +366,7 @@ export function NovoPedido() {
           className="formulario"
           onSubmit={async (e) => {
             e.preventDefault();
-            const f = faltaNaPessoa(pessoa);
+            const f = faltaNaPessoa(pessoa, { exigirEmail: equipe });
             setFaltas(f);
             if (f.length) return;
             // no balcão, a equipe confere pelo CPF/CNPJ se a pessoa comprovou os plantios anteriores
@@ -404,12 +404,16 @@ export function NovoPedido() {
             Telefone
             <input required type="tel" inputMode="tel" placeholder="63 99999-0000" value={pessoa.telefone} onChange={(e) => setPessoa({ ...pessoa, telefone: e.target.value })} />
           </label>
-          {equipe && (
+          {equipe ? (
             <label>
-              E-mail (opcional)
-              <input type="email" inputMode="email" autoComplete="off" value={pessoa.email} onChange={(e) => setPessoa({ ...pessoa, email: e.target.value })} />
+              E-mail
+              <input required type="email" inputMode="email" autoComplete="off" value={pessoa.email} onChange={(e) => setPessoa({ ...pessoa, email: e.target.value })} />
               <small className="dica">Depois da retirada, a pessoa recebe por e-mail o termo de entrega e o pedido das fotos do plantio.</small>
             </label>
+          ) : (
+            <p className="dica" data-testid="email-da-conta">
+              E-mail: <strong>{sessao?.email}</strong> (o da sua conta). Depois da retirada, chegam nele o termo de entrega e o pedido das fotos do plantio.
+            </p>
           )}
           <p className="dica">{equipe ? 'CPF, CNPJ, telefone e e-mail só são vistos pelo gestor.' : 'CPF, CNPJ e telefone só são vistos pelo gestor.'}</p>
           {listaFaltas}

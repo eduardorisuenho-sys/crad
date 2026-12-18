@@ -55,7 +55,12 @@ export interface CamposPessoa {
   email?: string;
 }
 
-export function faltaNaPessoa(p: CamposPessoa): string[] {
+/**
+ * `exigirEmail`: no balcão o e-mail é obrigatório (é para ele que vão o aviso da
+ * retirada, o termo de entrega e o pedido das fotos do plantio). Quem pede pelo
+ * app usa o e-mail da própria conta.
+ */
+export function faltaNaPessoa(p: CamposPessoa, { exigirEmail = false } = {}): string[] {
   const f: string[] = [];
   if (!p.nome.trim()) f.push(p.tipo === 'juridica' ? 'Escreva o nome.' : 'Escreva o nome completo.');
   else if (p.tipo !== 'juridica' && p.nome.trim().split(/\s+/).length < 2) f.push('Escreva o nome completo (nome e sobrenome).');
@@ -63,7 +68,7 @@ export function faltaNaPessoa(p: CamposPessoa): string[] {
   if (p.tipo === 'juridica' ? !cnpjValido(p.documento) : !cpfValido(p.documento)) f.push(p.tipo === 'juridica' ? 'CNPJ incompleto ou com número errado.' : 'CPF incompleto ou com número errado.');
   const tel = digitos(p.telefone);
   if (tel.length < 10 || tel.length > 13) f.push('Escreva o telefone com DDD (ex.: 63 99999-0000).');
-  // e-mail é opcional; se escrito, precisa estar certo
-  if (p.email?.trim() && !emailValido(p.email)) f.push('Confira o e-mail (ou deixe em branco).');
+  if (exigirEmail && !p.email?.trim()) f.push('Escreva o e-mail (para receber o termo de entrega e o aviso do plantio).');
+  else if (p.email?.trim() && !emailValido(p.email)) f.push(exigirEmail ? 'Confira o e-mail.' : 'Confira o e-mail (ou deixe em branco).');
   return f;
 }

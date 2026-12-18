@@ -45,8 +45,9 @@ chega ao servidor, sai um e-mail para quem pediu (pelo **geprh2023@gmail.com**):
   dos e-mails: nome, cargo, setor e endereço, site), com a logomarca da
   instituição ao lado;
 - para quem: a conta de quem pediu pelo app, ou o **e-mail anotado no
-  balcão** (campo opcional, guardado com o CPF e o telefone, que só o gestor
-  vê). Sem e-mail, fica registrado que não houve envio;
+  balcão** (campo **obrigatório** no pedido, guardado com o CPF e o telefone,
+  que só o gestor vê). Quem pede pelo app vê na tela o e-mail da própria conta.
+  Pedidos antigos sem e-mail ficam registrados como "sem envio";
 - **Plantando Água não recebe** (não precisa comprovar o plantio);
 - fila no servidor: tenta de novo se o Gmail falhar, nunca manda duas vezes,
   não manda retirada com mais de 15 dias, e cada envio fica na auditoria. O
