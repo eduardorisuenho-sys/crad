@@ -35,13 +35,13 @@ export function Equipe() {
 
   const nomeViveiro = (id: string) => dados?.viveiros.find((v) => v.id === id)?.nome ?? '';
 
-  async function fazer(acao: () => Promise<unknown>, sucesso: string) {
+  async function fazer<T>(acao: () => Promise<T>, sucesso: string | ((r: T) => string)) {
     setOcupado(true);
     setErro('');
     setMsg('');
     try {
-      await acao();
-      setMsg(sucesso);
+      const r = await acao();
+      setMsg(typeof sucesso === 'function' ? sucesso(r) : sucesso);
       await carregar();
       void sincronizar();
     } catch (e) {
@@ -58,7 +58,10 @@ export function Equipe() {
       const r = await cadastrarPessoa(sessao, { ...novo, email: novo.email.trim() });
       setNovo(null);
       return r;
-    }, `${novo.nome} foi cadastrado(a). Passe o e-mail e a senha inicial para a pessoa.`);
+    }, (r) =>
+      r.conta_nova
+        ? `${novo.nome} foi cadastrado(a). Passe o e-mail e a senha inicial para a pessoa.`
+        : `Essa pessoa já tinha conta com este e-mail: ela ganhou o novo acesso e continua com a mesma senha. Peça para ela tocar em "Atualizar" ou sair e entrar de novo no app.`);
   }
 
   if (!online && !dados) {

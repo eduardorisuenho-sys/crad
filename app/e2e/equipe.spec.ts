@@ -147,6 +147,20 @@ test('a pessoa pede acesso a mais de um viveiro; a gestora cadastra em todos de 
   await expect
     .poll(async () => (await lerDoServidor('usuario_viveiro')).filter((v) => v.usuario_id === u.id && !v.excluido).map((v) => v.viveiro_id).sort())
     .toEqual(viveiros);
+
+  // a mesma pessoa (mesmo e-mail) era coletora e passa a ser também viveirista: a conta é a mesma, só ganha o acesso
+  await g.getByRole('button', { name: /Cadastrar pessoa/ }).click();
+  await g.getByLabel('Nome completo').fill('Coletor de Todos');
+  await g.getByLabel('E-mail').fill(emailTodos);
+  await g.getByLabel(/Senha/).fill('outra-senha-qualquer');
+  await g.getByRole('group', { name: 'Viveiros (um ou mais)' }).getByRole('button', { name: 'Viveiro Teste' }).click();
+  await g.getByRole('group', { name: 'Vai trabalhar como' }).getByRole('button', { name: 'Viveirista' }).click();
+  await g.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+  await expect(g.getByText('Essa pessoa já tinha conta com este e-mail', { exact: false })).toBeVisible();
+  expect((await lerDoServidor('users')).filter((x) => x.email === emailTodos)).toHaveLength(1);
+  await expect
+    .poll(async () => (await lerDoServidor('usuario_viveiro')).some((v) => v.usuario_id === u.id && v.viveiro_id === 'vivteste0000001' && v.perfil === 'viveirista' && !v.excluido))
+    .toBe(true);
   await cg.close();
 });
 
