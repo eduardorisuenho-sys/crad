@@ -129,7 +129,7 @@ export function DetalheItem() {
   return (
     <Tela titulo={item.nome}>
       <section className="cartao ficha-almox">
-        <FotoItem item={item.reg} tamanho={132} />
+        <FotoItem item={item.reg} tamanho={110} />
         <div>
           <span className="cod">{item.codigo}</span>
           {item.descricao && <p>{item.descricao}</p>}
@@ -221,7 +221,7 @@ export function DetalheItem() {
           </label>
           <label>
             Descrição
-            <textarea rows={3} value={ed.descricao ?? ''} onChange={(e) => setEd({ ...ed, descricao: e.target.value })} />
+            <textarea className="texto-curto" rows={3} value={ed.descricao ?? ''} onChange={(e) => setEd({ ...ed, descricao: e.target.value })} />
           </label>
           <div className="duas-colunas">
             <label>

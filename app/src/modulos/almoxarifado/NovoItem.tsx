@@ -171,7 +171,7 @@ export function NovoItem() {
         )}
         <label>
           Descrição (opcional)
-          <textarea className={classe('descricao')} rows={3} value={v.descricao} onChange={(e) => mudar('descricao', e.target.value)} />
+          <textarea className={`texto-curto ${classe('descricao') ?? ''}`} rows={3} value={v.descricao} onChange={(e) => mudar('descricao', e.target.value)} />
         </label>
         <div className="duas-colunas">
           <label>

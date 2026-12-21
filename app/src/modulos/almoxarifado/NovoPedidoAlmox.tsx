@@ -93,7 +93,7 @@ export function NovoPedidoAlmox() {
         </label>
         <label>
           Observação (opcional)
-          <textarea rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
+          <textarea className="texto-curto" rows={2} value={obs} onChange={(e) => setObs(e.target.value)} />
         </label>
         {escolhidos.length > 0 && (
           <p className="total-prontas" data-testid="resumo-pedido-almox">
