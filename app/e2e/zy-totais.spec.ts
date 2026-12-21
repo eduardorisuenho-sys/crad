@@ -19,8 +19,12 @@ test('listas terminam com o total, igual à soma dos itens', async ({ page }) =>
   await expect(page.getByTestId('total-lista')).toBeVisible();
   const pedidos = await page.locator('ul.lista .item-lista').count();
   expect(pedidos).toBeGreaterThan(0);
-  const mudasPedidos = await somaDe(page, 'ul.lista .item-lista small', /([\d.]+) mudas/);
-  await expect(page.getByTestId('total-lista')).toHaveText(`Total: ${totalBR(pedidos)} ${pedidos === 1 ? 'pedido' : 'pedidos'} · ${totalBR(mudasPedidos)} ${mudasPedidos === 1 ? 'muda' : 'mudas'}`);
+  const mudasPedidos = await somaDe(page, 'ul.lista .item-lista small', /([\d.]+) (?:mudas )?pedidas/);
+  await expect(page.getByTestId('total-lista')).toHaveText(`Total: ${totalBR(pedidos)} ${pedidos === 1 ? 'pedido' : 'pedidos'} · ${totalBR(mudasPedidos)} ${mudasPedidos === 1 ? 'muda pedida' : 'mudas pedidas'}`);
+  // pedidos aprovados: a conta usa o que foi aprovado
+  const aprovados = await page.locator('ul.lista .item-lista small', { hasText: 'aprovadas' }).count();
+  const mudasAprovadas = await somaDe(page, 'ul.lista .item-lista small', /([\d.]+) aprovadas/);
+  if (aprovados) await expect(page.getByTestId('total-aprovados')).toHaveText(`Aprovados: ${totalBR(aprovados)} ${aprovados === 1 ? 'pedido' : 'pedidos'}${mudasAprovadas ? ` · ${totalBR(mudasAprovadas)} ${mudasAprovadas === 1 ? 'muda aprovada' : 'mudas aprovadas'}` : ''}`);
 
   // catálogo
   await page.goto('/catalogo');

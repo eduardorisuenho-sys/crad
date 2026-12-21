@@ -566,3 +566,9 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .foto-par.compacto { flex-direction: row; gap: 2px; }
 .chip-anexar { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 6px 10px; border-radius: 99px; border: 2px dashed var(--azul-escuro-25); background: var(--branco); color: var(--azul-escuro); cursor: pointer; }
 .linha-foto .foto-par { flex-direction: row; flex-wrap: wrap; }
+
+/* orientação: esperar o contato do viveiro */
+.aviso-esperar { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 14px; border: 3px solid var(--azul); border-radius: 12px; background: var(--branco); color: var(--azul-escuro); }
+.aviso-esperar h2 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--azul-escuro); font-size: 1.15rem; }
+.aviso-esperar p, .aviso-esperar ul { margin: 0; line-height: 1.45; }
+.aviso-esperar ul { padding-left: 20px; }

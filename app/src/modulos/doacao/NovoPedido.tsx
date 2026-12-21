@@ -2,6 +2,7 @@
  * Pedido de mudas, uma coisa por tela. O solicitante pede pelo app; a equipe
  * registra o pedido do balcão. Funciona sem internet (vai para análise depois).
  */
+import { AvisoEsperarContato } from './AvisoEsperarContato';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -508,6 +509,7 @@ export function NovoPedido() {
               <input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} /> Li e aceito o termo de compromisso e declaração
             </label>
           </section>
+          {!equipe && <AvisoEsperarContato fase="pedido" />}
           <button className="botao-principal" disabled={salvando || !aceito} onClick={() => void salvar()}>
             <Icone nome="certo" /> Enviar pedido
           </button>

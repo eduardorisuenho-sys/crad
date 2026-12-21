@@ -72,7 +72,7 @@ export function CombinarRetirada({ doacao, viveiro }: { doacao: Registro; viveir
           {doacao.retirada_obs ? ` · ${String(doacao.retirada_obs)}` : ''}
         </p>
       ) : (
-        <p className="dica">{doViveiro ? 'Fale com quem pediu e marque o dia da retirada.' : 'Fale com o viveiro para marcar o dia de buscar as mudas.'}</p>
+        <p className="dica">{doViveiro ? 'Fale com quem pediu e marque o dia da retirada.' : 'O viveiro vai entrar em contato para marcar o dia de buscar as mudas. Se demorar, você pode ligar:'}</p>
       )}
 
       {doViveiro ? (

@@ -72,9 +72,13 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await camposOficio.getByRole('button', { name: 'Anexar a logo' }).locator('input').setInputFiles(LOGO);
   await expect(camposOficio.getByTestId('logo-oficio').getByRole('img', { name: 'Logo da instituição' })).toBeVisible();
   if (process.env.CRADS_FOTO_TERMO) await s.screenshot({ path: process.env.CRADS_FOTO_TERMO, fullPage: true });
+  // antes de enviar: quem pede sabe que deve esperar o contato do viveiro
+  await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Agora espere o contato do viveiro');
+  await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Não vá ao viveiro antes desse contato.');
   await termo.getByLabel('Li e aceito o termo de compromisso e declaração').check();
   await s.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(s.getByText('Pedido registrado')).toBeVisible();
+  await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Depois de enviar o pedido, o viveirista vai entrar em contato com você');
   // em destaque: enviar o ofício à SEMARH com a solicitação em anexo
   const oficio = s.getByTestId('aviso-oficio');
   await expect(oficio).toContainText('Próximo passo: envie o ofício à SEMARH');

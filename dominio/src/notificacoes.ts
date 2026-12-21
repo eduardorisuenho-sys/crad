@@ -40,7 +40,7 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
       return { titulo: 'Novo pedido de mudas', texto: `O pedido ${codigo} está aguardando análise.`, rota, tipo: 'atencao' };
     }
     if (mudou(antes, depois, 'situacao') && APROVADA.includes(String(depois.situacao))) {
-      if (meu) return { titulo: 'Seu pedido de mudas foi aprovado!', texto: `Pedido ${codigo}: fale com o viveiro para combinar o dia da retirada.`, rota, tipo: 'bom' };
+      if (meu) return { titulo: 'Seu pedido de mudas foi aprovado!', texto: `Pedido ${codigo}: espere o contato do viveiro para combinar o dia da retirada. Não vá ao viveiro antes disso.`, rota, tipo: 'bom' };
       if (temPermissao(ctx, 'retirada', depois.viveiro_id)) return { titulo: 'Pedido aprovado', texto: `O pedido ${codigo} foi aprovado: combine a retirada com quem pediu.`, rota, tipo: 'bom' };
     }
     if (meu && mudou(antes, depois, 'situacao') && depois.situacao === 'negada') {

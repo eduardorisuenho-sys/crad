@@ -16,6 +16,7 @@ import { BotaoPdf } from '../../componentes/BotaoPdf';
 import { gerarFichasPdf } from '../catalogo/fichasPdf';
 import { servidorPublico } from '../catalogo/api';
 import { AvisoOficio } from './AvisoOficio';
+import { AvisoEsperarContato } from './AvisoEsperarContato';
 import { mostrarNumero } from '../../plataforma/numero';
 import { disponivelLocal, doacoesNoPrograma, estoqueParaAnalise, itensDoPedido, ROTULO_SITUACAO } from './dados';
 import { abrirPdf, relatorioPedido, termoDoacao, type DadosPdf } from './pdf';
@@ -145,6 +146,8 @@ export function DetalhePedido() {
           <AvisoOficio codigo={String(doacao.codigo)}>{botaoSolicitacao}</AvisoOficio>
         </section>
       )}
+      {!equipe && (SITUACOES_EM_ANALISE.includes(situacao) || ['rascunho'].includes(situacao)) && <AvisoEsperarContato fase={params.get('novo') ? 'pedido' : 'analise'} />}
+      {!equipe && (SITUACOES_APROVADAS.includes(situacao) || situacao === 'aguardando_retirada') && !doacao.retirada_combinada && <AvisoEsperarContato fase="aprovado" />}
       {!params.get('novo') && situacao === 'enviada' && (
         <section className="cartao">
           <AvisoOficio codigo={String(doacao.codigo)}>{botaoSolicitacao}</AvisoOficio>
