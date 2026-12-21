@@ -4633,8 +4633,8 @@ function almoxIaDefinir(app, auth, corpo) {
   const ctx = soAdministrador(app, auth);
   if (corpo.apagar) gravarConfig(app, "gemini_chave", "");
   else if (corpo.chave !== void 0) {
-    const chave = String(corpo.chave).trim();
-    if (!/^[A-Za-z0-9_\-]{20,200}$/.test(chave)) throw new Error("A chave n\xE3o parece certa. Copie de novo do Google AI Studio.");
+    const chave = String(corpo.chave).replace(/\s+/g, "").replace(/^["'`]+|["'`]+$/g, "");
+    if (!/^[\x21-\x7e]{20,400}$/.test(chave)) throw new Error("A chave parece incompleta. Copie de novo do Google AI Studio (use o bot\xE3o de copiar ao lado da chave).");
     gravarConfig(app, "gemini_chave", chave);
   }
   if (corpo.modelo !== void 0) {

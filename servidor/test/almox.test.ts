@@ -86,7 +86,10 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     const semChave = await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'x'.repeat(200), tipo: 'image/jpeg' });
     expect(semChave.dados).toMatchObject({ ok: false, motivo: 'sem_chave' });
     expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/ia', { chave: 'AIzaFALSA-chave-de-teste-123456' })).status).toBe(400);
-    const def = await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { chave: 'AIzaFALSA-chave-de-teste-123456', modelo: 'modelo-velho', limite_dia: 2 });
+    // formatos novos do Google (com ponto) e chave colada com espaços/quebra de linha também valem; curta demais não
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { chave: 'AQ.Ab8RN6Lx-formato.novo_de/teste+123456' })).status).toBe(200);
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { chave: 'curta' })).status).toBe(400);
+    const def = await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { chave: ' AIzaFALSA-chave-de-teste-123456\n', modelo: 'modelo-velho', limite_dia: 2 });
     expect(def.dados).toMatchObject({ configurada: true, limite_dia: 2, restam_hoje: 2 });
     expect(JSON.stringify(def.dados)).not.toContain('AIzaFALSA');
     const estado = await chamar(s, almox.token, 'GET', '/api/crads/almox/ia');
