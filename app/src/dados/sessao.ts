@@ -190,6 +190,7 @@ export function perfisNoViveiro(s: Sessao, viveiroId?: string): Perfil[] {
   const p = new Set<Perfil>(viveiroId ? s.perfisPorViveiro[viveiroId] ?? [] : []);
   if (s.gestorGeral) p.add('gestor');
   if (s.solicitante) p.add('solicitante');
+  if (s.almox === 'almoxarife' || s.almox === 'pede_almox') p.add(s.almox);
   return [...p];
 }
 

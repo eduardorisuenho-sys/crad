@@ -389,12 +389,12 @@ routerAdd("POST", "/api/crads/push/testar", (e) => {
 onRecordAfterCreateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, null, e.record);
-}, "doacao", "pedido_acesso", "transferencia");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido");
 
 onRecordAfterUpdateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, e.record.original(), e.record);
-}, "doacao", "pedido_acesso", "transferencia");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido");
 
 // Lote de sementes automático: cada coleta vira um lote (rastreável até a matriz), sem ninguém precisar formar.
 onRecordAfterCreateSuccess((e) => {
@@ -478,3 +478,77 @@ onBootstrap((e) => {
     console.log("perfis dos usuários: " + String(err));
   }
 });
+
+// Almoxarifado central: perfis (administrador), IA pela foto, imagens livres, aprovar e entregar.
+routerAdd("GET", "/api/crads/almox/pessoas", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxPessoas($app, e.auth));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/pessoas", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxDefinirPessoa($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("GET", "/api/crads/almox/ia", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxIaEstado($app, e.auth));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/ia", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxIaDefinir($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/identificar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxIdentificar($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("GET", "/api/crads/almox/imagens", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxImagens($app, e.auth, e.requestInfo().query.q || ""));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/pedido/{id}/analisar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxAnalisar($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/pedido/{id}/entregar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxEntregar($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+

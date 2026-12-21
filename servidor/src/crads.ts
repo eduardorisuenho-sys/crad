@@ -73,6 +73,12 @@ import {
   type ResultadoOperacao,
   notificacaoPara,
   loteDaColeta,
+  itensDoPedido,
+  faltasNaEntrega,
+  saldosAlmox,
+  quantidadeAlmox,
+  CATEGORIAS_ALMOX,
+  type PerfilAlmox,
 } from '../../dominio/src/index';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -175,6 +181,7 @@ export function contextoDe(app: App, auth: RecordPB): ContextoUsuario {
     id: auth.id,
     gestorGeral: !!auth.getBool('gestor_geral'),
     solicitante: !!auth.getBool('solicitante'),
+    almox: perfilAlmoxDe(auth.getString('almox')),
     perfisPorViveiro,
     permissoes: matrizDe(todos(app, 'parametro')),
   };
@@ -1673,7 +1680,7 @@ const NOME_PERFIL: Record<string, string> = {
 /** Texto que diz quem a pessoa é, para a coluna "perfil" dos usuários no painel do servidor
  * (ex.: "Gestor (CRAD Palmas) · Coletor (CRAD Araguaína) · Solicitante · Administrador").
  * Os perfis de verdade ficam em usuario_viveiro; esta coluna é só um espelho, refeito a cada mudança. */
-export function textoPerfil(app: App, usuarioId: string, gestorGeral: boolean, solicitante: boolean): string {
+export function textoPerfil(app: App, usuarioId: string, gestorGeral: boolean, solicitante: boolean, almox = ''): string {
   const nomeViveiro = (id: string) => {
     const v = buscar(app, 'viveiro', id);
     return v ? v.getString('nome') : 'viveiro';
@@ -1685,6 +1692,8 @@ export function textoPerfil(app: App, usuarioId: string, gestorGeral: boolean, s
   for (const p of pedidos) partes.push(`${NOME_PERFIL[p.getString('perfil')] ?? p.getString('perfil')} (${nomeViveiro(p.getString('viveiro_id'))}, aguardando aprovação)`);
   partes.sort((a, b) => a.localeCompare(b, 'pt-BR'));
   if (solicitante) partes.push('Solicitante');
+  if (almox === 'almoxarife') partes.push('Almoxarife');
+  if (almox === 'pede_almox') partes.push('Pede ao almoxarifado');
   if (gestorGeral) partes.push('Administrador');
   return partes.length ? partes.join(' · ') : 'Sem perfil';
 }
@@ -1697,7 +1706,7 @@ export function atualizarPerfil(app: App, usuarioId: string) {
   } catch {
     return;
   }
-  const texto = textoPerfil(app, usuarioId, u.getBool('gestor_geral'), u.getBool('solicitante'));
+  const texto = textoPerfil(app, usuarioId, u.getBool('gestor_geral'), u.getBool('solicitante'), u.getString('almox'));
   if (u.getString('perfil') === texto) return;
   u.set('perfil', texto);
   // sem ganchos: não volta a disparar a atualização do próprio usuário
@@ -1795,6 +1804,14 @@ export function paiAusente(app: App, nomeColecao: string, dados: Registro): stri
 /** A perda (mudas) ou o descarte/teste (sementes) passa do saldo que o servidor tem do lote? Devolve o motivo. */
 export function saidaAcimaDoSaldo(app: App, nomeColecao: string, dados: Registro): string | null {
   const doLote = (col: string, campo: string, id: string) => app.findRecordsByFilter(col, `${campo} = {:l} && excluido = false`, '', 0, 0, { l: id }).map((r: RecordPB) => paraObjeto(colecao(col), r));
+  if (nomeColecao === 'almox_mov' && (dados.tipo === 'saida' || (dados.tipo === 'acerto' && Number(dados.quantidade) < 0))) {
+    const id = String(dados.item_id ?? '');
+    const item = buscar(app, 'almox_item', id);
+    if (!item) return null;
+    const saldo = saldosAlmox(doLote('almox_mov', 'item_id', id) as never).get(id) ?? 0;
+    const q = Math.abs(Number(dados.quantidade ?? 0));
+    if (q > saldo + 1e-9) return `A ${dados.tipo === 'saida' ? 'saída' : 'baixa'} de ${quantidadeAlmox(q, item.getString('unidade'))} de ${item.getString('nome')} não foi registrada: o almoxarifado tem ${quantidadeAlmox(Math.max(0, saldo), item.getString('unidade'))} (outra pessoa já registrou uma saída). Confira e registre de novo.`;
+  }
   if (nomeColecao === 'movimento_estoque_mudas' && dados.tipo === 'perda') {
     const id = String(dados.lote_mudas_id ?? '');
     const lote = buscar(app, 'lote_mudas', id);
@@ -2755,4 +2772,295 @@ function criarLoteNoDestino(
     } as Registro);
   }
   return { loteId, codigo };
+}
+
+// ---------------------------------------------------------------------------
+// almoxarifado central
+
+export function perfilAlmoxDe(v: unknown): PerfilAlmox | '' {
+  return v === 'almoxarife' || v === 'pede_almox' ? v : '';
+}
+
+function soAdministrador(app: App, auth: RecordPB): ContextoUsuario {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral) throw new Error('Só o administrador faz isto.');
+  return ctx;
+}
+
+/** Configurações guardadas só no servidor (nunca vão para os aparelhos): chave da IA, uso do dia. */
+function lerConfig(app: App, chave: string): { valor: string; numero: number } {
+  try {
+    const r = app.findFirstRecordByFilter('config_servidor', 'chave = {:c}', { c: chave });
+    return { valor: r.getString('valor'), numero: r.getFloat('numero') };
+  } catch {
+    return { valor: '', numero: 0 };
+  }
+}
+function gravarConfig(app: App, chave: string, valor: string, numero = 0) {
+  let r: RecordPB;
+  try {
+    r = app.findFirstRecordByFilter('config_servidor', 'chave = {:c}', { c: chave });
+  } catch {
+    r = new Record(app.findCollectionByNameOrId('config_servidor'));
+    r.set('id', novoId());
+    r.set('chave', chave);
+  }
+  r.set('valor', valor);
+  r.set('numero', numero);
+  app.save(r);
+}
+
+/** GET /api/crads/almox/pessoas — quem tem perfil no almoxarifado (só o administrador). */
+export function almoxPessoas(app: App, auth: RecordPB) {
+  soAdministrador(app, auth);
+  const lista = app.findRecordsByFilter('users', "almox != ''", 'name', 0, 0) as RecordPB[];
+  return { pessoas: lista.map((u) => ({ usuario_id: u.id, nome: u.getString('name'), email: u.getString('email'), almox: perfilAlmoxDe(u.getString('almox')) })) };
+}
+
+/** POST /api/crads/almox/pessoas — dá ou tira o perfil do almoxarifado de quem já tem conta. */
+export function almoxDefinirPessoa(app: App, auth: RecordPB, corpo: { email?: string; usuario_id?: string; almox?: string }) {
+  const ctx = soAdministrador(app, auth);
+  const almox = corpo.almox ? perfilAlmoxDe(corpo.almox) : '';
+  if (corpo.almox && !almox) throw new Error('Perfil inválido.');
+  const email = String(corpo.email ?? '').trim().toLowerCase();
+  const u = corpo.usuario_id ? buscar(app, 'users', String(corpo.usuario_id)) : email ? usuarioPorEmail(app, email) : null;
+  if (!u) throw new Error('Não há conta com este e-mail. A pessoa precisa criar a conta no app primeiro (ou ser cadastrada em Equipe).');
+  const antes = u.getString('almox');
+  u.set('almox', almox);
+  app.save(u);
+  auditar(app, { colecao: 'users', registro_id: u.id, acao: 'perfil_almoxarifado', antes: { almox: antes }, depois: { almox }, usuario_id: ctx.id });
+  try {
+    atualizarPerfil(app, u.id);
+  } catch {
+    /* a coluna do painel é só um espelho */
+  }
+  return { usuario_id: u.id, nome: u.getString('name'), email: u.getString('email'), almox };
+}
+
+const LIMITE_IA_PADRAO = 200;
+const MODELO_IA_PADRAO = 'gemini-flash-latest';
+const baseGemini = () => (($os?.getenv?.('CRADS_GEMINI_URL') as string) || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
+const hojeDia = () => hojeISO().slice(0, 10);
+
+function usoIaHoje(app: App): number {
+  const u = lerConfig(app, 'ia_uso');
+  return u.valor === hojeDia() ? u.numero : 0;
+}
+
+/** GET /api/crads/almox/ia — a IA está ligada? quanto ainda dá para usar hoje? (a chave nunca sai do servidor) */
+export function almoxIaEstado(app: App, auth: RecordPB) {
+  const ctx = contextoDe(app, auth);
+  const limite = lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO;
+  const usos = usoIaHoje(app);
+  return {
+    configurada: !!lerConfig(app, 'gemini_chave').valor,
+    usos_hoje: usos,
+    limite_dia: limite,
+    restam_hoje: Math.max(0, limite - usos),
+    ...(ctx.gestorGeral ? { modelo: lerConfig(app, 'gemini_modelo').valor || MODELO_IA_PADRAO } : {}),
+  };
+}
+
+/** POST /api/crads/almox/ia — o administrador guarda a chave do Gemini (só no servidor), o modelo e o limite do dia. */
+export function almoxIaDefinir(app: App, auth: RecordPB, corpo: { chave?: string; apagar?: boolean; modelo?: string; limite_dia?: number }) {
+  const ctx = soAdministrador(app, auth);
+  if (corpo.apagar) gravarConfig(app, 'gemini_chave', '');
+  else if (corpo.chave !== undefined) {
+    const chave = String(corpo.chave).trim();
+    if (!/^[A-Za-z0-9_\-]{20,200}$/.test(chave)) throw new Error('A chave não parece certa. Copie de novo do Google AI Studio.');
+    gravarConfig(app, 'gemini_chave', chave);
+  }
+  if (corpo.modelo !== undefined) {
+    const m = String(corpo.modelo).trim();
+    if (m && !/^[a-z0-9.\-]{3,60}$/.test(m)) throw new Error('Nome de modelo inválido.');
+    gravarConfig(app, 'gemini_modelo', m);
+  }
+  if (corpo.limite_dia !== undefined) {
+    const l = Math.round(Number(corpo.limite_dia));
+    if (!(l >= 1 && l <= 5000)) throw new Error('O limite do dia vai de 1 a 5000 fotos.');
+    gravarConfig(app, 'ia_limite_dia', '', l);
+  }
+  auditar(app, { colecao: 'config_servidor', registro_id: 'ia', acao: corpo.apagar ? 'apagar_chave_ia' : 'configurar_ia', antes: null, depois: { chave: corpo.chave !== undefined ? '(trocada)' : undefined, modelo: corpo.modelo, limite_dia: corpo.limite_dia }, usuario_id: ctx.id });
+  return almoxIaEstado(app, auth);
+}
+
+const PROMPT_IA = `Você ajuda o almoxarifado de um órgão ambiental brasileiro (viveiros de mudas nativas).
+Identifique o objeto principal da foto com precisão e detalhe: tipo, material, marca/modelo e medidas quando visíveis na embalagem.
+Responda só em JSON, em português do Brasil, com:
+- nome: nome curto e claro do item, com a medida se houver (ex.: "Substrato para mudas 25 kg", "Luva de raspa cano curto")
+- descricao: 1 a 3 frases com detalhes úteis (material, cor, marca, uso)
+- categoria: uma de ${CATEGORIAS_ALMOX.join(', ')}
+- unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, galão, frasco, jogo
+- certeza: alta, media ou baixa
+Se não der para identificar, use nome vazio e certeza baixa. Não invente marca nem medida que não aparecem.`;
+
+function chamarGemini(chave: string, modelo: string, imagem: string, tipo: string): { status: number; json: any } {
+  const r = $http.send({
+    url: `${baseGemini()}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+    }),
+    timeout: 15,
+  });
+  return { status: r.statusCode, json: r.json };
+}
+
+/** Se o modelo escolhido saiu do ar, acha um "flash" que a conta pode usar. */
+function modeloDisponivel(chave: string): string {
+  const r = $http.send({ url: `${baseGemini()}/v1beta/models?pageSize=200`, method: 'GET', headers: { 'x-goog-api-key': chave }, timeout: 10 });
+  const modelos = ((r.json?.models as any[]) ?? []).filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent')).map((m) => String(m.name ?? '').replace(/^models\//, ''));
+  const flash = modelos.filter((m) => m.includes('flash') && !/image|tts|audio|live|preview|exp/.test(m));
+  return flash.find((m) => m.includes('lite')) ?? flash[0] ?? '';
+}
+
+/** POST /api/crads/almox/identificar — a IA olha a foto e sugere nome, descrição, categoria e unidade. */
+export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: string; tipo?: string }) {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife cadastra itens.');
+  const chave = lerConfig(app, 'gemini_chave').valor;
+  if (!chave) return { ok: false, motivo: 'sem_chave', mensagem: 'A identificação pela IA ainda não foi ligada pelo administrador.' };
+  const limite = lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO;
+  const usos = usoIaHoje(app);
+  if (usos >= limite) return { ok: false, motivo: 'limite', mensagem: 'O limite de fotos da IA de hoje acabou.' };
+  const imagem = String(corpo.imagem ?? '').replace(/^data:[^,]+,/, '');
+  const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : 'image/jpeg';
+  if (imagem.length < 100 || imagem.length > 6_000_000) return { ok: false, motivo: 'foto', mensagem: 'A foto não chegou inteira. Tire de novo.' };
+  gravarConfig(app, 'ia_uso', hojeDia(), usos + 1);
+  let modelo = lerConfig(app, 'gemini_modelo').valor || MODELO_IA_PADRAO;
+  try {
+    let r = chamarGemini(chave, modelo, imagem, tipo);
+    if (r.status === 404) {
+      const outro = modeloDisponivel(chave);
+      if (outro && outro !== modelo) {
+        modelo = outro;
+        gravarConfig(app, 'gemini_modelo', modelo);
+        r = chamarGemini(chave, modelo, imagem, tipo);
+      }
+    }
+    if (r.status === 429) return { ok: false, motivo: 'limite', mensagem: 'O Google limitou o uso grátis agora. Tente daqui a pouco.' };
+    if (r.status === 400 || r.status === 401 || r.status === 403) return { ok: false, motivo: 'chave', mensagem: 'A chave da IA não foi aceita pelo Google. Peça ao administrador para conferir.' };
+    if (r.status !== 200) return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.' };
+    const texto = String(r.json?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '');
+    const d = JSON.parse(texto.replace(/^```(json)?|```$/g, '').trim());
+    const categoria = (CATEGORIAS_ALMOX as readonly string[]).includes(String(d.categoria)) ? String(d.categoria) : 'outro';
+    const nome = String(d.nome ?? '').trim().slice(0, 120);
+    if (!nome) return { ok: false, motivo: 'foto', mensagem: 'A IA não reconheceu o item nesta foto.' };
+    return { ok: true, modelo, nome, descricao: String(d.descricao ?? '').trim().slice(0, 600), categoria, unidade: String(d.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', certeza: ['alta', 'media', 'baixa'].includes(String(d.certeza)) ? String(d.certeza) : 'media' };
+  } catch (err) {
+    console.log('IA do almoxarifado: ' + String(err));
+    return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.' };
+  }
+}
+
+const baseOpenverse = () => (($os?.getenv?.('CRADS_OPENVERSE_URL') as string) || 'https://api.openverse.org').replace(/\/$/, '');
+
+/** GET /api/crads/almox/imagens?q= — fotos ilustrativas de uso livre (Openverse) para o cadastro por lista. */
+export function almoxImagens(app: App, auth: RecordPB, q: string) {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife cadastra itens.');
+  const termo = String(q ?? '').trim().slice(0, 80);
+  if (!termo) return { imagens: [] };
+  try {
+    const r = $http.send({ url: `${baseOpenverse()}/v1/images/?q=${encodeURIComponent(termo)}&page_size=6&mature=false`, method: 'GET', headers: { accept: 'application/json' }, timeout: 10 });
+    if (r.statusCode !== 200) return { imagens: [] };
+    const lista = ((r.json?.results as any[]) ?? []).slice(0, 6);
+    return {
+      imagens: lista
+        .map((i) => ({
+          url: String(i.thumbnail || i.url || ''),
+          original: String(i.foreign_landing_url || i.url || ''),
+          credito: [i.creator ? String(i.creator) : '', i.license ? `CC ${String(i.license).toUpperCase()}${i.license_version ? ' ' + String(i.license_version) : ''}` : '', 'Openverse'].filter(Boolean).join(' · '),
+        }))
+        .filter((i) => /^https:\/\//.test(i.url)),
+    };
+  } catch {
+    return { imagens: [] };
+  }
+}
+
+function lerPedidoAlmox(tx: App, id: string): Registro {
+  const rec = buscar(tx, 'almox_pedido', id);
+  if (!rec || rec.getBool('excluido')) throw new Error('Pedido não encontrado.');
+  return paraObjeto(colecao('almox_pedido'), rec);
+}
+
+/** POST /api/crads/almox/pedido/{id}/analisar — só o administrador aprova (inteiro ou em parte) ou recusa. */
+export function almoxAnalisar(app: App, auth: RecordPB, id: string, corpo: { aprovar?: Record<string, number>; motivo?: string }) {
+  const ctx = soAdministrador(app, auth);
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const p = lerPedidoAlmox(tx, id);
+    if (p.situacao !== 'enviado') throw new Error('Este pedido não está esperando aprovação.');
+    const itens = itensDoPedido(p);
+    const aprovar = corpo.aprovar ?? {};
+    for (const i of itens) {
+      const q = Number(aprovar[i.item_id] ?? 0);
+      if (!Number.isFinite(q) || q < 0 || q > i.pedida) throw new Error(`Quantidade aprovada inválida para ${i.nome}.`);
+    }
+    const novos = itens.map((i) => ({ ...i, aprovada: Number(aprovar[i.item_id] ?? 0) }));
+    const total = novos.reduce((s, i) => s + i.aprovada, 0);
+    const inteiro = novos.every((i) => i.aprovada === i.pedida);
+    const situacao = total === 0 ? 'recusado' : inteiro ? 'aprovado' : 'aprovado_parcial';
+    if (situacao !== 'aprovado' && !String(corpo.motivo ?? '').trim()) throw new Error(situacao === 'recusado' ? 'Diga o motivo da recusa.' : 'Diga por que foi aprovado só em parte.');
+    const novo = { ...p, itens: novos, situacao, motivo: String(corpo.motivo ?? '').trim(), analisado_por: ctx.id, analisado_por_nome: auth.getString('name'), analisado_em: hojeISO(), versao: Number(p.versao) + 1, atualizado_por: ctx.id };
+    gravar(tx, colecao('almox_pedido'), novo);
+    auditar(tx, { colecao: 'almox_pedido', registro_id: id, acao: 'analisar', antes: p, depois: novo, usuario_id: ctx.id });
+    resultado = novo;
+  });
+  return resultado;
+}
+
+/** POST /api/crads/almox/pedido/{id}/entregar — o almoxarife entrega: dá baixa no estoque (nunca fica negativo). */
+export function almoxEntregar(app: App, auth: RecordPB, id: string, corpo: { entregar?: Record<string, number>; recebedor?: string }) {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife registra a entrega.');
+  const recebedor = String(corpo.recebedor ?? '').trim();
+  if (!recebedor) throw new Error('Escreva quem recebeu o material.');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const p = lerPedidoAlmox(tx, id);
+    if (p.situacao !== 'aprovado' && p.situacao !== 'aprovado_parcial') throw new Error('Só pedidos aprovados podem ser entregues.');
+    const itens = itensDoPedido(p);
+    const entregar = corpo.entregar ?? {};
+    const ids = itens.map((i) => i.item_id);
+    const movs = todos(tx, 'almox_mov').filter((m) => ids.includes(String(m.item_id)));
+    const faltas = faltasNaEntrega(itens, entregar, saldosAlmox(movs as never));
+    if (faltas.length) throw new Error(`Não dá para entregar: ${faltas.join(' ')}`);
+    const agora = hojeISO();
+    const ano = Number(agora.slice(0, 4));
+    for (const i of itens) {
+      const q = Number(entregar[i.item_id] ?? 0);
+      if (!(q > 0)) continue;
+      const reg = {
+        id: novoId(),
+        versao: 1,
+        excluido: false,
+        criado_por: ctx.id,
+        atualizado_por: ctx.id,
+        criado_no_aparelho_em: agora,
+        codigo: formatarCodigo('MA', ano, reservarNumeros(tx, 'MA', ano, 1).inicio),
+        item_id: i.item_id,
+        tipo: 'saida',
+        quantidade: q,
+        item_nome: i.nome,
+        unidade: i.unidade,
+        destino: String(p.destino ?? ''),
+        destino_viveiro_id: p.destino_viveiro_id ?? null,
+        recebedor,
+        pedido_id: id,
+        pedido_codigo: String(p.codigo ?? ''),
+        feito_por_nome: auth.getString('name'),
+      };
+      gravar(tx, colecao('almox_mov'), reg);
+      auditar(tx, { colecao: 'almox_mov', registro_id: reg.id, acao: 'criar', antes: null, depois: reg, usuario_id: ctx.id });
+    }
+    const novo = { ...p, itens: itens.map((i) => ({ ...i, entregue: Number(entregar[i.item_id] ?? 0) })), situacao: 'entregue', recebedor, entregue_por: ctx.id, entregue_por_nome: auth.getString('name'), entregue_em: agora, versao: Number(p.versao) + 1, atualizado_por: ctx.id };
+    gravar(tx, colecao('almox_pedido'), novo);
+    auditar(tx, { colecao: 'almox_pedido', registro_id: id, acao: 'entregar', antes: p, depois: novo, usuario_id: ctx.id });
+    resultado = novo;
+  });
+  return resultado;
 }

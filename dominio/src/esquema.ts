@@ -7,8 +7,15 @@
  */
 import { TERMO_COMPROMISSO_PADRAO } from './termo';
 
-export type Perfil = 'coletor' | 'viveirista' | 'gestor' | 'solicitante';
+/**
+ * - almoxarife: cuida do almoxarifado central (cadastra, dá entrada, entrega).
+ * - pede_almox: pede material ao almoxarifado (equipe da SEMARH e viveiristas).
+ * Os dois valem no almoxarifado central (não dependem de viveiro) e ficam na conta da pessoa.
+ */
+export type Perfil = 'coletor' | 'viveirista' | 'gestor' | 'solicitante' | 'almoxarife' | 'pede_almox';
 export const PERFIS: Perfil[] = ['coletor', 'viveirista', 'gestor', 'solicitante'];
+export const PERFIS_ALMOX = ['almoxarife', 'pede_almox'] as const;
+export type PerfilAlmox = (typeof PERFIS_ALMOX)[number];
 
 export type TipoCampo =
   | 'texto'
@@ -61,7 +68,7 @@ export interface Colecao {
   prefixoCodigo?: PrefixoCodigo;
 }
 
-export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO';
+export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO' | 'AL' | 'MA' | 'PA';
 
 /** Campos de controle presentes em todo registro sincronizado. */
 export const CAMPOS_CONTROLE = [
@@ -126,6 +133,10 @@ export const SITUACOES_DOACAO = [
 const TODOS_EXCETO_SOLICITANTE: Perfil[] = ['coletor', 'viveirista', 'gestor'];
 const EQUIPE_VIVEIRO: Perfil[] = ['viveirista', 'gestor'];
 const SO_GESTOR: Perfil[] = ['gestor'];
+/** almoxarifado: o gestor só olha; quem grava é o almoxarife (o administrador pode tudo) */
+const VEEM_ALMOX: Perfil[] = ['almoxarife', 'pede_almox', 'gestor'];
+export const CATEGORIAS_ALMOX = ['insumo', 'recipiente', 'ferramenta', 'equipamento', 'epi', 'limpeza', 'escritorio', 'outro'] as const;
+export const SITUACOES_PEDIDO_ALMOX = ['enviado', 'aprovado', 'aprovado_parcial', 'recusado', 'entregue', 'cancelado'] as const;
 
 // ---------------------------------------------------------------------------
 export const COLECOES: Colecao[] = [
@@ -564,6 +575,104 @@ export const COLECOES: Colecao[] = [
   { nome: 'plantio_item', natureza: 'cadastro', porViveiro: true, campoDono: 'solicitante_usuario_id', campos: [r('plantio_id', 'plantio', true), r('especie_id', 'especie', true), n('quantidade'), r('solicitante_usuario_id', 'users')], indices: ['plantio_id'], leitura: 'todos', escrita: ['viveirista', 'gestor', 'solicitante'] },
   { nome: 'monitoramento', natureza: 'cadastro', porViveiro: true, campoDono: 'solicitante_usuario_id', campos: [r('plantio_id', 'plantio', true), d('data', true), o('tipo', ['relato', 'vistoria'], true), r('validado_por', 'users'), t('observacao'), r('solicitante_usuario_id', 'users')], indices: ['plantio_id'], leitura: 'todos', escrita: ['viveirista', 'gestor', 'solicitante'] },
   { nome: 'monitoramento_item', natureza: 'cadastro', porViveiro: true, campoDono: 'solicitante_usuario_id', campos: [r('monitoramento_id', 'monitoramento', true), r('especie_id', 'especie', true), n('plantadas'), n('vivas'), r('solicitante_usuario_id', 'users')], indices: ['monitoramento_id'], leitura: 'todos', escrita: ['viveirista', 'gestor', 'solicitante'] },
+
+  // ---- almoxarifado central ------------------------------------------------
+  {
+    nome: 'almox_item',
+    natureza: 'cadastro',
+    porViveiro: false,
+    prefixoCodigo: 'AL',
+    campos: [
+      t('codigo'),
+      t('nome', true),
+      t('nome_busca'),
+      t('descricao'),
+      o('categoria', CATEGORIAS_ALMOX),
+      t('unidade'),
+      n('minimo'),
+      t('local'),
+      arq('foto'),
+      arq('miniatura'),
+      // foto ilustrativa de banco livre (cadastro por lista), com o crédito do autor
+      t('foto_ilustrativa_url'),
+      t('foto_credito'),
+      // como os dados foram preenchidos: pela IA (e conferidos), à mão ou pela lista
+      o('preenchido_por', ['ia', 'manual', 'lista']),
+      t('cadastrado_por_nome'),
+      b('ativo'),
+    ],
+    indices: ['codigo', 'nome_busca', 'categoria'],
+    leitura: VEEM_ALMOX,
+    escrita: ['almoxarife'],
+  },
+  {
+    // Entrada, saída ou acerto. Nunca muda: correção = novo acerto (estorno_de).
+    nome: 'almox_mov',
+    natureza: 'evento',
+    porViveiro: false,
+    prefixoCodigo: 'MA',
+    campos: [
+      t('codigo'),
+      r('item_id', 'almox_item', true),
+      o('tipo', ['entrada', 'saida', 'acerto'], true),
+      // entrada e saída: positiva; acerto: com sinal (+ sobra, − falta)
+      n('quantidade', true),
+      t('item_nome'),
+      t('unidade'),
+      t('motivo'),
+      t('destino'),
+      r('destino_viveiro_id', 'viveiro'),
+      t('recebedor'),
+      t('pedido_id'),
+      t('pedido_codigo'),
+      t('estorno_de'),
+      t('feito_por_nome'),
+    ],
+    indices: ['item_id', 'tipo', 'pedido_id', 'codigo'],
+    leitura: VEEM_ALMOX,
+    escrita: ['almoxarife'],
+  },
+  {
+    nome: 'almox_pedido',
+    natureza: 'cadastro',
+    porViveiro: false,
+    prefixoCodigo: 'PA',
+    campoDono: 'solicitante_usuario_id',
+    campos: [
+      t('codigo'),
+      r('solicitante_usuario_id', 'users', true),
+      t('solicitante_nome'),
+      t('destino', true),
+      r('destino_viveiro_id', 'viveiro'),
+      t('observacao'),
+      // [{ item_id, nome, unidade, pedida, aprovada, entregue }]
+      j('itens'),
+      o('situacao', SITUACOES_PEDIDO_ALMOX, true),
+      t('enviado_em'),
+      t('motivo'),
+      r('analisado_por', 'users'),
+      t('analisado_por_nome'),
+      t('analisado_em'),
+      r('entregue_por', 'users'),
+      t('entregue_por_nome'),
+      t('entregue_em'),
+      t('recebedor'),
+      t('cancelado_em'),
+    ],
+    indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
+    leitura: VEEM_ALMOX,
+    escrita: ['almoxarife', 'pede_almox'],
+  },
+  {
+    // Histórico das edições de um item (o que era, o que ficou, quem e quando).
+    nome: 'almox_edicao',
+    natureza: 'evento',
+    porViveiro: false,
+    campos: [r('item_id', 'almox_item', true), j('mudancas'), t('feito_por_nome')],
+    indices: ['item_id'],
+    leitura: VEEM_ALMOX,
+    escrita: ['almoxarife'],
+  },
 
   // ---- módulo 7 e controle -----------------------------------------------
   { nome: 'publicacao', natureza: 'cadastro', porViveiro: false, campos: [t('titulo', true), d('data'), j('conteudo'), b('publicada')], leitura: SO_GESTOR, escrita: SO_GESTOR },

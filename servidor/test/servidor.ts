@@ -26,14 +26,14 @@ export interface ServidorTeste {
   parar(): void;
 }
 
-export async function subirServidor(): Promise<ServidorTeste> {
+export async function subirServidor(envExtra: Record<string, string> = {}): Promise<ServidorTeste> {
   const dir = mkdtempSync(join(tmpdir(), 'crads-pb-'));
   const flags = [`--dir=${dir}`, `--hooksDir=${join(raiz, 'pb_hooks')}`, `--migrationsDir=${join(raiz, 'pb_migrations')}`];
   execFileSync(BINARIO, ['superuser', 'upsert', 'admin@teste.local', 'senha-admin-123', ...flags]);
   const porta = await portaLivre();
   const url = `http://127.0.0.1:${porta}`;
   // Lista oficial de espécies: endereço que não responde (os testes contam com a falta de internet, haja rede ou não).
-  const env = { ...process.env, CRADS_FLORA_URL: process.env.CRADS_FLORA_URL ?? 'http://127.0.0.1:9/sem-internet' };
+  const env = { ...process.env, CRADS_FLORA_URL: process.env.CRADS_FLORA_URL ?? 'http://127.0.0.1:9/sem-internet', ...envExtra };
   const proc: ChildProcess = spawn(BINARIO, ['serve', `--http=127.0.0.1:${porta}`, ...flags], { stdio: ['ignore', 'pipe', 'pipe'], env });
   // Erro ao carregar os ganchos (pb_hooks) faz o resto do arquivo ser ignorado em silêncio: o teste falha na hora.
   let saida = '';

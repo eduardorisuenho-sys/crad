@@ -129,6 +129,12 @@ const INTERNAS = [
     indexes: ['CREATE UNIQUE INDEX idx_email_fila_retirada ON email_fila (retirada_id)', 'CREATE INDEX idx_email_fila_situacao ON email_fila (situacao)'],
   },
   {
+    // Só o servidor lê: chave da IA do almoxarifado, modelo, limite e uso do dia.
+    name: 'config_servidor',
+    fields: [campoId, txt('chave'), txt('valor'), num('numero'), ...datas],
+    indexes: ['CREATE UNIQUE INDEX idx_config_servidor_chave ON config_servidor (chave)'],
+  },
+  {
     name: 'importacao',
     fields: [campoId, txt('tipo'), txt('usuario_id'), num('linhas_ok'), num('linhas_erro'), json('erros'), ...datas],
     indexes: [],

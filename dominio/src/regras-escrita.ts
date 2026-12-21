@@ -81,6 +81,7 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
     if (mudou(antes, depois, 'qtd_aprovada')) return 'A quantidade aprovada é definida na análise do pedido (com internet).';
     if (soSolicitante(ctx, depois) && mudou(antes, depois, 'qtd_entregue')) return 'A entrega é registrada pelo viveiro.';
   }
+  if (col.nome.startsWith('almox_')) return violacaoAlmox(col, antes, depois, ctx);
   if (col.nome === 'reserva') {
     if (!antes) return 'Reservas são criadas pelo servidor ao aprovar o pedido.';
     if (mudou(antes, depois, 'quantidade') || mudou(antes, depois, 'lote_mudas_id')) return 'A reserva não pode ser alterada.';
@@ -88,5 +89,44 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
       return 'A reserva só pode ser consumida (retirada) ou cancelada.';
     }
   }
+  return null;
+}
+
+/** Situações do pedido ao almoxarifado que só o servidor grava (análise e entrega, com internet). */
+export const SITUACOES_ALMOX_SO_SERVIDOR = ['aprovado', 'aprovado_parcial', 'recusado', 'entregue'];
+export const SITUACOES_ALMOX_CANCELAVEIS = ['enviado', 'aprovado', 'aprovado_parcial'];
+const CAMPOS_ANALISE_ALMOX = ['analisado_por', 'analisado_por_nome', 'analisado_em', 'entregue_por', 'entregue_por_nome', 'entregue_em', 'recebedor'];
+
+function violacaoAlmox(col: Colecao, antes: Reg | null, depois: Reg, ctx: ContextoUsuario): string | null {
+  if (col.nome === 'almox_mov') {
+    const q = Number(depois.quantidade);
+    if (!Number.isFinite(q) || q === 0) return 'Informe a quantidade.';
+    if (depois.tipo !== 'acerto' && q < 0) return 'A quantidade não pode ser negativa.';
+    if (depois.tipo === 'acerto' && !String(depois.motivo ?? '').trim()) return 'Escreva o motivo do acerto.';
+    if (depois.tipo === 'saida' && !String(depois.destino ?? '').trim()) return 'Diga para onde vai o material.';
+    return null;
+  }
+  if (col.nome === 'almox_item') {
+    if (depois.minimo !== undefined && depois.minimo !== null && Number(depois.minimo) < 0) return 'O mínimo não pode ser negativo.';
+    return null;
+  }
+  if (col.nome !== 'almox_pedido') return null;
+  if (!antes) {
+    if (depois.situacao !== 'enviado') return 'O pedido ao almoxarifado começa como enviado.';
+    if (!ctx.gestorGeral && depois.solicitante_usuario_id !== ctx.id) return 'Cada pessoa faz o próprio pedido.';
+    const itens = Array.isArray(depois.itens) ? (depois.itens as Reg[]) : [];
+    if (!itens.length || itens.some((i) => !(Number(i.pedida) > 0))) return 'Escolha os itens e a quantidade de cada um.';
+    return null;
+  }
+  if (mudou(antes, depois, 'situacao') && SITUACOES_ALMOX_SO_SERVIDOR.includes(String(depois.situacao))) {
+    return 'A aprovação e a entrega são registradas com internet.';
+  }
+  if (mudou(antes, depois, 'situacao') && depois.situacao === 'cancelado' && !SITUACOES_ALMOX_CANCELAVEIS.includes(String(antes.situacao))) {
+    return 'Este pedido não pode mais ser cancelado: já foi entregue, recusado ou cancelado.';
+  }
+  if (mudou(antes, depois, 'situacao') && !['cancelado'].includes(String(depois.situacao))) return 'Mudança de situação não permitida.';
+  if (CAMPOS_ANALISE_ALMOX.some((c) => mudou(antes, depois, c)) || mudou(antes, depois, 'solicitante_usuario_id')) return 'A análise e a entrega são registradas pelo almoxarifado.';
+  if (JSON.stringify(antes.itens ?? null) !== JSON.stringify(depois.itens ?? null) && antes.situacao !== 'enviado') return 'O pedido já foi analisado: os itens não mudam mais.';
+  if (!ctx.gestorGeral && antes.solicitante_usuario_id !== ctx.id) return 'Só quem fez o pedido pode mudá-lo ou cancelá-lo.';
   return null;
 }

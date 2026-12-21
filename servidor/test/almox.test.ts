@@ -1,0 +1,155 @@
+/**
+ * Almoxarifado central: perfis dados pelo administrador, chave da IA só no
+ * servidor, identificação pela foto (Gemini falso), imagens livres (Openverse
+ * falso), pedido → aprovação (só o administrador) → entrega com baixa no
+ * estoque, e o saldo que nunca fica negativo.
+ */
+import { createServer, type Server } from 'node:http';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gerarId, type Operacao } from '../../dominio/src/index';
+import { chamar, criarUsuario, subirServidor, temPocketBase, type ServidorTeste } from './servidor';
+
+const op = (p: Partial<Operacao> & Pick<Operacao, 'colecao' | 'tipo'>): Operacao => ({
+  op_id: gerarId(),
+  registro_id: gerarId(),
+  dados: {},
+  base: {},
+  base_versao: 0,
+  criado_no_aparelho_em: new Date().toISOString(),
+  dispositivo_id: 'aparelhoalmox01',
+  ...p,
+});
+
+// Serviços de fora, falsos: Gemini (com um modelo que "saiu do ar") e Openverse.
+const recebidos: { url: string; chave: string; corpo: string }[] = [];
+let falso: Server;
+let portaFalso = 0;
+function subirFalso(): Promise<void> {
+  falso = createServer((req, res) => {
+    let corpo = '';
+    req.on('data', (d) => (corpo += d));
+    req.on('end', () => {
+      recebidos.push({ url: req.url ?? '', chave: String(req.headers['x-goog-api-key'] ?? ''), corpo });
+      res.setHeader('content-type', 'application/json');
+      if (req.url?.startsWith('/v1beta/models/modelo-velho:')) {
+        res.statusCode = 404;
+        return res.end('{"error":{"code":404}}');
+      }
+      if (req.url?.startsWith('/v1beta/models?')) return res.end(JSON.stringify({ models: [{ name: 'models/gemini-9-flash-image', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }] }));
+      if (req.url?.includes(':generateContent')) {
+        const resposta = { nome: 'Substrato para mudas florestais 25 kg', descricao: 'Saco plástico com casca de pinus e vermiculita.', categoria: 'insumo', unidade: 'saco', certeza: 'alta' };
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(resposta) }] } }] }));
+      }
+      if (req.url?.startsWith('/v1/images/')) return res.end(JSON.stringify({ results: [{ thumbnail: 'https://exemplo.org/luva.jpg', foreign_landing_url: 'https://exemplo.org/p', creator: 'Fulano', license: 'by', license_version: '4.0' }] }));
+      res.statusCode = 404;
+      res.end('{}');
+    });
+  });
+  return new Promise((ok) => falso.listen(0, '127.0.0.1', () => ((portaFalso = (falso.address() as { port: number }).port), ok())));
+}
+
+describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
+  let s: ServidorTeste;
+  let admin: { id: string; token: string };
+  let almox: { id: string; token: string };
+  let pede: { id: string; token: string };
+  let outro: { id: string; token: string };
+  const item = gerarId();
+  const pedido = gerarId();
+  const enviar = (t: string, ops: Operacao[]) => chamar(s, t, 'POST', '/api/crads/sync/enviar', { dispositivo_id: 'aparelhoalmox01', operacoes: ops });
+  const receber = async (t: string, colecao: string) => ((await chamar(s, t, 'GET', '/api/crads/sync/receber?desde=0&limite=5000')).dados.registros as { colecao: string; registro: Record<string, unknown> }[]).filter((r) => r.colecao === colecao).map((r) => r.registro);
+
+  beforeAll(async () => {
+    await subirFalso();
+    s = await subirServidor({ CRADS_GEMINI_URL: `http://127.0.0.1:${portaFalso}`, CRADS_OPENVERSE_URL: `http://127.0.0.1:${portaFalso}` });
+    admin = await criarUsuario(s, 'admin@almox.local', { gestor_geral: true });
+    almox = await criarUsuario(s, 'almoxarife@almox.local');
+    pede = await criarUsuario(s, 'pede@almox.local');
+    outro = await criarUsuario(s, 'outro@almox.local');
+  }, 30_000);
+  afterAll(() => {
+    s?.parar();
+    falso?.close();
+  });
+
+  it('só o administrador dá o perfil do almoxarifado (pelo e-mail de quem já tem conta)', async () => {
+    expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/pessoas', { email: 'almoxarife@almox.local', almox: 'almoxarife' })).status).toBe(400);
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'almoxarife@almox.local', almox: 'almoxarife' })).dados.almox).toBe('almoxarife');
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'pede@almox.local', almox: 'pede_almox' })).status).toBe(200);
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'ninguem@almox.local', almox: 'pede_almox' })).dados.message).toMatch(/Não há conta/);
+    const lista = (await chamar(s, admin.token, 'GET', '/api/crads/almox/pessoas')).dados.pessoas;
+    expect(lista.map((p: { email: string; almox: string }) => `${p.email}:${p.almox}`).sort()).toEqual(['almoxarife@almox.local:almoxarife', 'pede@almox.local:pede_almox']);
+    expect((await chamar(s, almox.token, 'GET', '/api/crads/eu')).dados.almox).toBe('almoxarife');
+  });
+
+  it('a chave da IA fica só no servidor; sem chave, o cadastro segue à mão', async () => {
+    const semChave = await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'x'.repeat(200), tipo: 'image/jpeg' });
+    expect(semChave.dados).toMatchObject({ ok: false, motivo: 'sem_chave' });
+    expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/ia', { chave: 'AIzaFALSA-chave-de-teste-123456' })).status).toBe(400);
+    const def = await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { chave: 'AIzaFALSA-chave-de-teste-123456', modelo: 'modelo-velho', limite_dia: 2 });
+    expect(def.dados).toMatchObject({ configurada: true, limite_dia: 2, restam_hoje: 2 });
+    expect(JSON.stringify(def.dados)).not.toContain('AIzaFALSA');
+    const estado = await chamar(s, almox.token, 'GET', '/api/crads/almox/ia');
+    expect(JSON.stringify(estado.dados)).not.toContain('AIzaFALSA');
+    expect(estado.dados.modelo).toBeUndefined();
+    // a chave não vai na sincronização para ninguém
+    const tudo = JSON.stringify((await chamar(s, admin.token, 'GET', '/api/crads/sync/receber?desde=0&limite=5000')).dados);
+    expect(tudo).not.toContain('AIzaFALSA');
+  });
+
+  it('a IA identifica pela foto; o modelo que saiu do ar é trocado sozinho; o limite do dia vale', async () => {
+    expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/identificar', { imagem: 'x'.repeat(200) })).status).toBe(400);
+    const r = await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'data:image/jpeg;base64,' + 'A'.repeat(500), tipo: 'image/jpeg' });
+    expect(r.dados).toMatchObject({ ok: true, nome: 'Substrato para mudas florestais 25 kg', categoria: 'insumo', unidade: 'saco', modelo: 'gemini-9-flash-lite' });
+    const chamada = recebidos.find((x) => x.url.startsWith('/v1beta/models/gemini-9-flash-lite:generateContent'));
+    expect(chamada?.chave).toBe('AIzaFALSA-chave-de-teste-123456');
+    expect(JSON.parse(chamada!.corpo).contents[0].parts[1].inline_data.data).toBe('A'.repeat(500));
+    expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500) })).dados.ok).toBe(true);
+    expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500) })).dados).toMatchObject({ ok: false, motivo: 'limite' });
+  });
+
+  it('imagens ilustrativas de uso livre (Openverse), com o crédito', async () => {
+    const r = await chamar(s, almox.token, 'GET', '/api/crads/almox/imagens?q=luva');
+    expect(r.dados.imagens[0]).toMatchObject({ url: 'https://exemplo.org/luva.jpg', credito: 'Fulano · CC BY 4.0 · Openverse' });
+  });
+
+  it('cadastro, entrada, pedido, aprovação só do administrador e entrega com baixa', async () => {
+    const r1 = await enviar(almox.token, [
+      op({ colecao: 'almox_item', registro_id: item, tipo: 'criar', dados: { codigo: 'AL-P-ALMO-1', nome: 'Luva de raspa', unidade: 'par', categoria: 'epi', minimo: 5, preenchido_por: 'manual', ativo: true } }),
+      op({ colecao: 'almox_mov', tipo: 'criar', dados: { codigo: 'MA-P-ALMO-1', item_id: item, tipo: 'entrada', quantidade: 10, item_nome: 'Luva de raspa', unidade: 'par' } }),
+    ]);
+    expect(r1.dados.resultados.map((x: { status: string }) => x.status)).toEqual(['aplicada', 'aplicada']);
+    const [it1] = await receber(almox.token, 'almox_item');
+    expect(it1.codigo).toBe('AL-0001');
+    const [m1] = await receber(almox.token, 'almox_mov');
+    expect(String(m1.codigo)).toMatch(/^MA-\d{4}-0001$/);
+    // quem pede não grava item nem movimentação
+    expect((await enviar(pede.token, [op({ colecao: 'almox_mov', tipo: 'criar', dados: { item_id: item, tipo: 'entrada', quantidade: 1 } })])).dados.resultados[0].status).toBe('rejeitada');
+    // quem não tem perfil não vê o almoxarifado
+    expect((await receber(outro.token, 'almox_item')).filter((r) => !r.excluido || r.nome)).toHaveLength(0);
+
+    const r2 = await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'criar', dados: { codigo: 'PA-P-ALMO-1', solicitante_usuario_id: pede.id, solicitante_nome: 'Pede', destino: 'CRAD Palmas', situacao: 'enviado', enviado_em: new Date().toISOString(), itens: [{ item_id: item, nome: 'Luva de raspa', unidade: 'par', pedida: 8 }] } })]);
+    expect(r2.dados.resultados[0].status, JSON.stringify(r2.dados)).toBe('aplicada');
+    const [p1] = await receber(pede.token, 'almox_pedido');
+    expect(String(p1.codigo)).toMatch(/^PA-\d{4}-0001$/);
+    // o almoxarife não aprova; o administrador aprova em parte (com o motivo)
+    expect((await chamar(s, almox.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 8 } })).status).toBe(400);
+    expect((await chamar(s, admin.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 6 } })).dados.message).toMatch(/em parte/);
+    const ap = await chamar(s, admin.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 6 }, motivo: 'Estoque curto' });
+    expect(ap.dados.situacao).toBe('aprovado_parcial');
+
+    // saída avulsa de 5 (sobram 5), depois a entrega de 6 não passa do saldo
+    expect((await enviar(almox.token, [op({ colecao: 'almox_mov', tipo: 'criar', dados: { item_id: item, tipo: 'saida', quantidade: 5, destino: 'CRAD Gurupi' } })])).dados.resultados[0].status).toBe('aplicada');
+    expect((await chamar(s, almox.token, 'POST', `/api/crads/almox/pedido/${pedido}/entregar`, { entregar: { [item]: 6 } })).dados.message).toMatch(/quem recebeu/);
+    expect((await chamar(s, almox.token, 'POST', `/api/crads/almox/pedido/${pedido}/entregar`, { entregar: { [item]: 6 }, recebedor: 'João' })).dados.message).toMatch(/o almoxarifado tem 5 pares/);
+    const ent = await chamar(s, almox.token, 'POST', `/api/crads/almox/pedido/${pedido}/entregar`, { entregar: { [item]: 5 }, recebedor: 'João' });
+    expect(ent.dados).toMatchObject({ situacao: 'entregue', recebedor: 'João' });
+    const saidas = (await receber(almox.token, 'almox_mov')).filter((m) => m.tipo === 'saida' && m.pedido_id === pedido);
+    expect(saidas).toMatchObject([{ quantidade: 5, destino: 'CRAD Palmas', recebedor: 'João', item_nome: 'Luva de raspa' }]);
+    // estoque zerado: outra saída é recusada (dois aparelhos sem internet)
+    const recusa = await enviar(almox.token, [op({ colecao: 'almox_mov', tipo: 'criar', dados: { item_id: item, tipo: 'saida', quantidade: 1, destino: 'X' } })]);
+    expect(recusa.dados.resultados[0]).toMatchObject({ status: 'rejeitada', motivo: expect.stringMatching(/o almoxarifado tem 0 pares/) });
+    // pedido entregue não pode ser cancelado
+    expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'atualizar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
+  });
+});

@@ -1,5 +1,5 @@
 /** Quem pode ler e escrever o quê, por perfil e por viveiro. */
-import type { Colecao, Perfil } from './esquema';
+import type { Colecao, Perfil, PerfilAlmox } from './esquema';
 import { escritaEfetiva, type MatrizPermissoes } from './permissoes';
 
 export interface ContextoUsuario {
@@ -10,6 +10,8 @@ export interface ContextoUsuario {
   perfisPorViveiro: Record<string, Perfil[]>;
   /** usuário cadastrado como solicitante de mudas */
   solicitante: boolean;
+  /** perfil no almoxarifado central (vale em qualquer viveiro) */
+  almox?: PerfilAlmox | '';
   /** tabela de permissões em vigor (sem ela, valem as regras do esquema) */
   permissoes?: MatrizPermissoes;
 }
@@ -19,6 +21,7 @@ export function perfisPara(ctx: ContextoUsuario, viveiroId?: unknown): Set<Perfi
   const s = new Set<Perfil>();
   if (ctx.gestorGeral) s.add('gestor');
   if (ctx.solicitante) s.add('solicitante');
+  if (ctx.almox === 'almoxarife' || ctx.almox === 'pede_almox') s.add(ctx.almox);
   if (typeof viveiroId === 'string' && viveiroId) {
     for (const p of ctx.perfisPorViveiro[viveiroId] ?? []) s.add(p);
   } else {
@@ -32,14 +35,28 @@ export function viveirosVisiveis(ctx: ContextoUsuario): string[] | null {
   return ctx.gestorGeral ? null : Object.keys(ctx.perfisPorViveiro);
 }
 
+/** Perfis limitados aos próprios registros (nas coleções com dono). */
+const SO_OS_SEUS: ReadonlySet<Perfil> = new Set<Perfil>(['solicitante', 'pede_almox']);
+
 function viaDono(col: Colecao, perfis: Set<Perfil>, permitidos: Perfil[]): boolean {
-  // O solicitante é o único perfil limitado aos próprios registros.
-  for (const p of perfis) if (p !== 'solicitante' && permitidos.includes(p)) return false;
-  return perfis.has('solicitante') && permitidos.includes('solicitante') && !!col.campoDono;
+  for (const p of perfis) if (!SO_OS_SEUS.has(p) && permitidos.includes(p)) return false;
+  return !!col.campoDono && [...perfis].some((p) => SO_OS_SEUS.has(p) && permitidos.includes(p));
+}
+
+/** Os perfis do almoxarifado só contam nas coleções do almoxarifado (e os outros, só fora dele). */
+export const ehColecaoAlmox = (nome: string) => nome.startsWith('almox_');
+
+function perfisDaColecao(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): Set<Perfil> {
+  const s = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : undefined);
+  if (!ehColecaoAlmox(col.nome)) {
+    s.delete('almoxarife');
+    s.delete('pede_almox');
+  }
+  return s;
 }
 
 export function podeLer(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): boolean {
-  const perfis = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : undefined);
+  const perfis = perfisDaColecao(ctx, col, reg);
   if (col.leitura === 'todos') {
     // Solicitante só vê os registros dele nas coleções que têm dono.
     if (col.campoDono && perfis.size === 1 && perfis.has('solicitante')) return reg[col.campoDono] === ctx.id;
@@ -56,7 +73,7 @@ export function podeLer(ctx: ContextoUsuario, col: Colecao, reg: Record<string, 
 export function podeEscrever(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): boolean {
   if (ctx.gestorGeral) return true;
   const escrita = escritaEfetiva(col, ctx.permissoes);
-  const perfis = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : undefined);
+  const perfis = perfisDaColecao(ctx, col, reg);
   if (viaDono(col, perfis, escrita)) return reg[col.campoDono!] === ctx.id;
   for (const p of perfis) if (escrita.includes(p)) return true;
   return false;
@@ -65,6 +82,6 @@ export function podeEscrever(ctx: ContextoUsuario, col: Colecao, reg: Record<str
 /** O usuário está escrevendo só como solicitante (então o registro tem de ser dele)? */
 export function escreveComoSolicitante(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): boolean {
   if (ctx.gestorGeral) return false;
-  const perfis = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : undefined);
+  const perfis = perfisDaColecao(ctx, col, reg);
   return viaDono(col, perfis, escritaEfetiva(col, ctx.permissoes));
 }

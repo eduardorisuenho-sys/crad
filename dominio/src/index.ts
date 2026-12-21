@@ -38,3 +38,4 @@ export * from './relatorio-estoque';
 export * from './transferencia';
 export * from './plural';
 export * from './oficio';
+export * from './almox';
