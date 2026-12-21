@@ -40,7 +40,7 @@ export interface QuemVe {
 }
 
 /** Número de pendências por rota do módulo (só as que têm alguma). */
-export type Pendencias = Partial<Record<'/matrizes' | '/coleta' | '/viveiro' | '/doacao' | '/pos-plantio' | '/especies' | '/equipe', number>>;
+export type Pendencias = Partial<Record<'/matrizes' | '/coleta' | '/viveiro' | '/doacao' | '/pos-plantio' | '/especies' | '/equipe' | '/almoxarifado', number>>;
 
 const ativos = (rs: Reg[]) => rs.filter((r) => !r.excluido);
 const EM_ANALISE = ['enviada', 'em_analise'];
@@ -76,7 +76,18 @@ export function pedidosQueEsperam(d: Pick<DadosPendencias, 'doacoes' | 'itens' |
   return ids;
 }
 
-export type Rota = '/matrizes' | '/coleta' | '/viveiro' | '/doacao' | '/pos-plantio' | '/especies' | '/equipe';
+export type Rota = '/matrizes' | '/coleta' | '/viveiro' | '/doacao' | '/pos-plantio' | '/especies' | '/equipe' | '/almoxarifado';
+
+/** Pedidos ao almoxarifado que esperam esta pessoa: o administrador aprova os enviados; o almoxarife entrega os aprovados. */
+export function pendenciasAlmox(pedidos: Reg[], papel: { admin: boolean; almoxarife: boolean }): string[] {
+  const out: string[] = [];
+  for (const p of pedidos) {
+    if (p.excluido) continue;
+    if (papel.admin && p.situacao === 'enviado') out.push(`almox_pedido:${String(p.id)}:analisar`);
+    if (papel.almoxarife && (p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial')) out.push(`almox_pedido:${String(p.id)}:entregar`);
+  }
+  return out;
+}
 
 /**
  * Cada pendência com uma chave estável ("coleção:id:motivo"). Quando o motivo

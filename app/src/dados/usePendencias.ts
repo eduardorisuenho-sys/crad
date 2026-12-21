@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { itensPendentes, pedidosQueEsperam, type Pendencias, type Rota, parametro } from '@crads/dominio';
+import { itensPendentes, pedidosQueEsperam, pendenciasAlmox, type Pendencias, type Rota, parametro } from '@crads/dominio';
 import { useApp } from '../contexto';
 import type { BancoCrads } from './db';
 
@@ -46,6 +46,8 @@ export function usePendencias(): EstadoPendencias {
         { doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos, hoje: new Date().toISOString().slice(0, 10), avisoValidadeDias: parametro<number>(parametros, 'aviso_validade_sementes_dias', viveiroId ?? undefined) },
         { usuarioId: sessao.id, pode, viveiroId: viveiroId ?? undefined },
       );
+      const almox = pendenciasAlmox(await ler('almox_pedido'), { admin: !!sessao.gestorGeral, almoxarife: sessao.almox === 'almoxarife' || !!sessao.gestorGeral });
+      if (almox.length) itensPorModulo['/almoxarifado'] = almox;
       const avisos = (await db._avisos.filter((a) => !a.resolvido).toArray()).map((a) => `aviso:${String(a.id)}`);
       publicar([...Object.values(itensPorModulo).flat(), ...avisos]);
       const vistas = new Set(await db.lerMeta<string[]>(chaveVistas(sessao.id), []));

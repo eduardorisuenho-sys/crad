@@ -5,7 +5,7 @@ import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { EPISODIOS } from './episodios.gerado';
-import { formatarDuracao, formatarTamanho, NOME_PERFIL, separarPorPerfil, type Episodio } from './episodios';
+import { formatarDuracao, formatarTamanho, NOME_PERFIL, separarPorPerfil, type Episodio, type PerfilEpisodio } from './episodios';
 import { apagarVideo, guardarVideo, videosGuardados } from './guardar';
 
 function useGuardados() {
@@ -62,7 +62,7 @@ function ItemVideo({ episodio, guardado }: { episodio: Episodio; guardado: boole
 export function ListaAjuda() {
   const { sessao, perfis } = useApp();
   const { guardados } = useGuardados();
-  const { paraVoce, outros } = separarPorPerfil(EPISODIOS, [...perfis, ...(sessao?.solicitante ? (['solicitante'] as const) : [])], !!sessao?.gestorGeral);
+  const { paraVoce, outros } = separarPorPerfil(EPISODIOS, [...(perfis.filter((p) => p !== 'almoxarife' && p !== 'pede_almox') as PerfilEpisodio[]), ...(sessao?.solicitante ? (['solicitante'] as const) : [])], !!sessao?.gestorGeral);
   return (
     <Tela titulo="Ajuda">
       <p className="dica">Vídeos curtos, passo a passo. Guarde no celular para ver sem internet.</p>

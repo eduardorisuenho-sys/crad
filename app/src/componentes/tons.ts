@@ -16,6 +16,7 @@ const PREFIXOS: [string, Tom][] = [
   ['/transferencias', 'viveiro'],
   ['/coleta', 'sementes'],
   ['/matrizes', 'arvores'],
+  ['/almoxarifado', 'consulta'],
   ['/relatorios', 'consulta'],
   ['/rastreio', 'consulta'],
   ['/transparencia', 'consulta'],

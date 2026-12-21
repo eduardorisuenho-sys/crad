@@ -856,6 +856,37 @@ escolhido:
 - **Pós-plantio:** pedidos retirados, plantios registrados e mudas plantadas.
 - **Árvores, metas e espécies:** quantas árvores e espécies.
 
+## Almoxarifado (etapa 1)
+
+Botão **Almoxarifado** na tela inicial (a Ajuda continua como está). Serve para saber **o que tem, o que comprar e o que saiu e para onde**, tudo pelo celular.
+
+**Quem usa** (só equipe da SEMARH e viveiristas; o administrador escolhe em *Almoxarifado → Pessoas do almoxarifado*, pelo e-mail da conta):
+- **Almoxarife:** cadastra itens, dá entrada, saída, acerto e entrega os pedidos.
+- **Pode pedir material:** vê o que tem e faz pedidos.
+- **Administrador:** é o único que aprova pedidos (inteiro, em parte ou recusa, com motivo). O gestor só olha.
+
+**Cadastrar item pela foto:** a pessoa tira (ou anexa) a foto e a IA começa sozinha. Em poucos segundos aparecem nome, descrição, categoria e unidade (em azul, para conferir); a pessoa põe a **quantidade** e salva. Se a IA não conseguir (sem internet, sem chave, limite do dia, mais de 15 s), aparece "Não deu para identificar agora. Preencha você mesmo." e os campos ficam livres. A IA nunca apaga o que a pessoa já escreveu. Fica anotado no item se foi "preenchido pela IA" ou "à mão".
+
+**Cadastrar por lista:** um item por linha; o servidor busca fotos de uso livre no **Openverse** (com crédito, marcadas como "ilustrativa"). Escolhe a foto, a unidade e a quantidade.
+
+**Estoque sempre bate com o histórico:** a quantidade só muda por **entrada**, **saída** (com destino) ou **acerto** (com motivo). O saldo nunca fica negativo (o servidor recusa, mesmo com dois celulares sem internet). "Desfazer" não apaga: registra um acerto ligado ao lançamento. Editar o item guarda o que era, o que ficou, quem e quando.
+
+**Abas:** *Tem*, *Comprar* (abaixo do mínimo, com quanto comprar), *Saiu* (para onde, quem recebeu, quando) e *Pedidos*, todas com **Total**. Avisos com som e vibração: pedido novo (administrador), aprovado (quem pediu e almoxarife), recusado e entregue (quem pediu), cancelado.
+
+**Códigos:** item `AL-0001`, movimentação `MA-2026-0001`, pedido `PA-2026-0001`. Cada registro guarda data, hora e quem fez.
+
+**Relatórios** (*Almoxarifado → Relatórios do almoxarifado*), no padrão do CRAD — filtros, números, gráficos, tabelas com Total, resumo rápido no fim, PDF deitado com as logomarcas e planilha:
+estoque atual · lista de compras · saídas (distribuição) · entradas · pedidos (pedido × aprovado × entregue) · consumo por destino. A conta usa o que foi **aprovado e entregue**, nunca o só pedido. Sem CPF nem telefone.
+
+### Ligar a identificação pela foto (Gemini grátis)
+1. Entre em **aistudio.google.com** com a conta Google da SEMARH.
+2. *Get API key* → *Create API key* e copie a chave.
+3. No app (administrador): **Almoxarifado → Identificação pela foto (IA)**, cole a chave e salve.
+
+A chave vai **só para o servidor** (coleção interna `config_servidor`): nunca volta para a tela, não vai para os celulares nem para a sincronização. **Não mande a chave por chat, WhatsApp ou e-mail.** Há um limite de fotos por dia (padrão 200, de 1 a 5000). No plano grátis o Google pode usar as fotos para melhorar os produtos dele: fotografe só o objeto, sem pessoas nem documentos. Se o Google trocar o nome do modelo, o servidor procura outro modelo "flash" sozinho e guarda.
+
+**Próximas etapas (ainda não feitas):** patrimônio (plaqueta), termo de comodato, ocorrências, bloqueio e pendências (etapa 2); levantamento patrimonial, baixa automática na semeadura e manutenção (etapa 3).
+
 ## Auditoria técnica (dezembro de 2026)
 
 O que a auditoria mudou no comportamento do app:

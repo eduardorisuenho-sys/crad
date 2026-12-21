@@ -19,6 +19,7 @@ const ESTATICAS = [
   '/configuracoes', '/doacao', '/doacao/novo', '/equipe', '/especies', '/especies/importar', '/identificar', '/instalar', '/lixeira', '/matrizes', '/matrizes/nova',
   '/municipios', '/permissoes', '/pos-plantio', '/relatorios', '/relatorios/rastreio', '/relatorios/pedidos', '/relatorios/estoque', '/transparencia', '/viveiro', '/viveiro-atual', '/viveiro/estoque-inicial',
   '/viveiro/inventario', '/viveiro/semeadura', '/viveiros', '/transferencias', '/transferencias?tipo=mudas', '/transferencias/comparar', '/ler-qr',
+  '/almoxarifado', '/almoxarifado?aba=comprar', '/almoxarifado?aba=saiu', '/almoxarifado?aba=pedidos', '/almoxarifado/novo', '/almoxarifado/lista', '/almoxarifado/pedir', '/almoxarifado/relatorios', '/almoxarifado/pessoas', '/almoxarifado/ia',
 ];
 
 // as rotas do app (App.tsx); um link para fora delas cai no início
@@ -28,6 +29,7 @@ const ROTAS = [
   /^\/viveiro(\/semeadura|\/lotes\/[^/]+|\/estoque-inicial|\/inventario)?$/, /^\/manuais$/, /^\/doacao(\/novo|\/[^/]+|\/[^/]+\/retirada)?$/,
   /^\/pos-plantio(\/novo\/[^/]+|\/[^/]+|\/[^/]+\/acompanhamento)?$/, /^\/municipios$/, /^\/equipe$/, /^\/permissoes$/, /^\/lixeira$/,
   /^\/relatorios(\/rastreio|\/pedidos|\/estoque)?$/, /^\/transferencias(\/nova|\/comparar|\/[^/]+)?$/, /^\/avisos$/, /^\/configuracoes$/,
+  /^\/almoxarifado(\/novo|\/lista|\/pedir|\/relatorios|\/pessoas|\/ia|\/itens\/[^/]+|\/pedidos\/[^/]+)?$/,
 ];
 
 async function comIds(): Promise<string[]> {

@@ -1,0 +1,184 @@
+/**
+ * Pedido ao almoxarifado: o administrador aprova (inteiro ou em parte) ou recusa;
+ * o almoxarife entrega (dá baixa no estoque); quem pediu pode cancelar antes da
+ * entrega. Aprovar e entregar precisam de internet (o servidor confere o saldo).
+ */
+import { useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { itensDoPedido, quantidadeAlmox, ROTULO_SITUACAO_PEDIDO_ALMOX, SITUACOES_ALMOX_CANCELAVEIS } from '@crads/dominio';
+import { Icone } from '../../componentes/Icone';
+import { Tela } from '../../componentes/Tela';
+import { useApp } from '../../contexto';
+import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
+import { chamarAlmox } from './api';
+import { dataHoraBR, useAlmox, usePapelAlmox } from './dados';
+
+export function DetalhePedidoAlmox() {
+  const { id = '' } = useParams();
+  const [params] = useSearchParams();
+  const { sessao, repo, online, sincronizar } = useApp();
+  const dados = useAlmox();
+  const papel = usePapelAlmox();
+  const [qtd, setQtd] = useState<Record<string, string>>({});
+  const [motivo, setMotivo] = useState('');
+  const [recebedor, setRecebedor] = useState('');
+  const [erro, setErro] = useState('');
+  const [msg, setMsg] = useState(params.get('novo') ? 'Pedido enviado. O administrador vai aprovar; você recebe um aviso.' : '');
+  const [ocupado, setOcupado] = useState(false);
+
+  if (!dados) return <Tela titulo="Pedido"><p className="vazio">Carregando…</p></Tela>;
+  const p = dados.pedidos.find((x) => x.id === id);
+  if (!p) return <Tela titulo="Pedido"><p className="vazio">Pedido não encontrado.</p></Tela>;
+  const itens = itensDoPedido(p);
+  const saldoDe = (itemId: string) => dados.itens.find((i) => i.id === itemId)?.saldo ?? 0;
+  const sit = String(p.situacao);
+  const meu = p.solicitante_usuario_id === papel.id;
+  const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : String(padrao));
+
+  async function acao(caminho: string, corpo: unknown, ok: string) {
+    setErro('');
+    setOcupado(true);
+    try {
+      await chamarAlmox(sessao, caminho, corpo);
+      await sincronizar();
+      setMsg(ok);
+      setQtd({});
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+  const mapa = (padrao: (i: (typeof itens)[number]) => number) => Object.fromEntries(itens.map((i) => [i.item_id, lerNumero(valor(i.item_id, padrao(i))) ?? 0]));
+
+  async function cancelar() {
+    if (!confirm('Cancelar este pedido?')) return;
+    await repo.salvar('almox_pedido', { situacao: 'cancelado', cancelado_em: new Date().toISOString() }, id);
+    setMsg('Pedido cancelado.');
+  }
+
+  return (
+    <Tela titulo={`Pedido ${String(p.codigo ?? '')}`}>
+      <section className="cartao">
+        <p>
+          <span className={`selo${sit === 'entregue' ? ' ok' : sit === 'enviado' ? ' perto' : ''}`} data-testid="situacao-pedido-almox">
+            {ROTULO_SITUACAO_PEDIDO_ALMOX[sit] ?? sit}
+          </span>
+        </p>
+        <p>
+          <b>{String(p.solicitante_nome ?? '')}</b> pediu para <b>{String(p.destino ?? '')}</b>
+        </p>
+        {Boolean(p.observacao) && <p className="dica">{String(p.observacao)}</p>}
+        <ul className="rastro-pedido">
+          <li>Enviado em {dataHoraBR(p.enviado_em ?? p.criado_no_aparelho_em)}</li>
+          {Boolean(p.analisado_em) && (
+            <li>
+              {sit === 'recusado' ? 'Recusado' : 'Aprovado'} em {dataHoraBR(p.analisado_em)} por {String(p.analisado_por_nome ?? '')}
+              {p.motivo ? ` · ${String(p.motivo)}` : ''}
+            </li>
+          )}
+          {Boolean(p.entregue_em) && (
+            <li>
+              Entregue em {dataHoraBR(p.entregue_em)} por {String(p.entregue_por_nome ?? '')} · recebeu {String(p.recebedor ?? '')}
+            </li>
+          )}
+          {Boolean(p.cancelado_em) && <li>Cancelado em {dataHoraBR(p.cancelado_em)}</li>}
+        </ul>
+      </section>
+
+      {msg && <p className="mensagem">{msg}</p>}
+
+      <section className="cartao">
+        <h2>Itens</h2>
+        <div className="rolagem">
+        <table className="tabela" data-testid="itens-pedido-almox">
+          <thead>
+            <tr>
+              <th className="texto">Item</th>
+              <th>Pedido</th>
+              <th>Aprovado</th>
+              <th>Entregue</th>
+              {(sit === 'enviado' && papel.admin) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife) ? <th>{sit === 'enviado' ? 'Aprovar' : 'Entregar'}</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {itens.map((i) => (
+              <tr key={i.item_id}>
+                <td className="texto">
+                  {i.nome}
+                  {(papel.almoxarife || papel.admin) && <small className="dica"> · tem {quantidadeAlmox(Math.max(0, saldoDe(i.item_id)), i.unidade)}</small>}
+                </td>
+                <td>{quantidadeAlmox(i.pedida, i.unidade)}</td>
+                <td>{i.aprovada === undefined ? '—' : quantidadeAlmox(i.aprovada, i.unidade)}</td>
+                <td>{i.entregue === undefined ? '—' : quantidadeAlmox(i.entregue, i.unidade)}</td>
+                {sit === 'enviado' && papel.admin && (
+                  <td>
+                    <input {...CAMPO_DECIMAL} className="qtd-tabela" aria-label={`Aprovar ${i.nome}`} value={valor(i.item_id, Math.min(i.pedida, Math.max(0, saldoDe(i.item_id))))} onChange={(e) => setQtd({ ...qtd, [i.item_id]: e.target.value })} />
+                  </td>
+                )}
+                {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife && (
+                  <td>
+                    <input {...CAMPO_DECIMAL} className="qtd-tabela" aria-label={`Entregar ${i.nome}`} value={valor(i.item_id, i.aprovada ?? i.pedida)} onChange={(e) => setQtd({ ...qtd, [i.item_id]: e.target.value })} />
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              <td>{itens.reduce((s, i) => s + i.pedida, 0).toLocaleString('pt-BR')}</td>
+              <td>{sit === 'enviado' ? '—' : itens.reduce((s, i) => s + (i.aprovada ?? 0), 0).toLocaleString('pt-BR')}</td>
+              <td>{itens.reduce((s, i) => s + (i.entregue ?? 0), 0).toLocaleString('pt-BR')}</td>
+              {(sit === 'enviado' && papel.admin) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife) ? <td /> : null}
+            </tr>
+          </tfoot>
+        </table>
+        </div>
+      </section>
+
+      {sit === 'enviado' && papel.admin && (
+        <section className="cartao formulario" data-testid="analisar-pedido-almox">
+          <h2>Aprovar o pedido</h2>
+          <p className="dica">A quantidade já vem limitada ao que o almoxarifado tem. Aprovar em parte ou recusar pede o motivo.</p>
+          <label>
+            Motivo (quando aprovar em parte ou recusar)
+            <input value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          </label>
+          {!online && <p className="mensagem alerta">Precisa de internet para aprovar.</p>}
+          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/analisar`, { aprovar: mapa((i) => Math.min(i.pedida, Math.max(0, saldoDe(i.item_id)))), motivo }, 'Pedido analisado. Quem pediu e o almoxarife recebem o aviso.')}>
+            <Icone nome="certo" /> Aprovar
+          </button>
+          <button className="botao-secundario" disabled={ocupado || !online} onClick={() => (motivo.trim() ? void acao(`pedido/${id}/analisar`, { aprovar: {}, motivo }, 'Pedido recusado.') : setErro('Escreva o motivo da recusa.'))}>
+            Recusar o pedido
+          </button>
+        </section>
+      )}
+
+      {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife && (
+        <section className="cartao formulario" data-testid="entregar-pedido-almox">
+          <h2>Entregar</h2>
+          <label>
+            Quem recebeu
+            <input required value={recebedor} onChange={(e) => setRecebedor(e.target.value)} placeholder="Nome de quem levou o material" />
+          </label>
+          {!online && <p className="mensagem alerta">Precisa de internet para entregar.</p>}
+          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/entregar`, { entregar: mapa((i) => i.aprovada ?? i.pedida), recebedor }, 'Entregue. O estoque foi atualizado e quem pediu recebe o aviso.')}>
+            <Icone nome="certo" /> Entregue
+          </button>
+        </section>
+      )}
+
+      {meu && SITUACOES_ALMOX_CANCELAVEIS.includes(sit) && (
+        <button className="botao-secundario" onClick={() => void cancelar()}>
+          Cancelar o pedido
+        </button>
+      )}
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+    </Tela>
+  );
+}

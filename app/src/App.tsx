@@ -58,6 +58,15 @@ import { Lixeira } from './modulos/lixeira/Lixeira';
 import { RelatorioServico } from './modulos/coleta/RelatorioServico';
 import { ListaAjuda, VideoAjuda } from './modulos/ajuda/Ajuda';
 import { Manuais } from './modulos/manuais/Manuais';
+import { Almoxarifado } from './modulos/almoxarifado/Almoxarifado';
+import { NovoItem } from './modulos/almoxarifado/NovoItem';
+import { DetalheItem } from './modulos/almoxarifado/DetalheItem';
+import { NovoPedidoAlmox } from './modulos/almoxarifado/NovoPedidoAlmox';
+import { DetalhePedidoAlmox } from './modulos/almoxarifado/DetalhePedidoAlmox';
+import { PorLista } from './modulos/almoxarifado/PorLista';
+import { PessoasAlmox } from './modulos/almoxarifado/PessoasAlmox';
+import { ConfigIA } from './modulos/almoxarifado/ConfigIA';
+import { RelatoriosAlmox } from './modulos/almoxarifado/RelatoriosAlmox';
 import { SomDasMensagens } from './componentes/SomDasMensagens';
 
 function Rotas() {
@@ -136,6 +145,15 @@ function Rotas() {
       <Route path="/municipios" element={<ImportarMunicipios />} />
       <Route path="/equipe" element={<Equipe />} />
       <Route path="/permissoes" element={<Permissoes />} />
+      <Route path="/almoxarifado" element={<Almoxarifado />} />
+      <Route path="/almoxarifado/novo" element={<NovoItem />} />
+      <Route path="/almoxarifado/itens/:id" element={<DetalheItem />} />
+      <Route path="/almoxarifado/pedir" element={<NovoPedidoAlmox />} />
+      <Route path="/almoxarifado/pedidos/:id" element={<DetalhePedidoAlmox />} />
+      <Route path="/almoxarifado/lista" element={<PorLista />} />
+      <Route path="/almoxarifado/pessoas" element={<PessoasAlmox />} />
+      <Route path="/almoxarifado/ia" element={<ConfigIA />} />
+      <Route path="/almoxarifado/relatorios" element={<RelatoriosAlmox />} />
       <Route path="/lixeira" element={<Lixeira />} />
       <Route path="/relatorios" element={<PainelRelatorios />} />
       <Route path="/relatorios/rastreio" element={<RastreioInterno />} />

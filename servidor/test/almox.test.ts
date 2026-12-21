@@ -150,6 +150,6 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     const recusa = await enviar(almox.token, [op({ colecao: 'almox_mov', tipo: 'criar', dados: { item_id: item, tipo: 'saida', quantidade: 1, destino: 'X' } })]);
     expect(recusa.dados.resultados[0]).toMatchObject({ status: 'rejeitada', motivo: expect.stringMatching(/o almoxarifado tem 0 pares/) });
     // pedido entregue não pode ser cancelado
-    expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'atualizar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
+    expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'alterar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
   });
 });

@@ -1,0 +1,39 @@
+/** Dados do almoxarifado guardados no aparelho (funcionam sem internet). */
+import { useLiveQuery } from 'dexie-react-hooks';
+import { itensComSaldo, type ItemAlmox, type Registro } from '@crads/dominio';
+import { useApp } from '../../contexto';
+
+const ativos = (rs: Registro[]) => rs.filter((r) => !r.excluido);
+
+export interface DadosAlmoxApp {
+  itens: ItemAlmox[];
+  movs: Registro[];
+  pedidos: Registro[];
+  edicoes: Registro[];
+}
+
+export function useAlmox(): DadosAlmoxApp | undefined {
+  const { db } = useApp();
+  return useLiveQuery(async () => {
+    const [itens, movs, pedidos, edicoes] = await Promise.all(['almox_item', 'almox_mov', 'almox_pedido', 'almox_edicao'].map(async (c) => ativos(await db.colecao(c).toArray())));
+    return { itens: itensComSaldo(itens, movs), movs, pedidos, edicoes };
+  }, [db]);
+}
+
+/** Quem pode o quê no almoxarifado (o administrador pode tudo; o gestor só olha). */
+export function usePapelAlmox() {
+  const { sessao } = useApp();
+  const admin = !!sessao?.gestorGeral;
+  const almoxarife = admin || sessao?.almox === 'almoxarife';
+  const pede = almoxarife || sessao?.almox === 'pede_almox';
+  return { admin, almoxarife, pede, id: sessao?.id ?? '', nome: sessao?.nome ?? '' };
+}
+
+export const dataHoraBR = (v: unknown) => {
+  const s = String(v ?? '');
+  if (!s) return '';
+  const d = new Date(s.replace(' ', 'T'));
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10).split('-').reverse().join('/') : `${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+};
+
+export const CLASSE_SITUACAO: Record<string, string> = { tem: 'ok', perto: 'perto', abaixo: 'comprar', acabou: 'comprar' };

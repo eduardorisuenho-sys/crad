@@ -1,7 +1,7 @@
 /** Vídeos do manual (tela Ajuda). A lista vem de episodios.gerado.ts (gerada dos roteiros). */
 import type { Perfil } from '@crads/dominio';
 
-export type PerfilEpisodio = Perfil | 'todos';
+export type PerfilEpisodio = Exclude<Perfil, 'almoxarife' | 'pede_almox'> | 'todos';
 
 export interface Episodio {
   numero: number;
