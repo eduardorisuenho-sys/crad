@@ -22,11 +22,16 @@ export function useAlmox(): DadosAlmoxApp | undefined {
 
 /** Quem pode o quê no almoxarifado (o administrador pode tudo; o gestor só olha). */
 export function usePapelAlmox() {
-  const { sessao } = useApp();
+  const { sessao, pode } = useApp();
   const admin = !!sessao?.gestorGeral;
-  const almoxarife = admin || sessao?.almox === 'almoxarife';
-  const pede = almoxarife || sessao?.almox === 'pede_almox';
-  return { admin, almoxarife, pede, id: sessao?.id ?? '', nome: sessao?.nome ?? '' };
+  // o almoxarifado é central: as permissões valem em qualquer viveiro (tabela "Permissões")
+  const almoxarife = admin || pode('almox_cadastrar', '');
+  const entrega = admin || pode('almox_entregar', '');
+  const autoriza = admin || pode('almox_aprovar', '');
+  const pede = admin || pode('almox_pedir', '');
+  /** vê o almoxarifado inteiro (estoque, compras, saídas, todos os pedidos e relatórios) */
+  const veTudo = admin || almoxarife || entrega || pode('almox_ver_tudo', '');
+  return { admin, almoxarife, entrega, autoriza, pede, veTudo, id: sessao?.id ?? '', nome: sessao?.nome ?? '' };
 }
 
 export const dataHoraBR = (v: unknown) => {

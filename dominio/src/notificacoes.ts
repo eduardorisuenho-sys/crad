@@ -66,14 +66,14 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
     const sit = String(depois.situacao ?? '');
     const novo = !antes || mudou(antes, depois, 'situacao');
     if (!novo) return null;
-    if (sit === 'enviado' && !meu && ctx.gestorGeral) return { titulo: 'Novo pedido ao almoxarifado', texto: `${String(depois.solicitante_nome ?? 'Alguém')} pediu material (${codigo}) para ${String(depois.destino ?? '')}. Aprove ou recuse.`, rota, tipo: 'atencao' };
+    if (sit === 'enviado' && !meu && temPermissao(ctx, 'almox_aprovar')) return { titulo: 'Novo pedido ao almoxarifado', texto: `${String(depois.solicitante_nome ?? 'Alguém')} pediu material (${codigo}) para ${String(depois.destino ?? '')}. Aprove ou recuse.`, rota, tipo: 'atencao' };
     if (sit === 'aprovado' || sit === 'aprovado_parcial') {
       if (meu) return { titulo: 'Seu pedido ao almoxarifado foi aprovado', texto: `Pedido ${codigo}${sit === 'aprovado_parcial' ? ' (aprovado em parte)' : ''}: o almoxarifado vai separar o material.`, rota, tipo: 'bom' };
       if (ctx.almox === 'almoxarife') return { titulo: 'Pedido aprovado: separe o material', texto: `Pedido ${codigo} de ${String(depois.solicitante_nome ?? '')}, para ${String(depois.destino ?? '')}.`, rota, tipo: 'bom' };
     }
     if (meu && sit === 'recusado') return { titulo: 'Seu pedido ao almoxarifado foi recusado', texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota, tipo: 'atencao' };
     if (meu && sit === 'entregue') return { titulo: 'Material entregue', texto: `O pedido ${codigo} foi entregue.`, rota, tipo: 'bom' };
-    if (!meu && sit === 'cancelado' && (ctx.gestorGeral || ctx.almox === 'almoxarife')) return { titulo: 'Pedido ao almoxarifado cancelado', texto: `${String(depois.solicitante_nome ?? 'Quem pediu')} cancelou o pedido ${codigo}.`, rota, tipo: 'atencao' };
+    if (!meu && sit === 'cancelado' && (temPermissao(ctx, 'almox_aprovar') || ctx.almox === 'almoxarife')) return { titulo: 'Pedido ao almoxarifado cancelado', texto: `${String(depois.solicitante_nome ?? 'Quem pediu')} cancelou o pedido ${codigo}.`, rota, tipo: 'atencao' };
     return null;
   }
 

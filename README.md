@@ -860,12 +860,14 @@ escolhido:
 
 Botão **Almoxarifado** na tela inicial (a Ajuda continua como está). Serve para saber **o que tem, o que comprar e o que saiu e para onde**, tudo pelo celular.
 
-**Quem usa** (só equipe da SEMARH e viveiristas; o administrador escolhe em *Almoxarifado → Pessoas do almoxarifado*, pelo e-mail da conta):
-- **Almoxarife:** cadastra itens, dá entrada, saída, acerto e entrega os pedidos.
-- **Pode pedir material:** vê o que tem e faz pedidos.
-- **Administrador:** é o único que aprova pedidos (inteiro, em parte ou recusa, com motivo). O gestor só olha.
+**Quem usa:** em *Almoxarifado → Pessoas do almoxarifado*, o administrador vê a lista dos **viveiristas e coletores cadastrados** e liga ou desliga três botões por pessoa (outras pessoas da SEMARH entram pelo e-mail da conta):
+- **Pedir material:** vê só o necessário — os itens (para escolher) e os **próprios** pedidos. Não vê Comprar, Saiu, relatórios nem o histórico dos itens.
+- **Almoxarife:** cadastra itens, dá entrada, saída, acerto e entrega os pedidos. Também pode pedir.
+- **Autorizar pedido:** aprova (inteiro ou em parte) ou recusa os pedidos, como o administrador. Vê o almoxarifado inteiro, mas não mexe no estoque.
 
-**Cadastrar item pela foto:** a pessoa tira (ou anexa) a foto e a IA começa sozinha. Em poucos segundos aparecem nome, descrição, categoria e unidade (em azul, para conferir); a pessoa põe a **quantidade** e salva. Se a IA não conseguir (sem internet, sem chave, limite do dia, mais de 15 s), aparece "Não deu para identificar agora. Preencha você mesmo." e os campos ficam livres. A IA nunca apaga o que a pessoa já escreveu. Fica anotado no item se foi "preenchido pela IA" ou "à mão".
+O **grupo gestor** vê tudo e não muda nada. O **administrador** vê e muda tudo. O servidor confere cada regra, e toda mudança de acesso fica na auditoria. A tela **Permissões** (grupo *Almoxarifado*) mostra o que cada perfil faz. Quem ganha acesso recebe os itens já cadastrados na sincronização seguinte.
+
+**Cadastrar item pela foto:** a pessoa tira (ou anexa) a foto e a IA começa sozinha. Em poucos segundos aparecem nome, descrição, categoria e unidade (em azul, para conferir); a pessoa põe a **quantidade** e salva. Se a IA não conseguir (sem internet, sem chave, limite do dia, ou demora), aparece "Não deu para identificar agora. Preencha você mesmo." e os campos ficam livres. O botão **Identificar de novo** repete com a mesma foto. O servidor pergunta primeiro a um modelo rápido e, se ele demora, falha ou tem dúvida, pergunta ao mais detalhado (até 45 s no total). A IA nunca apaga o que a pessoa já escreveu. Fica anotado no item se foi "preenchido pela IA" ou "à mão".
 
 **Cadastrar por lista ou planilha:** escreva um item por linha ou anexe uma planilha **Excel (.xlsx) ou CSV** (coluna "Item"; "Quantidade" e "Unidade" opcionais; sem cabeçalho, A = item, B = quantidade, C = unidade). A IA completa nome, descrição, categoria e unidade e dá um termo de busca em inglês; o servidor procura fotos de uso livre no **Wikimedia Commons** e no **Openverse** (com crédito, marcadas como "ilustrativa"). Fotos que não abrem somem da lista sozinhas.
 

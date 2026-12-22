@@ -77,7 +77,7 @@ export function Permissoes() {
             ))}
           </div>
           <div data-testid="permissoes" className="lista-permissoes">
-            {GRUPOS_PERMISSAO.map((g) => (
+            {GRUPOS_PERMISSAO.filter((g) => g === 'Almoxarifado' || (perfilCelular !== 'almoxarife' && perfilCelular !== 'pede_almox')).map((g) => (
               <section key={g} className="cartao">
                 <h2>{g}</h2>
                 {FUNCIONALIDADES.filter((f) => f.grupo === g).map((f) => {

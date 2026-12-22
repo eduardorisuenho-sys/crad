@@ -24,7 +24,7 @@ export interface Funcionalidade {
   soAdministrador?: boolean;
 }
 
-export const GRUPOS_PERMISSAO = ['Árvores', 'Coleta e sementes', 'Viveiro', 'Mudas', 'Pós-plantio', 'Espécies', 'Relatórios', 'Gestão'] as const;
+export const GRUPOS_PERMISSAO = ['Árvores', 'Coleta e sementes', 'Viveiro', 'Mudas', 'Pós-plantio', 'Espécies', 'Relatórios', 'Almoxarifado', 'Gestão'] as const;
 
 export const FUNCIONALIDADES: Funcionalidade[] = [
   { chave: 'cadastrar_matriz', grupo: 'Árvores', rotulo: 'Cadastrar árvore e rota de campo', padrao: ['coletor', 'gestor'], escrita: ['matriz', 'rota_campo'] },
@@ -44,6 +44,12 @@ export const FUNCIONALIDADES: Funcionalidade[] = [
   { chave: 'especies', grupo: 'Espécies', rotulo: 'Editar e importar espécies', padrao: ['gestor'], escrita: ['especie', 'sinonimo', 'nome_popular', 'especie_ocorrencia', 'especie_municipio', 'especie_confusao', 'especie_foto', 'pergunta', 'opcao', 'especie_opcao'] },
   { chave: 'relatorios', grupo: 'Relatórios', rotulo: 'Ver relatórios e baixar planilhas', padrao: ['gestor'] },
   { chave: 'dados_pessoais', grupo: 'Relatórios', rotulo: 'Ver CPF e telefone (LGPD)', padrao: ['gestor'], fixa: true },
+  { chave: 'almox_pedir', grupo: 'Almoxarifado', rotulo: 'Pedir material ao almoxarifado (vê só os próprios pedidos)', padrao: ['almoxarife', 'pede_almox'], escrita: ['almox_pedido'] },
+  { chave: 'almox_cadastrar', grupo: 'Almoxarifado', rotulo: 'Cadastrar itens, entradas e saídas do almoxarifado', padrao: ['almoxarife'], escrita: ['almox_item', 'almox_mov', 'almox_edicao'] },
+  { chave: 'almox_entregar', grupo: 'Almoxarifado', rotulo: 'Entregar o material dos pedidos aprovados', padrao: ['almoxarife'] },
+  { chave: 'almox_ver_tudo', grupo: 'Almoxarifado', rotulo: 'Ver todo o almoxarifado e os relatórios (só olhar)', padrao: ['gestor', 'almoxarife'] },
+  { chave: 'almox_aprovar', grupo: 'Almoxarifado', rotulo: 'Autorizar pedidos de material (dado por pessoa, em Pessoas do almoxarifado)', padrao: [], soAdministrador: true },
+  { chave: 'almox_acesso', grupo: 'Almoxarifado', rotulo: 'Dar acesso ao almoxarifado e ligar a IA', padrao: [], soAdministrador: true },
   { chave: 'viveiros', grupo: 'Gestão', rotulo: 'Cadastrar viveiros e municípios', padrao: ['gestor'], escrita: ['viveiro', 'municipio'] },
   { chave: 'equipe', grupo: 'Gestão', rotulo: 'Cadastrar equipe e aprovar acessos', padrao: ['gestor'], escrita: ['usuario_viveiro', 'pedido_acesso'] },
   { chave: 'parametros', grupo: 'Gestão', rotulo: 'Ajustar parâmetros e metas', padrao: ['gestor'], escrita: ['parametro', 'meta', 'programa'] },
@@ -57,18 +63,25 @@ export const PERFIS_PERMISSAO: { perfil: Perfil; rotulo: string }[] = [
   { perfil: 'viveirista', rotulo: 'Viveirista' },
   { perfil: 'coletor', rotulo: 'Coletor' },
   { perfil: 'solicitante', rotulo: 'Solicitante' },
+  { perfil: 'almoxarife', rotulo: 'Almoxarife' },
+  { perfil: 'pede_almox', rotulo: 'Pede material' },
 ];
+
+/** Perfis que só existem no almoxarifado (o gestor, nele, só olha; viveirista e coletor recebem acesso pessoa por pessoa). */
+const PERFIS_ALMOX: Perfil[] = ['almoxarife', 'pede_almox'];
 
 /** perfis com acesso, por funcionalidade */
 export type MatrizPermissoes = Record<string, Perfil[]>;
 
-const ORDEM: Perfil[] = ['coletor', 'viveirista', 'gestor', 'solicitante'];
+const ORDEM: Perfil[] = ['coletor', 'viveirista', 'gestor', 'solicitante', 'almoxarife', 'pede_almox'];
 const ordenar = (ps: Iterable<Perfil>) => ORDEM.filter((p) => new Set(ps).has(p));
 const POR_CHAVE = new Map(FUNCIONALIDADES.map((f) => [f.chave, f]));
 
 /** A célula pode ser mudada na tela? */
 export function celulaEditavel(f: Funcionalidade, perfil: Perfil): boolean {
   if (f.fixa || f.soAdministrador) return false;
+  if (f.grupo === 'Almoxarifado') return PERFIS_ALMOX.includes(perfil) || (perfil === 'gestor' && f.chave === 'almox_ver_tudo');
+  if (PERFIS_ALMOX.includes(perfil)) return false;
   if (perfil === 'solicitante') return !!f.solicitantePode;
   return true;
 }
@@ -117,12 +130,16 @@ export function perfisComPermissao(m: MatrizPermissoes | undefined, chave: strin
  * O usuário pode fazer isso (no viveiro informado)? O administrador pode tudo.
  * Sem viveiro, vale qualquer viveiro em que a pessoa tenha um perfil.
  */
-export function temPermissao(ctx: Pick<ContextoUsuario, 'gestorGeral' | 'solicitante' | 'perfisPorViveiro'> & { permissoes?: MatrizPermissoes }, chave: string, viveiroId?: unknown): boolean {
+export function temPermissao(ctx: Pick<ContextoUsuario, 'gestorGeral' | 'solicitante' | 'perfisPorViveiro'> & { almox?: string; almoxAutoriza?: boolean; permissoes?: MatrizPermissoes }, chave: string, viveiroId?: unknown): boolean {
   if (ctx.gestorGeral) return true;
+  if (ctx.almoxAutoriza && (chave === 'almox_aprovar' || chave === 'almox_ver_tudo')) return true;
   const f = POR_CHAVE.get(chave);
   if (!f || f.soAdministrador) return false;
   const permitidos = new Set(perfisComPermissao(ctx.permissoes, chave));
   if (ctx.solicitante && permitidos.has('solicitante')) return true;
+  if ((ctx.almox === 'almoxarife' || ctx.almox === 'pede_almox') && permitidos.has(ctx.almox)) return true;
+  // o almoxarifado é central: vale o perfil em qualquer viveiro
+  if (f.grupo === 'Almoxarifado') viveiroId = undefined;
   const listas = typeof viveiroId === 'string' && viveiroId ? [ctx.perfisPorViveiro[viveiroId] ?? []] : Object.values(ctx.perfisPorViveiro);
   return listas.some((ps) => ps.some((p) => permitidos.has(p)));
 }

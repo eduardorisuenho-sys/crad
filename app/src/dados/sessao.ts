@@ -158,6 +158,12 @@ async function diasSessaoOffline(db: BancoCrads): Promise<number> {
   return typeof p?.valor === 'number' ? p.valor : DIAS_PADRAO;
 }
 
+/** O que a pessoa pode ver, em texto, para saber se mudou. */
+function acessoDe(s: Sessao): string {
+  const viveiros = Object.entries(s.perfisPorViveiro ?? {}).map(([v, ps]) => `${v}:${[...ps].sort().join(',')}`);
+  return [!!s.gestorGeral, !!s.solicitante, s.almox ?? '', !!s.almoxAutoriza, ...viveiros.sort()].join('|');
+}
+
 /** Atualiza token e perfis quando há internet. Sem internet, mantém o que tem. */
 export async function renovar(db: BancoCrads, s: Sessao): Promise<Sessao> {
   try {
@@ -167,6 +173,9 @@ export async function renovar(db: BancoCrads, s: Sessao): Promise<Sessao> {
     const { token } = await r.json();
     const eu = await (await fetch(`${s.servidor}/api/crads/eu`, { headers: { authorization: token } })).json();
     const nova: Sessao = { ...s, ...eu, token, validadaEm: agora() };
+    // Ganhou ou perdeu acesso: baixa tudo de novo, senão os registros antigos do
+    // novo acesso (ex.: itens do almoxarifado) nunca chegariam a este aparelho.
+    if (acessoDe(nova) !== acessoDe(s)) await db.gravarMeta('cursor', 0);
     await db.gravarMeta('sessao', nova);
     return nova;
   } catch {

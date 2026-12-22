@@ -29,7 +29,7 @@ export const BLOCOS: Bloco[] = [
   { rota: '/doacao', rotulo: 'Mudas', icone: 'doacao', perfis: ['viveirista', 'gestor', 'solicitante'], permissoes: ['pedir_mudas', 'aprovar_doacao', 'retirada'] },
   { rota: '/pos-plantio', rotulo: 'Pós-plantio', icone: 'plantio', perfis: ['viveirista', 'gestor', 'solicitante'], permissoes: ['registrar_plantio', 'vistoria'] },
   { rota: '/relatorios', rotulo: 'Relatórios', icone: 'relatorio', perfis: [], permissoes: ['relatorios'] },
-  { rota: '/almoxarifado', rotulo: 'Almoxarifado', icone: 'caixa', perfis: ['almoxarife', 'pede_almox', 'gestor'] },
+  { rota: '/almoxarifado', rotulo: 'Almoxarifado', icone: 'caixa', perfis: ['almoxarife', 'pede_almox'], permissoes: ['almox_pedir', 'almox_cadastrar', 'almox_entregar', 'almox_ver_tudo'] },
   { rota: '/identificar', rotulo: 'Identificar', icone: 'lupa', perfis: ['coletor', 'viveirista', 'gestor'] },
   { rota: '/especies', rotulo: 'Espécies', icone: 'folha', perfis: ['coletor', 'viveirista', 'gestor'] },
   { rota: '/viveiros', rotulo: 'Viveiros', icone: 'viveiro', perfis: [], permissoes: ['viveiros'] },
@@ -43,7 +43,7 @@ export function Inicio() {
   const { porModulo: pendentes, avisos } = usePendencias();
   const visiveis = BLOCOS.filter((b) => b.perfis === 'todos' || b.perfis.some((p) => perfis.includes(p)) || (b.permissoes ?? []).some((k) => pode(k)));
   // Conta nova de coletor/viveirista: ainda sem viveiro, aguardando o gestor.
-  const semAcesso = !!sessao && !sessao.gestorGeral && !sessao.solicitante && !sessao.almox && !Object.keys(sessao.perfisPorViveiro ?? {}).length;
+  const semAcesso = !!sessao && !sessao.gestorGeral && !sessao.solicitante && !sessao.almox && !sessao.almoxAutoriza && !Object.keys(sessao.perfisPorViveiro ?? {}).length;
   const pedido = sessao?.pedidos_acesso?.[0];
   // pediu acesso a mais de um viveiro: cita todos os que ainda esperam o gestor
   const esperando = (sessao?.pedidos_acesso ?? []).filter((p) => p.situacao === 'pendente').map((p) => p.viveiro).filter(Boolean);

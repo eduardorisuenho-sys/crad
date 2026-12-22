@@ -51,6 +51,10 @@ export function NovoItem() {
     setErro('');
     const c = await comprimirFoto(arquivo, 1024, 0.7);
     setFoto({ foto: c.foto, miniatura: c.miniatura });
+    await identificar(c.foto);
+  }
+
+  async function identificar(imagem: Blob) {
     const minha = ++vez.current;
     if (!online) {
       setEstado('manual');
@@ -59,7 +63,7 @@ export function NovoItem() {
     }
     setEstado('identificando');
     setAviso('');
-    const r = await identificarPelaFoto(sessao, c.foto);
+    const r = await identificarPelaFoto(sessao, imagem);
     if (minha !== vez.current) return; // outra foto foi escolhida no meio
     if (!r.ok) {
       setEstado('manual');
@@ -153,6 +157,11 @@ export function NovoItem() {
           <p className={estado === 'manual' ? 'mensagem alerta' : 'mensagem'} data-testid="aviso-ia">
             {aviso}
           </p>
+        )}
+        {foto && estado === 'manual' && online && (
+          <button type="button" className="botao-secundario" onClick={() => void identificar(foto.foto)} data-testid="ia-de-novo">
+            <Icone nome="sincronizar" /> Identificar de novo
+          </button>
         )}
       </section>
 

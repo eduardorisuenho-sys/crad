@@ -92,7 +92,7 @@ test('no computador, a tabela mostra todos os perfis lado a lado e só o adminis
   await entrarComoGestora(g);
   await g.goto('/permissoes');
   const tabela = g.getByTestId('permissoes');
-  await expect(tabela.getByRole('columnheader')).toHaveText(['O que fazer', 'Administrador', 'Grupo gestor', 'Viveirista', 'Coletor', 'Solicitante']);
+  await expect(tabela.getByRole('columnheader')).toHaveText(['O que fazer', 'Administrador', 'Grupo gestor', 'Viveirista', 'Coletor', 'Solicitante', 'Almoxarife', 'Pede material']);
   await expect(tabela.getByLabel('Ver CPF e telefone (LGPD): Coletor')).toBeDisabled();
   await expect(tabela.getByLabel('Aprovar pedidos de mudas: Grupo gestor')).toBeChecked();
   await expect(tabela.getByLabel('Aprovar pedidos de mudas: Viveirista')).toBeEnabled();

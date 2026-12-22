@@ -4,7 +4,7 @@
  * lado; a última movimentação com data, quem fez e o código.
  */
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { buscaItemAlmox, contar, listaCompras, quantidadeAlmox, ROTULO_CATEGORIA_ALMOX, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, somaPorUnidade, itensDoPedido, type ItemAlmox } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
@@ -54,16 +54,23 @@ export function Almoxarifado() {
   const itens = dados.itens.filter((i) => buscaItemAlmox(i, busca));
   const compras = listaCompras(itens);
   const saidas = dados.movs.filter((m) => m.tipo === 'saida').sort((a, b) => String(b.criado_no_aparelho_em ?? '').localeCompare(String(a.criado_no_aparelho_em ?? '')));
-  const meus = papel.almoxarife || papel.admin ? dados.pedidos : dados.pedidos.filter((p) => p.solicitante_usuario_id === papel.id);
+  const meus = papel.veTudo ? dados.pedidos : dados.pedidos.filter((p) => p.solicitante_usuario_id === papel.id);
   const pedidos = [...meus].sort((a, b) => String(b.enviado_em ?? b.criado_no_aparelho_em ?? '').localeCompare(String(a.enviado_em ?? a.criado_no_aparelho_em ?? '')));
   const esperando = dados.pedidos.filter((p) => p.situacao === 'enviado').length;
   const aEntregar = dados.pedidos.filter((p) => p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial').length;
-  const abas: [Aba, string, number][] = [
-    ['tem', 'Tem', itens.length],
-    ['comprar', 'Comprar', compras.length],
-    ['saiu', 'Saiu', saidas.length],
-    ['pedidos', 'Pedidos', pedidos.length],
-  ];
+  // quem só pede vê o necessário: os itens (para escolher) e os próprios pedidos
+  const abas: [Aba, string, number][] = papel.veTudo
+    ? [
+        ['tem', 'Tem', itens.length],
+        ['comprar', 'Comprar', compras.length],
+        ['saiu', 'Saiu', saidas.length],
+        ['pedidos', 'Pedidos', pedidos.length],
+      ]
+    : [
+        ['tem', 'Itens', itens.length],
+        ['pedidos', 'Meus pedidos', pedidos.length],
+      ];
+  if (!abas.some(([c]) => c === aba)) return <Navigate to="/almoxarifado" replace />;
 
   return (
     <Tela titulo="Almoxarifado" voltarPara="/">
@@ -88,9 +95,11 @@ export function Almoxarifado() {
             <Icone nome="doacao" /> Pedir material
           </Link>
         )}
-        <Link className="botao-secundario" to="/almoxarifado/relatorios">
-          <Icone nome="relatorio" /> Relatórios do almoxarifado
-        </Link>
+        {papel.veTudo && (
+          <Link className="botao-secundario" to="/almoxarifado/relatorios">
+            <Icone nome="relatorio" /> Relatórios do almoxarifado
+          </Link>
+        )}
         {papel.admin && (
           <>
             <Link className="botao-secundario" to="/almoxarifado/pessoas">
@@ -103,12 +112,12 @@ export function Almoxarifado() {
         )}
       </div>
 
-      {papel.admin && esperando > 0 && (
+      {papel.autoriza && esperando > 0 && (
         <p className="mensagem alerta" data-testid="almox-esperando">
           {contar(esperando, 'pedido espera', 'pedidos esperam')} a sua aprovação. Veja em Pedidos.
         </p>
       )}
-      {papel.almoxarife && aEntregar > 0 && (
+      {papel.entrega && aEntregar > 0 && (
         <p className="mensagem" data-testid="almox-a-entregar">
           {contar(aEntregar, 'pedido aprovado espera', 'pedidos aprovados esperam')} a entrega.
         </p>

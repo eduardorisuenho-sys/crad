@@ -21,6 +21,8 @@ const op = (p: Partial<Operacao> & Pick<Operacao, 'colecao' | 'tipo'>): Operacao
 });
 
 // Serviços de fora, falsos: Gemini (com um modelo que "saiu do ar") e Openverse.
+/** muda o comportamento do modelo rápido falso: normal, na dúvida, sem responder, ou sem aceitar "thinking" */
+let modoRapido: 'normal' | 'duvida' | 'mudo' | 'sem_thinking' = 'normal';
 const recebidos: { url: string; chave: string; corpo: string }[] = [];
 let falso: Server;
 let portaFalso = 0;
@@ -31,6 +33,15 @@ function subirFalso(): Promise<void> {
     req.on('end', () => {
       recebidos.push({ url: req.url ?? '', chave: String(req.headers['x-goog-api-key'] ?? ''), corpo });
       res.setHeader('content-type', 'application/json');
+      if (req.url?.startsWith('/v1beta/models/gemini-3.5-flash-lite:') && modoRapido !== 'normal') {
+        if (modoRapido === 'mudo') return; // nunca responde: o servidor desiste e passa ao outro modelo
+        if (modoRapido === 'sem_thinking' && corpo.includes('thinkingConfig')) {
+          res.statusCode = 400;
+          return res.end('{"error":{"code":400,"message":"Thinking level is not supported for this model."}}');
+        }
+        const certeza = modoRapido === 'duvida' ? 'baixa' : 'alta';
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ nome: 'Isqueiro', descricao: '', categoria: 'outro', unidade: 'unidade', certeza }) }] } }] }));
+      }
       if (req.url?.startsWith('/v1beta/models/modelo-velho:')) {
         res.statusCode = 404;
         return res.end('{"error":{"code":404}}');
@@ -93,6 +104,11 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'ninguem@almox.local', almox: 'pede_almox' })).dados.message).toMatch(/Não há conta/);
     const lista = (await chamar(s, admin.token, 'GET', '/api/crads/almox/pessoas')).dados.pessoas;
     expect(lista.map((p: { email: string; almox: string }) => `${p.email}:${p.almox}`).sort()).toEqual(['almoxarife@almox.local:almoxarife', 'pede@almox.local:pede_almox']);
+    // ligar "autorizar" não mexe no resto do acesso, e desligar também não
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'pede@almox.local', autoriza: true })).dados).toMatchObject({ almox: 'pede_almox', autoriza: true });
+    expect((await chamar(s, pede.token, 'GET', '/api/crads/eu')).dados.almoxAutoriza).toBe(true);
+    expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/pessoas', { email: 'outro@almox.local', autoriza: true })).status).toBe(400);
+    expect((await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'pede@almox.local', autoriza: false })).dados).toMatchObject({ almox: 'pede_almox', autoriza: false });
     expect((await chamar(s, almox.token, 'GET', '/api/crads/eu')).dados.almox).toBe('almoxarife');
   });
 
@@ -117,8 +133,8 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
   it('a IA identifica pela foto; o modelo que saiu do ar é trocado sozinho; o limite do dia vale', async () => {
     expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/identificar', { imagem: 'x'.repeat(200) })).status).toBe(400);
     const r = await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'data:image/jpeg;base64,' + 'A'.repeat(500), tipo: 'image/jpeg' });
-    expect(r.dados).toMatchObject({ ok: true, nome: 'Substrato para mudas florestais 25 kg', categoria: 'insumo', unidade: 'saco', modelo: 'gemini-9-flash-lite' });
-    const chamada = recebidos.find((x) => x.url.startsWith('/v1beta/models/gemini-9-flash-lite:generateContent'));
+    expect(r.dados).toMatchObject({ ok: true, nome: 'Substrato para mudas florestais 25 kg', categoria: 'insumo', unidade: 'saco', modelo: 'gemini-3.5-flash-lite' });
+    const chamada = recebidos.find((x) => x.url.startsWith('/v1beta/models/gemini-3.5-flash-lite:generateContent'));
     expect(chamada?.chave).toBe('AIzaFALSA-chave-de-teste-123456');
     expect(JSON.parse(chamada!.corpo).contents[0].parts[1].inline_data.data).toBe('A'.repeat(500));
     expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500) })).dados.ok).toBe(true);
@@ -145,6 +161,20 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     ]);
     expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/classificar', { nomes: ['pa'] })).status).toBe(400);
   });
+
+  it('a IA que demora, tem dúvida ou não aceita uma opção não deixa a pessoa sem resposta', async () => {
+    const pedir = async () => (await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500) })).dados;
+    try {
+      modoRapido = 'sem_thinking';
+      expect(await pedir()).toMatchObject({ ok: true, nome: 'Isqueiro', modelo: 'gemini-3.5-flash-lite' });
+      modoRapido = 'duvida';
+      expect(await pedir()).toMatchObject({ ok: true, certeza: 'alta', modelo: 'gemini-flash-latest' });
+      modoRapido = 'mudo';
+      expect(await pedir()).toMatchObject({ ok: true, modelo: 'gemini-flash-latest' });
+    } finally {
+      modoRapido = 'normal';
+    }
+  }, 60_000);
 
   it('cadastro, entrada, pedido, aprovação só do administrador e entrega com baixa', async () => {
     const r1 = await enviar(almox.token, [

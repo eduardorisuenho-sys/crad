@@ -389,6 +389,15 @@ label.opcao, label.botao-grande { cursor: pointer; }
 .pilula-viveirista { background: var(--azul); color: var(--branco); }
 .pilula-coletor { background: var(--verde-10); color: var(--verde); border: 1px solid var(--verde); }
 .pilula-solicitante { background: var(--branco); color: var(--azul-escuro); border: 1px solid var(--azul-escuro); }
+.pessoa-almox { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--azul-escuro-25); border-radius: 14px; background: var(--branco); }
+.pessoa-almox strong, .pessoa-almox span { display: block; overflow-wrap: anywhere; }
+.acessos-almox { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.acesso-almox { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 8px 12px; border: 2px solid var(--azul-escuro-25); border-radius: 12px; background: var(--branco); color: var(--azul-escuro); font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.acesso-almox b { font-size: 0.85rem; }
+.acesso-almox.ativo { border-color: var(--verde); background: var(--verde-10); color: var(--verde); }
+.acesso-almox:disabled { cursor: default; opacity: 0.7; }
+.pilula-almoxarife { background: var(--azul-10, #e6f3fb); color: var(--azul-escuro); border: 1px solid var(--azul); }
+.pilula-pede_almox { background: var(--branco); color: var(--verde); border: 1px solid var(--verde); }
 .lista-permissoes { display: flex; flex-direction: column; gap: 12px; }
 .linha-permissao { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--azul-escuro-10); color: var(--azul-escuro); font-weight: 600 !important; }
 .linha-permissao:last-child { border-bottom: 0; }

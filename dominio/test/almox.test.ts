@@ -5,6 +5,7 @@ import { codigoAlmox, formatarCodigo, lerCodigo } from '../src/codigos';
 import { colecao } from '../src/esquema';
 import { notificacaoPara } from '../src/notificacoes';
 import { violacaoRegra } from '../src/regras-escrita';
+import { celulaEditavel, FUNCIONALIDADES, normalizarMatriz, temPermissao } from '../src/permissoes';
 import type { ContextoUsuario } from '../src/acesso';
 import { gestorGeral, VIV_PALMAS, viveiristaPalmas } from './apoio';
 
@@ -76,10 +77,49 @@ describe('almoxarifado: quem vê e quem grava', () => {
     expect(podeLer(almoxarife, colecao('almox_pedido'), pedidoOutro)).toBe(true);
   });
 
-  it('gestor só olha; viveirista sem perfil não vê o almoxarifado', () => {
+  it('gestor vê tudo e não muda nada; viveirista só entra com o acesso dado a ele', () => {
     expect(podeLer(gestorPalmas, colecao('almox_item'), { id: 'i' })).toBe(true);
     expect(podeEscrever(gestorPalmas, colecao('almox_item'), { id: 'i' })).toBe(false);
+    expect(podeLer(gestorPalmas, colecao('almox_pedido'), { id: 'p', solicitante_usuario_id: 'outro' })).toBe(true);
+    expect(podeEscrever(gestorPalmas, colecao('almox_pedido'), { id: 'p', solicitante_usuario_id: gestorPalmas.id })).toBe(false);
     expect(podeLer(viveiristaPalmas, colecao('almox_item'), { id: 'i' })).toBe(false);
+    const comAcesso: ContextoUsuario = { ...viveiristaPalmas, almox: 'pede_almox' };
+    expect(podeLer(comAcesso, colecao('almox_item'), { id: 'i' })).toBe(true);
+    expect(podeEscrever(comAcesso, colecao('almox_item'), { id: 'i' })).toBe(false);
+    expect(podeLer(comAcesso, colecao('almox_pedido'), { id: 'p', solicitante_usuario_id: 'outro' })).toBe(false);
+    expect(podeEscrever(comAcesso, colecao('almox_pedido'), { id: 'p', solicitante_usuario_id: comAcesso.id })).toBe(true);
+    // o viveirista continua vendo os pedidos de mudas do viveiro inteiro (fora do almoxarifado nada muda)
+    expect(podeLer(viveiristaPalmas, colecao('doacao'), { id: 'd', viveiro_id: VIV_PALMAS, solicitante_usuario_id: 'x' })).toBe(true);
+  });
+
+  it('tabela de permissões: linhas do almoxarifado, administrador muda; gestor só olha por padrão', () => {
+    expect(temPermissao(gestorPalmas, 'almox_ver_tudo')).toBe(true);
+    expect(temPermissao(gestorPalmas, 'almox_cadastrar')).toBe(false);
+    expect(temPermissao(gestorPalmas, 'almox_aprovar')).toBe(false);
+    expect(temPermissao(viveiristaPalmas, 'almox_pedir')).toBe(false);
+    expect(temPermissao(viveiristaPalmas, 'almox_ver_tudo')).toBe(false);
+    expect(temPermissao(almoxarife, 'almox_cadastrar')).toBe(true);
+    expect(temPermissao(almoxarife, 'almox_entregar')).toBe(true);
+    expect(temPermissao(pede, 'almox_pedir')).toBe(true);
+    expect(temPermissao(pede, 'almox_cadastrar')).toBe(false);
+    // o gestor só olha: nem a tabela dá a ele o poder de mexer no estoque
+    const m = normalizarMatriz({ almox_cadastrar: ['almoxarife', 'gestor'] });
+    expect(temPermissao({ ...gestorPalmas, permissoes: m }, 'almox_cadastrar')).toBe(false);
+    // perfis do almoxarifado não ganham nada fora dele
+    expect(celulaEditavel(FUNCIONALIDADES.find((f) => f.chave === 'producao')!, 'almoxarife')).toBe(false);
+    expect(celulaEditavel(FUNCIONALIDADES.find((f) => f.chave === 'almox_pedir')!, 'coletor')).toBe(false);
+  });
+
+  it('quem autoriza pedidos: vê tudo, autoriza, é avisado, mas não mexe no estoque nem no resto do app', () => {
+    const autoriza: ContextoUsuario = { id: 'usrautoriza0001', gestorGeral: false, solicitante: false, perfisPorViveiro: {}, almox: '', almoxAutoriza: true };
+    expect(temPermissao(autoriza, 'almox_aprovar')).toBe(true);
+    expect(temPermissao(autoriza, 'almox_cadastrar')).toBe(false);
+    expect(temPermissao(autoriza, 'aprovar_doacao')).toBe(false);
+    expect(podeLer(autoriza, colecao('almox_pedido'), { id: 'p', solicitante_usuario_id: 'outro' })).toBe(true);
+    expect(podeEscrever(autoriza, colecao('almox_item'), { id: 'i' })).toBe(false);
+    expect(podeLer(autoriza, colecao('dados_pessoais'), { id: 'z' })).toBe(false);
+    expect(podeLer(autoriza, colecao('matriz'), { id: 'm', viveiro_id: VIV_PALMAS })).toBe(false);
+    expect(notificacaoPara('almox_pedido', undefined, { id: 'p', codigo: 'PA-1', situacao: 'enviado', solicitante_usuario_id: 'outro' }, autoriza)?.titulo).toBe('Novo pedido ao almoxarifado');
   });
 
   it('o perfil do almoxarifado não abre o resto do app (LGPD)', () => {
@@ -169,7 +209,7 @@ describe('almoxarifado: relatórios', () => {
   it('pedidos: pedido × aprovado × entregue e o que espera o administrador', () => {
     const p = relatorioAlmox('pedidos', dados);
     expect(p.tabelas[0].total.slice(5, 8)).toEqual(['1.504', '1.200', '1.200']);
-    expect(p.resumo.join(' ')).toContain('1 pedido espera a aprovação do administrador');
+    expect(p.resumo.join(' ')).toContain('1 pedido espera a autorização');
     expect(p.cartoes[3].valor).toBe('1 dia');
   });
 });

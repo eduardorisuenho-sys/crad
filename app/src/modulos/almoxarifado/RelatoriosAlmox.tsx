@@ -6,7 +6,7 @@ import { Tela } from '../../componentes/Tela';
 import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 import { BarrasMulti } from '../relatorios/Graficos';
 import { baixar } from '../relatorios/dados';
-import { useAlmox } from './dados';
+import { useAlmox, usePapelAlmox } from './dados';
 
 const ORGAO = 'Secretaria do Meio Ambiente e Recursos Hídricos do Tocantins';
 const CORES_SERIES = [CORES.azul, CORES.verde, CORES.azulEscuro, CORES.formacao];
@@ -60,6 +60,12 @@ function planilhaAlmox(r: RelatorioAlmox, recorte: string): Blob {
 }
 
 export function RelatoriosAlmox() {
+  const papel = usePapelAlmox();
+  if (!papel.veTudo) return <Tela titulo="Relatórios do almoxarifado"><p className="mensagem alerta">Os relatórios são do almoxarife, do grupo gestor e do administrador.</p></Tela>;
+  return <ConteudoRelatoriosAlmox />;
+}
+
+function ConteudoRelatoriosAlmox() {
   const dados = useAlmox();
   const [chave, setChave] = useState<RelatorioAlmox['chave']>('estoque');
   const [periodo, setPeriodo] = useState('ano');

@@ -499,7 +499,7 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
       resumo: lista.length
         ? [
             `${nBR(lista.length)} ${pl(lista.length, 'pedido')} de ${nBR(quem.length)} ${pl(quem.length, 'pessoa')}: ${sit.map(([s, q]) => `${nBR(q)} ${s.toLowerCase()}`).join(', ')}.`,
-            ...(esperando ? [`${nBR(esperando)} ${pl(esperando, 'pedido espera', 'pedidos esperam')} a aprovação do administrador.`] : []),
+            ...(esperando ? [`${nBR(esperando)} ${pl(esperando, 'pedido espera', 'pedidos esperam')} a autorização.`] : []),
             ...(aEntregar ? [`${nBR(aEntregar)} ${pl(aEntregar, 'pedido aprovado espera', 'pedidos aprovados esperam')} a entrega.`] : []),
             `Pedido × aprovado × entregue: ${nBR(tot.pedida)} × ${nBR(tot.aprovada)} × ${nBR(tot.entregue)}.`,
           ]

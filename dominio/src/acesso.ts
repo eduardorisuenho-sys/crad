@@ -12,6 +12,8 @@ export interface ContextoUsuario {
   solicitante: boolean;
   /** perfil no almoxarifado central (vale em qualquer viveiro) */
   almox?: PerfilAlmox | '';
+  /** autoriza os pedidos de material (dado pelo administrador, pessoa por pessoa) */
+  almoxAutoriza?: boolean;
   /** tabela de permissões em vigor (sem ela, valem as regras do esquema) */
   permissoes?: MatrizPermissoes;
 }
@@ -51,6 +53,9 @@ function perfisDaColecao(ctx: ContextoUsuario, col: Colecao, reg: Record<string,
   if (!ehColecaoAlmox(col.nome)) {
     s.delete('almoxarife');
     s.delete('pede_almox');
+  } else {
+    // quem autoriza pedidos vê o almoxarifado inteiro, como o gestor (que nele só olha)
+    if (ctx.almoxAutoriza) s.add('gestor');
   }
   return s;
 }

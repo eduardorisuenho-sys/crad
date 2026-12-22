@@ -29,7 +29,7 @@ export interface RespostaIA {
   certeza?: string;
 }
 
-/** Foto em base64 (já reduzida) para a IA. Desiste em 15 s. */
+/** Foto em base64 (já reduzida) para a IA. O servidor tenta mais de um modelo; aqui desiste em 55 s. */
 export async function identificarPelaFoto(sessao: Sessao | null, foto: Blob): Promise<RespostaIA> {
   const base64 = await new Promise<string>((ok, falha) => {
     const leitor = new FileReader();
@@ -37,7 +37,7 @@ export async function identificarPelaFoto(sessao: Sessao | null, foto: Blob): Pr
     leitor.onerror = () => falha(new Error('foto'));
     leitor.readAsDataURL(foto);
   });
-  const tempo = new Promise<RespostaIA>((ok) => setTimeout(() => ok({ ok: false, motivo: 'tempo', mensagem: 'A IA demorou demais.' }), 15_000));
+  const tempo = new Promise<RespostaIA>((ok) => setTimeout(() => ok({ ok: false, motivo: 'tempo', mensagem: 'A IA demorou demais.' }), 55_000));
   try {
     return await Promise.race([chamarAlmox<RespostaIA>(sessao, 'identificar', { imagem: base64, tipo: foto.type || 'image/jpeg' }), tempo]);
   } catch (e) {
@@ -59,7 +59,7 @@ export interface ItemContado {
   certeza: string;
 }
 
-/** Saída pela foto: a IA diz quais itens cadastrados estão na foto e quantos. Desiste em 30 s. */
+/** Saída pela foto: a IA diz quais itens cadastrados estão na foto e quantos. Desiste em 55 s. */
 export async function contarPelaFoto(sessao: Sessao | null, foto: Blob): Promise<{ ok: boolean; mensagem?: string; itens: ItemContado[]; nao_cadastrados: string[] }> {
   const base64 = await new Promise<string>((ok, falha) => {
     const leitor = new FileReader();
@@ -67,7 +67,7 @@ export async function contarPelaFoto(sessao: Sessao | null, foto: Blob): Promise
     leitor.onerror = () => falha(new Error('foto'));
     leitor.readAsDataURL(foto);
   });
-  const tempo = new Promise<never>((_, falha) => setTimeout(() => falha(new Error('A IA demorou demais.')), 30_000));
+  const tempo = new Promise<never>((_, falha) => setTimeout(() => falha(new Error('A IA demorou demais.')), 55_000));
   try {
     return await Promise.race([chamarAlmox<{ ok: boolean; mensagem?: string; itens: ItemContado[]; nao_cadastrados: string[] }>(sessao, 'contar', { imagem: base64, tipo: foto.type || 'image/jpeg' }), tempo]);
   } catch (e) {

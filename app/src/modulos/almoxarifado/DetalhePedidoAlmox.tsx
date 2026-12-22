@@ -1,5 +1,5 @@
 /**
- * Pedido ao almoxarifado: o administrador aprova (inteiro ou em parte) ou recusa;
+ * Pedido ao almoxarifado: o administrador (ou quem ele escolheu) autoriza (inteiro ou em parte) ou recusa;
  * o almoxarife entrega (dá baixa no estoque); quem pediu pode cancelar antes da
  * entrega. Aprovar e entregar precisam de internet (o servidor confere o saldo).
  */
@@ -23,7 +23,7 @@ export function DetalhePedidoAlmox() {
   const [motivo, setMotivo] = useState('');
   const [recebedor, setRecebedor] = useState('');
   const [erro, setErro] = useState('');
-  const [msg, setMsg] = useState(params.get('novo') ? 'Pedido enviado. O administrador vai aprovar; você recebe um aviso.' : '');
+  const [msg, setMsg] = useState(params.get('novo') ? 'Pedido enviado. Agora espere a autorização; você recebe um aviso.' : '');
   const [ocupado, setOcupado] = useState(false);
 
   if (!dados) return <Tela titulo="Pedido"><p className="vazio">Carregando…</p></Tela>;
@@ -98,7 +98,7 @@ export function DetalhePedidoAlmox() {
               <th>Pedido</th>
               <th>Aprovado</th>
               <th>Entregue</th>
-              {(sit === 'enviado' && papel.admin) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife) ? <th>{sit === 'enviado' ? 'Aprovar' : 'Entregar'}</th> : null}
+              {(sit === 'enviado' && papel.autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <th>{sit === 'enviado' ? 'Aprovar' : 'Entregar'}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -106,17 +106,17 @@ export function DetalhePedidoAlmox() {
               <tr key={i.item_id}>
                 <td className="texto">
                   {i.nome}
-                  {(papel.almoxarife || papel.admin) && <small className="dica"> · tem {quantidadeAlmox(Math.max(0, saldoDe(i.item_id)), i.unidade)}</small>}
+                  {papel.veTudo && <small className="dica"> · tem {quantidadeAlmox(Math.max(0, saldoDe(i.item_id)), i.unidade)}</small>}
                 </td>
                 <td>{quantidadeAlmox(i.pedida, i.unidade)}</td>
                 <td>{i.aprovada === undefined ? '—' : quantidadeAlmox(i.aprovada, i.unidade)}</td>
                 <td>{i.entregue === undefined ? '—' : quantidadeAlmox(i.entregue, i.unidade)}</td>
-                {sit === 'enviado' && papel.admin && (
+                {sit === 'enviado' && papel.autoriza && (
                   <td>
                     <input {...CAMPO_DECIMAL} className="qtd-tabela" aria-label={`Aprovar ${i.nome}`} value={valor(i.item_id, Math.min(i.pedida, Math.max(0, saldoDe(i.item_id))))} onChange={(e) => setQtd({ ...qtd, [i.item_id]: e.target.value })} />
                   </td>
                 )}
-                {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife && (
+                {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega && (
                   <td>
                     <input {...CAMPO_DECIMAL} className="qtd-tabela" aria-label={`Entregar ${i.nome}`} value={valor(i.item_id, i.aprovada ?? i.pedida)} onChange={(e) => setQtd({ ...qtd, [i.item_id]: e.target.value })} />
                   </td>
@@ -130,14 +130,14 @@ export function DetalhePedidoAlmox() {
               <td>{itens.reduce((s, i) => s + i.pedida, 0).toLocaleString('pt-BR')}</td>
               <td>{sit === 'enviado' ? '—' : itens.reduce((s, i) => s + (i.aprovada ?? 0), 0).toLocaleString('pt-BR')}</td>
               <td>{itens.reduce((s, i) => s + (i.entregue ?? 0), 0).toLocaleString('pt-BR')}</td>
-              {(sit === 'enviado' && papel.admin) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife) ? <td /> : null}
+              {(sit === 'enviado' && papel.autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <td /> : null}
             </tr>
           </tfoot>
         </table>
         </div>
       </section>
 
-      {sit === 'enviado' && papel.admin && (
+      {sit === 'enviado' && papel.autoriza && (
         <section className="cartao formulario" data-testid="analisar-pedido-almox">
           <h2>Aprovar o pedido</h2>
           <p className="dica">A quantidade já vem limitada ao que o almoxarifado tem. Aprovar em parte ou recusar pede o motivo.</p>
@@ -155,7 +155,7 @@ export function DetalhePedidoAlmox() {
         </section>
       )}
 
-      {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.almoxarife && (
+      {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega && (
         <section className="cartao formulario" data-testid="entregar-pedido-almox">
           <h2>Entregar</h2>
           <label>

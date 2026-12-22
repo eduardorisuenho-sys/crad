@@ -1,4 +1,4 @@
-/** Pedir material ao almoxarifado: escolhe os itens pela foto, a quantidade e o destino. O administrador aprova. */
+/** Pedir material ao almoxarifado: escolhe os itens pela foto, a quantidade e o destino. Quem autoriza analisa. */
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { buscaItemAlmox, quantidadeAlmox } from '@crads/dominio';
@@ -60,7 +60,7 @@ export function NovoPedidoAlmox() {
   return (
     <Tela titulo="Pedir material">
       <form className="formulario" onSubmit={enviar} data-testid="form-pedido-almox">
-        <p className="dica">Escolha os itens e escreva quanto precisa. O administrador aprova e o almoxarifado entrega.</p>
+        <p className="dica">Escolha os itens e escreva quanto precisa. Depois da autorização, o almoxarifado entrega.</p>
         <label className="busca-almox">
           <span className="so-leitor">Procurar item</span>
           <input type="search" placeholder="Procurar item" value={busca} onChange={(e) => setBusca(e.target.value)} />

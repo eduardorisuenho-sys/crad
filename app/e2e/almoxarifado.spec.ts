@@ -48,25 +48,49 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await expect(g.getByTestId('saldo-item')).toContainText('7 pares');
   await expect(g.getByTestId('linha-tempo-item')).toContainText('Saída');
 
-  // ---- dá acesso de "pode pedir" ao viveirista
-  await g.goto('/almoxarifado/pessoas');
-  await g.getByLabel('E-mail da pessoa').fill('viveirista@teste.local');
-  await g.getByText('Pode pedir material').click();
-  await g.getByRole('button', { name: 'Dar acesso' }).click();
-  await expect(g.getByTestId('lista-pessoas-almox')).toContainText('viveirista@teste.local');
-
-  // ---- viveirista pede 4 pares
+  // ---- o viveirista já usa o app, ainda sem o almoxarifado
   const cv = await browser.newContext();
   const v = await cv.newPage();
   await entrarComoViveirista(v);
+  await expect(v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ })).toHaveCount(0);
+
+  // ---- ele aparece na lista de viveiristas e coletores; um toque dá o acesso
+  await g.goto('/almoxarifado/pessoas');
+  const linha = g.getByTestId('pessoa-almox').filter({ hasText: 'viveirista@teste.local' });
+  await expect(linha).toContainText('Viveirista ·');
+  await cabeNoCelular(g);
+  await linha.getByRole('button', { name: /Pedir material/ }).click();
+  await expect(linha.getByRole('button', { name: /Pedir material/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(linha.getByRole('button', { name: /Almoxarife/ })).toHaveAttribute('aria-pressed', 'false');
+  await linha.getByRole('button', { name: /Autorizar pedido/ }).click();
+  await expect(linha.getByRole('button', { name: /Autorizar pedido/ })).toHaveAttribute('aria-pressed', 'true');
+  await linha.getByRole('button', { name: /Autorizar pedido/ }).click();
+  await expect(linha.getByRole('button', { name: /Autorizar pedido/ })).toHaveAttribute('aria-pressed', 'false');
+  // no aparelho dele, os itens cadastrados antes do acesso também chegam
+  await v.goto('/configuracoes');
+  await v.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await v.goto('/');
+
+  // ---- viveirista pede 4 pares
   await v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
   await expect(v.getByTestId('cadastrar-item')).toHaveCount(0);
+  // quem pede vê só o necessário: os itens e os próprios pedidos (sem Comprar, Saiu e relatórios)
+  await expect(v.getByRole('tab')).toHaveText(['Itens (' + (await v.getByRole('tab').first().textContent())!.replace(/\D/g, '') + ')', /Meus pedidos/]);
+  await expect(v.getByRole('link', { name: /Relatórios do almoxarifado/ })).toHaveCount(0);
+  await v.goto('/almoxarifado/relatorios');
+  await expect(v.getByText('Os relatórios são do almoxarife')).toBeVisible();
+  await v.goto('/almoxarifado');
   await v.getByTestId('pedir-material').click();
   await v.getByLabel(`Quantidade de ${nome}`).fill('4');
   await cabeNoCelular(v);
   await v.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(v.getByTestId('situacao-pedido-almox')).toHaveText('Esperando aprovação');
   await expect.poll(async () => (await lerDoServidor('almox_pedido')).filter((p) => String(JSON.stringify(p.itens)).includes(nome)).length, { timeout: 20_000 }).toBe(1);
+
+  // ---- a tabela de permissões tem as linhas do almoxarifado
+  await g.goto('/permissoes');
+  await expect(g.getByTestId('permissoes')).toContainText('Pedir material ao almoxarifado');
+  await expect(g.getByTestId('permissoes')).toContainText('Ver todo o almoxarifado e os relatórios (só olhar)');
 
   // ---- administradora aprova 4 e entrega
   await g.goto('/configuracoes');
@@ -201,4 +225,57 @@ test('almoxarifado: com a IA, a saída pela foto já vem montada (em azul) e o a
   await page.goto(`/almoxarifado/itens/${id}`);
   await expect(page.getByTestId('saldo-item')).toContainText('5 unidades');
   await expect(page.getByTestId('linha-tempo-item')).toContainText('contada pela IA');
+});
+
+test('almoxarifado: se a IA falhar, "Identificar de novo" usa a mesma foto', async ({ page }) => {
+  let vezes = 0;
+  await entrarComoGestora(page);
+  await page.route('**/api/crads/almox/identificar', (r) =>
+    r.fulfill({ json: ++vezes === 1 ? { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.' } : { ok: true, nome: 'Isqueiro', descricao: 'Isqueiro de plástico rosa.', categoria: 'outro', unidade: 'unidade', certeza: 'alta' } }),
+  );
+  await page.goto('/almoxarifado/novo');
+  await page.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(page.getByTestId('aviso-ia')).toContainText('Não deu para identificar');
+  await page.getByTestId('ia-de-novo').click();
+  await expect(page.getByLabel('Nome do item')).toHaveValue('Isqueiro');
+  await expect(page.getByTestId('ia-de-novo')).toHaveCount(0);
+});
+
+test('almoxarifado: quem o administrador escolhe também autoriza pedidos', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const nome = `Balde ${Date.now().toString(36)}`;
+  const g = await (await browser.newContext()).newPage();
+  await entrarComoGestora(g);
+  await g.goto('/almoxarifado/novo');
+  await g.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(g.getByTestId('aviso-ia')).toBeVisible();
+  await g.getByLabel('Quantidade').fill('5');
+  await g.getByLabel('Nome do item').fill(nome);
+  await g.getByRole('button', { name: 'Salvar item' }).click();
+  await expect(g.getByTestId('saldo-item')).toContainText('5 unidades');
+  await g.goto('/almoxarifado/pedir');
+  await g.getByLabel(`Quantidade de ${nome}`).fill('2');
+  await g.getByLabel(/Para onde/).fill('Viveiro Teste');
+  await g.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(g.getByTestId('situacao-pedido-almox')).toHaveText('Esperando aprovação');
+  const rota = new URL(g.url()).pathname;
+  await expect.poll(async () => (await lerDoServidor('almox_pedido')).filter((p) => JSON.stringify(p.itens).includes(nome)).length, { timeout: 20_000 }).toBe(1);
+
+  await g.goto('/almoxarifado/pessoas');
+  const linha = g.getByTestId('pessoa-almox').filter({ hasText: 'viveirista@teste.local' });
+  const autorizar = linha.getByRole('button', { name: /Autorizar pedido/ });
+  await autorizar.click();
+  await expect(autorizar).toHaveAttribute('aria-pressed', 'true');
+
+  const v = await (await browser.newContext()).newPage();
+  await entrarComoViveirista(v);
+  await v.goto(rota);
+  await expect(v.getByTestId('situacao-pedido-almox')).toHaveText('Esperando aprovação');
+  await v.getByRole('button', { name: /^Aprovar/ }).click();
+  await expect(v.getByTestId('situacao-pedido-almox')).toContainText('Aprovado');
+  // autorizar não dá o estoque: não entrega nem cadastra
+  await expect(v.getByRole('button', { name: /Entreg/ })).toHaveCount(0);
+
+  await autorizar.click();
+  await expect(autorizar).toHaveAttribute('aria-pressed', 'false');
 });

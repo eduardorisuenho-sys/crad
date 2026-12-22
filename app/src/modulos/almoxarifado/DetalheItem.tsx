@@ -269,6 +269,7 @@ export function DetalheItem() {
         </form>
       )}
 
+      {papel.veTudo && (
       <section className="cartao">
         <h2>Linha do tempo</h2>
         {!online && <p className="dica">Sem internet: o que você registrar aqui vai para o servidor quando o sinal voltar.</p>}
@@ -312,6 +313,7 @@ export function DetalheItem() {
           {!linha.length && <li className="dica">Nada registrado ainda.</li>}
         </ol>
       </section>
+      )}
     </Tela>
   );
 }

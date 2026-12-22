@@ -872,17 +872,26 @@ var FUNCIONALIDADES = [
   { chave: "especies", grupo: "Esp\xE9cies", rotulo: "Editar e importar esp\xE9cies", padrao: ["gestor"], escrita: ["especie", "sinonimo", "nome_popular", "especie_ocorrencia", "especie_municipio", "especie_confusao", "especie_foto", "pergunta", "opcao", "especie_opcao"] },
   { chave: "relatorios", grupo: "Relat\xF3rios", rotulo: "Ver relat\xF3rios e baixar planilhas", padrao: ["gestor"] },
   { chave: "dados_pessoais", grupo: "Relat\xF3rios", rotulo: "Ver CPF e telefone (LGPD)", padrao: ["gestor"], fixa: true },
+  { chave: "almox_pedir", grupo: "Almoxarifado", rotulo: "Pedir material ao almoxarifado (v\xEA s\xF3 os pr\xF3prios pedidos)", padrao: ["almoxarife", "pede_almox"], escrita: ["almox_pedido"] },
+  { chave: "almox_cadastrar", grupo: "Almoxarifado", rotulo: "Cadastrar itens, entradas e sa\xEDdas do almoxarifado", padrao: ["almoxarife"], escrita: ["almox_item", "almox_mov", "almox_edicao"] },
+  { chave: "almox_entregar", grupo: "Almoxarifado", rotulo: "Entregar o material dos pedidos aprovados", padrao: ["almoxarife"] },
+  { chave: "almox_ver_tudo", grupo: "Almoxarifado", rotulo: "Ver todo o almoxarifado e os relat\xF3rios (s\xF3 olhar)", padrao: ["gestor", "almoxarife"] },
+  { chave: "almox_aprovar", grupo: "Almoxarifado", rotulo: "Autorizar pedidos de material (dado por pessoa, em Pessoas do almoxarifado)", padrao: [], soAdministrador: true },
+  { chave: "almox_acesso", grupo: "Almoxarifado", rotulo: "Dar acesso ao almoxarifado e ligar a IA", padrao: [], soAdministrador: true },
   { chave: "viveiros", grupo: "Gest\xE3o", rotulo: "Cadastrar viveiros e munic\xEDpios", padrao: ["gestor"], escrita: ["viveiro", "municipio"] },
   { chave: "equipe", grupo: "Gest\xE3o", rotulo: "Cadastrar equipe e aprovar acessos", padrao: ["gestor"], escrita: ["usuario_viveiro", "pedido_acesso"] },
   { chave: "parametros", grupo: "Gest\xE3o", rotulo: "Ajustar par\xE2metros e metas", padrao: ["gestor"], escrita: ["parametro", "meta", "programa"] },
   { chave: "lixeira", grupo: "Gest\xE3o", rotulo: "Excluir cadastros e apagar de vez (lixeira)", padrao: [], soAdministrador: true },
   { chave: "permissoes", grupo: "Gest\xE3o", rotulo: "Mudar esta tabela de permiss\xF5es", padrao: [], soAdministrador: true }
 ];
-var ORDEM = ["coletor", "viveirista", "gestor", "solicitante"];
+var PERFIS_ALMOX = ["almoxarife", "pede_almox"];
+var ORDEM = ["coletor", "viveirista", "gestor", "solicitante", "almoxarife", "pede_almox"];
 var ordenar = (ps) => ORDEM.filter((p) => new Set(ps).has(p));
 var POR_CHAVE = new Map(FUNCIONALIDADES.map((f) => [f.chave, f]));
 function celulaEditavel(f, perfil) {
   if (f.fixa || f.soAdministrador) return false;
+  if (f.grupo === "Almoxarifado") return PERFIS_ALMOX.includes(perfil) || perfil === "gestor" && f.chave === "almox_ver_tudo";
+  if (PERFIS_ALMOX.includes(perfil)) return false;
   if (perfil === "solicitante") return !!f.solicitantePode;
   return true;
 }
@@ -927,10 +936,13 @@ function perfisComPermissao(m, chave) {
 function temPermissao(ctx, chave, viveiroId) {
   var _a;
   if (ctx.gestorGeral) return true;
+  if (ctx.almoxAutoriza && (chave === "almox_aprovar" || chave === "almox_ver_tudo")) return true;
   const f = POR_CHAVE.get(chave);
   if (!f || f.soAdministrador) return false;
   const permitidos = new Set(perfisComPermissao(ctx.permissoes, chave));
   if (ctx.solicitante && permitidos.has("solicitante")) return true;
+  if ((ctx.almox === "almoxarife" || ctx.almox === "pede_almox") && permitidos.has(ctx.almox)) return true;
+  if (f.grupo === "Almoxarifado") viveiroId = void 0;
   const listas = typeof viveiroId === "string" && viveiroId ? [(_a = ctx.perfisPorViveiro[viveiroId]) != null ? _a : []] : Object.values(ctx.perfisPorViveiro);
   return listas.some((ps) => ps.some((p) => permitidos.has(p)));
 }
@@ -963,6 +975,8 @@ function perfisDaColecao(ctx, col, reg) {
   if (!ehColecaoAlmox(col.nome)) {
     s.delete("almoxarife");
     s.delete("pede_almox");
+  } else {
+    if (ctx.almoxAutoriza) s.add("gestor");
   }
   return s;
 }
@@ -2074,14 +2088,14 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     const sit = String((_c = depois.situacao) != null ? _c : "");
     const novo = !antes || mudou2(antes, depois, "situacao");
     if (!novo) return null;
-    if (sit === "enviado" && !meu && ctx.gestorGeral) return { titulo: "Novo pedido ao almoxarifado", texto: `${String((_d = depois.solicitante_nome) != null ? _d : "Algu\xE9m")} pediu material (${codigo}) para ${String((_e = depois.destino) != null ? _e : "")}. Aprove ou recuse.`, rota, tipo: "atencao" };
+    if (sit === "enviado" && !meu && temPermissao(ctx, "almox_aprovar")) return { titulo: "Novo pedido ao almoxarifado", texto: `${String((_d = depois.solicitante_nome) != null ? _d : "Algu\xE9m")} pediu material (${codigo}) para ${String((_e = depois.destino) != null ? _e : "")}. Aprove ou recuse.`, rota, tipo: "atencao" };
     if (sit === "aprovado" || sit === "aprovado_parcial") {
       if (meu) return { titulo: "Seu pedido ao almoxarifado foi aprovado", texto: `Pedido ${codigo}${sit === "aprovado_parcial" ? " (aprovado em parte)" : ""}: o almoxarifado vai separar o material.`, rota, tipo: "bom" };
       if (ctx.almox === "almoxarife") return { titulo: "Pedido aprovado: separe o material", texto: `Pedido ${codigo} de ${String((_f = depois.solicitante_nome) != null ? _f : "")}, para ${String((_g = depois.destino) != null ? _g : "")}.`, rota, tipo: "bom" };
     }
     if (meu && sit === "recusado") return { titulo: "Seu pedido ao almoxarifado foi recusado", texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota, tipo: "atencao" };
     if (meu && sit === "entregue") return { titulo: "Material entregue", texto: `O pedido ${codigo} foi entregue.`, rota, tipo: "bom" };
-    if (!meu && sit === "cancelado" && (ctx.gestorGeral || ctx.almox === "almoxarife")) return { titulo: "Pedido ao almoxarifado cancelado", texto: `${String((_h = depois.solicitante_nome) != null ? _h : "Quem pediu")} cancelou o pedido ${codigo}.`, rota, tipo: "atencao" };
+    if (!meu && sit === "cancelado" && (temPermissao(ctx, "almox_aprovar") || ctx.almox === "almoxarife")) return { titulo: "Pedido ao almoxarifado cancelado", texto: `${String((_h = depois.solicitante_nome) != null ? _h : "Quem pediu")} cancelou o pedido ${codigo}.`, rota, tipo: "atencao" };
     return null;
   }
   if (colecao2 === "plantio" && !antes && temPermissao(ctx, "vistoria", depois.viveiro_id)) {
@@ -2323,6 +2337,7 @@ function contextoDe(app, auth) {
     gestorGeral: !!auth.getBool("gestor_geral"),
     solicitante: !!auth.getBool("solicitante"),
     almox: perfilAlmoxDe(auth.getString("almox")),
+    almoxAutoriza: !!auth.getBool("almox_autoriza"),
     perfisPorViveiro,
     permissoes: matrizDe(todos(app, "parametro"))
   };
@@ -3578,7 +3593,7 @@ var NOME_PERFIL = {
   viveirista: "Viveirista",
   gestor: "Gestor"
 };
-function textoPerfil(app, usuarioId, gestorGeral, solicitante, almox = "") {
+function textoPerfil(app, usuarioId, gestorGeral, solicitante, almox = "", autoriza = false) {
   var _a, _b;
   const nomeViveiro2 = (id) => {
     const v = buscar(app, "viveiro", id);
@@ -3593,6 +3608,7 @@ function textoPerfil(app, usuarioId, gestorGeral, solicitante, almox = "") {
   if (solicitante) partes.push("Solicitante");
   if (almox === "almoxarife") partes.push("Almoxarife");
   if (almox === "pede_almox") partes.push("Pede ao almoxarifado");
+  if (autoriza) partes.push("Autoriza pedidos do almoxarifado");
   if (gestorGeral) partes.push("Administrador");
   return partes.length ? partes.join(" \xB7 ") : "Sem perfil";
 }
@@ -3604,7 +3620,7 @@ function atualizarPerfil(app, usuarioId) {
   } catch (e) {
     return;
   }
-  const texto = textoPerfil(app, usuarioId, u.getBool("gestor_geral"), u.getBool("solicitante"), u.getString("almox"));
+  const texto = textoPerfil(app, usuarioId, u.getBool("gestor_geral"), u.getBool("solicitante"), u.getString("almox"), u.getBool("almox_autoriza"));
   if (u.getString("perfil") === texto) return;
   u.set("perfil", texto);
   app.unsafeWithoutHooks().save(u);
@@ -4586,31 +4602,53 @@ function gravarConfig(app, chave, valor, numero = 0) {
   r2.set("numero", numero);
   app.save(r2);
 }
+var pessoaAlmox = (u, perfis) => ({
+  usuario_id: u.id,
+  nome: u.getString("name"),
+  email: u.getString("email"),
+  perfis,
+  almox: perfilAlmoxDe(u.getString("almox")),
+  autoriza: !!u.getBool("almox_autoriza")
+});
 function almoxPessoas(app, auth) {
+  var _a, _b;
   soAdministrador(app, auth);
-  const lista = app.findRecordsByFilter("users", "almox != ''", "name", 0, 0);
-  return { pessoas: lista.map((u) => ({ usuario_id: u.id, nome: u.getString("name"), email: u.getString("email"), almox: perfilAlmoxDe(u.getString("almox")) })) };
+  const nomes = new Map(app.findRecordsByFilter("viveiro", "id != ''", "", 0, 0).map((v) => [v.id, v.getString("nome")]));
+  const perfis = /* @__PURE__ */ new Map();
+  for (const v of app.findRecordsByFilter("usuario_viveiro", "excluido = false && (perfil = 'viveirista' || perfil = 'coletor')", "", 0, 0)) {
+    const u = v.getString("usuario_id");
+    const rotulo = `${NOME_PERFIL[v.getString("perfil")]} \xB7 ${(_a = nomes.get(v.getString("viveiro_id"))) != null ? _a : "viveiro"}`;
+    const lista = (_b = perfis.get(u)) != null ? _b : perfis.set(u, []).get(u);
+    if (!lista.includes(rotulo)) lista.push(rotulo);
+  }
+  const usuarios = app.findRecordsByFilter("users", "id != ''", "name", 0, 0).filter((u) => perfis.has(u.id) || !!perfilAlmoxDe(u.getString("almox")) || u.getBool("almox_autoriza"));
+  return { pessoas: usuarios.filter((u) => !u.getBool("gestor_geral")).map((u) => {
+    var _a2;
+    return pessoaAlmox(u, ((_a2 = perfis.get(u.id)) != null ? _a2 : []).sort());
+  }) };
 }
 function almoxDefinirPessoa(app, auth, corpo) {
   var _a;
   const ctx = soAdministrador(app, auth);
-  const almox = corpo.almox ? perfilAlmoxDe(corpo.almox) : "";
-  if (corpo.almox && !almox) throw new Error("Perfil inv\xE1lido.");
+  if (corpo.almox && !perfilAlmoxDe(corpo.almox)) throw new Error("Perfil inv\xE1lido.");
   const email = String((_a = corpo.email) != null ? _a : "").trim().toLowerCase();
   const u = corpo.usuario_id ? buscar(app, "users", String(corpo.usuario_id)) : email ? usuarioPorEmail(app, email) : null;
   if (!u) throw new Error("N\xE3o h\xE1 conta com este e-mail. A pessoa precisa criar a conta no app primeiro (ou ser cadastrada em Equipe).");
-  const antes = u.getString("almox");
-  u.set("almox", almox);
+  const antes = { almox: u.getString("almox"), autoriza: !!u.getBool("almox_autoriza") };
+  const depois = { almox: corpo.almox === void 0 ? antes.almox : perfilAlmoxDe(corpo.almox), autoriza: corpo.autoriza === void 0 ? antes.autoriza : corpo.autoriza === true };
+  u.set("almox", depois.almox);
+  u.set("almox_autoriza", depois.autoriza);
   app.save(u);
-  auditar(app, { colecao: "users", registro_id: u.id, acao: "perfil_almoxarifado", antes: { almox: antes }, depois: { almox }, usuario_id: ctx.id });
+  auditar(app, { colecao: "users", registro_id: u.id, acao: "perfil_almoxarifado", antes, depois, usuario_id: ctx.id });
   try {
     atualizarPerfil(app, u.id);
   } catch (e) {
   }
-  return { usuario_id: u.id, nome: u.getString("name"), email: u.getString("email"), almox };
+  return pessoaAlmox(u, []);
 }
 var LIMITE_IA_PADRAO = 200;
 var MODELO_IA_PADRAO = "gemini-flash-latest";
+var MODELO_IA_RAPIDO = "gemini-3.5-flash-lite";
 var baseGemini = () => {
   var _a;
   return (((_a = $os == null ? void 0 : $os.getenv) == null ? void 0 : _a.call($os, "CRADS_GEMINI_URL")) || "https://generativelanguage.googleapis.com").replace(/\/$/, "");
@@ -4654,25 +4692,65 @@ function almoxIaDefinir(app, auth, corpo) {
 }
 var PROMPT_IA = `Voc\xEA ajuda o almoxarifado de um \xF3rg\xE3o ambiental brasileiro (viveiros de mudas nativas).
 Identifique o objeto principal da foto com precis\xE3o e detalhe: tipo, material, marca/modelo e medidas quando vis\xEDveis na embalagem.
+Pode ser qualquer objeto, tamb\xE9m os comuns do dia a dia (ex.: isqueiro, caneta, balde, pilha, vassoura). Ignore o ch\xE3o, a mesa e a m\xE3o de quem segura.
 Responda s\xF3 em JSON, em portugu\xEAs do Brasil, com:
 - nome: nome curto e claro do item, com a medida se houver (ex.: "Substrato para mudas 25 kg", "Luva de raspa cano curto")
 - descricao: 1 a 3 frases com detalhes \xFAteis (material, cor, marca, uso)
 - categoria: uma de ${CATEGORIAS_ALMOX.join(", ")}
 - unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, gal\xE3o, frasco, jogo
 - certeza: alta, media ou baixa
-Se n\xE3o der para identificar, use nome vazio e certeza baixa. N\xE3o invente marca nem medida que n\xE3o aparecem.`;
-function chamarGemini(chave, modelo, imagem, tipo) {
-  return pedirGemini(chave, modelo, [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }], 15);
-}
-function pedirGemini(chave, modelo, parts, timeout) {
+Na d\xFAvida, d\xEA o nome comum do objeto com certeza baixa. S\xF3 use nome vazio se a foto estiver ileg\xEDvel ou sem objeto. N\xE3o invente marca nem medida que n\xE3o aparecem.`;
+function pedirGemini(chave, modelo, parts, timeout, pensarPouco = true) {
+  const generationConfig = { responseMimeType: "application/json", temperature: 0.2 };
+  if (pensarPouco) generationConfig.thinkingConfig = { thinkingLevel: "low" };
   const r2 = $http.send({
     url: `${baseGemini()}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": chave },
-    body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }),
+    body: JSON.stringify({ contents: [{ parts }], generationConfig }),
     timeout
   });
   return { status: r2.statusCode, json: r2.json };
+}
+var PRAZO_IA_S = 45;
+function perguntarIA(app, chave, parts, ordem, boa = () => true) {
+  var _a, _b;
+  const fim = Date.now() + PRAZO_IA_S * 1e3;
+  const doAdmin = lerConfig(app, "gemini_modelo").valor;
+  const fila = [...new Set([doAdmin, ...ordem === "rapido" ? [MODELO_IA_RAPIDO, MODELO_IA_PADRAO] : [MODELO_IA_PADRAO, MODELO_IA_RAPIDO]].filter(Boolean))];
+  let reserva = null;
+  let falha = { motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };
+  let procurou = false;
+  for (let k = 0; k < fila.length; k++) {
+    const modelo = fila[k];
+    const resta = Math.floor((fim - Date.now()) / 1e3);
+    if (resta < 4) break;
+    try {
+      const prazo = Math.min(resta, 20);
+      let r2 = pedirGemini(chave, modelo, parts, prazo);
+      if (r2.status === 400 && /thinking/i.test(JSON.stringify((_a = r2.json) != null ? _a : ""))) r2 = pedirGemini(chave, modelo, parts, prazo, false);
+      if (r2.status === 200) {
+        const d2 = JSON.parse(textoGemini(r2.json));
+        if (boa(d2)) return { ok: true, d: d2, modelo };
+        reserva = reserva != null ? reserva : { d: d2, modelo };
+        continue;
+      }
+      console.log(`IA do almoxarifado: ${modelo} respondeu ${r2.status}`);
+      if (r2.status === 401 || r2.status === 403 || r2.status === 400 && /api.?key/i.test(JSON.stringify((_b = r2.json) != null ? _b : ""))) {
+        return { ok: false, motivo: "chave", mensagem: "A chave da IA n\xE3o foi aceita pelo Google. Pe\xE7a ao administrador para conferir." };
+      }
+      if (r2.status === 429) falha = { motivo: "limite", mensagem: "O Google limitou o uso gr\xE1tis agora. Tente daqui a pouco." };
+      if (r2.status === 404 && !procurou) {
+        procurou = true;
+        const outro = modeloDisponivel(chave);
+        if (outro && !fila.includes(outro)) fila.push(outro);
+        if (modelo === doAdmin) gravarConfig(app, "gemini_modelo", "");
+      }
+    } catch (err) {
+      console.log(`IA do almoxarifado: ${modelo}: ${String(err)}`);
+    }
+  }
+  return reserva ? __spreadValues({ ok: true }, reserva) : __spreadValues({ ok: false }, falha);
 }
 var textoGemini = (json) => {
   var _a, _b, _c, _d, _e;
@@ -4692,7 +4770,7 @@ Lista:
 `;
 function almoxClassificar(app, auth, corpo) {
   const ctx = contextoDe(app, auth);
-  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife cadastra itens.");
+  if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife cadastra itens.");
   const nomes = (Array.isArray(corpo.nomes) ? corpo.nomes : []).map((n2) => String(n2 != null ? n2 : "").trim().slice(0, 120)).filter(Boolean).slice(0, 60);
   if (!nomes.length) return { ok: false, motivo: "vazio", itens: [] };
   const chave = lerConfig(app, "gemini_chave").valor;
@@ -4701,20 +4779,11 @@ function almoxClassificar(app, auth, corpo) {
   const usos = usoIaHoje(app);
   if (usos >= limite) return { ok: false, motivo: "limite", mensagem: "O limite da IA de hoje acabou.", itens: [] };
   gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
-  let modelo = lerConfig(app, "gemini_modelo").valor || MODELO_IA_PADRAO;
   const parts = [{ text: PROMPT_LISTA + nomes.map((n2, i) => `${i + 1}. ${n2}`).join("\n") }];
+  const r2 = perguntarIA(app, chave, parts, "rapido");
+  if (!r2.ok) return __spreadProps(__spreadValues({}, r2), { itens: [] });
   try {
-    let r2 = pedirGemini(chave, modelo, parts, 25);
-    if (r2.status === 404) {
-      const outro = modeloDisponivel(chave);
-      if (outro && outro !== modelo) {
-        modelo = outro;
-        gravarConfig(app, "gemini_modelo", modelo);
-        r2 = pedirGemini(chave, modelo, parts, 25);
-      }
-    }
-    if (r2.status !== 200) return { ok: false, motivo: r2.status === 429 ? "limite" : "erro", mensagem: "A IA n\xE3o respondeu agora.", itens: [] };
-    const d2 = JSON.parse(textoGemini(r2.json));
+    const d2 = r2.d;
     const lista = Array.isArray(d2) ? d2 : Array.isArray(d2 == null ? void 0 : d2.itens) ? d2.itens : [];
     return {
       ok: true,
@@ -4744,9 +4813,9 @@ function modeloDisponivel(chave) {
   return (_d = (_c = flash.find((m) => m.includes("lite"))) != null ? _c : flash[0]) != null ? _d : "";
 }
 function almoxIdentificar(app, auth, corpo) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+  var _a, _b, _c, _d;
   const ctx = contextoDe(app, auth);
-  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife cadastra itens.");
+  if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife cadastra itens.");
   const chave = lerConfig(app, "gemini_chave").valor;
   if (!chave) return { ok: false, motivo: "sem_chave", mensagem: "A identifica\xE7\xE3o pela IA ainda n\xE3o foi ligada pelo administrador." };
   const limite = lerConfig(app, "ia_limite_dia").numero || LIMITE_IA_PADRAO;
@@ -4756,29 +4825,18 @@ function almoxIdentificar(app, auth, corpo) {
   const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : "image/jpeg";
   if (imagem.length < 100 || imagem.length > 6e6) return { ok: false, motivo: "foto", mensagem: "A foto n\xE3o chegou inteira. Tire de novo." };
   gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
-  let modelo = lerConfig(app, "gemini_modelo").valor || MODELO_IA_PADRAO;
+  const parts = [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }];
+  const r2 = perguntarIA(app, chave, parts, "rapido", (d2) => {
+    var _a2;
+    return !!String((_a2 = d2 == null ? void 0 : d2.nome) != null ? _a2 : "").trim() && (d2 == null ? void 0 : d2.certeza) !== "baixa";
+  });
+  if (!r2.ok) return r2;
   try {
-    let r2 = chamarGemini(chave, modelo, imagem, tipo);
-    if (r2.status === 404) {
-      const outro = modeloDisponivel(chave);
-      if (outro && outro !== modelo) {
-        modelo = outro;
-        gravarConfig(app, "gemini_modelo", modelo);
-        r2 = chamarGemini(chave, modelo, imagem, tipo);
-      }
-    }
-    if (r2.status === 429) return { ok: false, motivo: "limite", mensagem: "O Google limitou o uso gr\xE1tis agora. Tente daqui a pouco." };
-    if (r2.status === 400 || r2.status === 401 || r2.status === 403) return { ok: false, motivo: "chave", mensagem: "A chave da IA n\xE3o foi aceita pelo Google. Pe\xE7a ao administrador para conferir." };
-    if (r2.status !== 200) return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };
-    const texto = String((_g = (_f = (_e = (_d = (_c = (_b = r2.json) == null ? void 0 : _b.candidates) == null ? void 0 : _c[0]) == null ? void 0 : _d.content) == null ? void 0 : _e.parts) == null ? void 0 : _f.map((p) => {
-      var _a2;
-      return (_a2 = p.text) != null ? _a2 : "";
-    }).join("")) != null ? _g : "");
-    const d2 = JSON.parse(texto.replace(/^```(json)?|```$/g, "").trim());
+    const { d: d2, modelo } = r2;
     const categoria = CATEGORIAS_ALMOX.includes(String(d2.categoria)) ? String(d2.categoria) : "outro";
-    const nome = String((_h = d2.nome) != null ? _h : "").trim().slice(0, 120);
+    const nome = String((_b = d2.nome) != null ? _b : "").trim().slice(0, 120);
     if (!nome) return { ok: false, motivo: "foto", mensagem: "A IA n\xE3o reconheceu o item nesta foto." };
-    return { ok: true, modelo, nome, descricao: String((_i = d2.descricao) != null ? _i : "").trim().slice(0, 600), categoria, unidade: String((_j = d2.unidade) != null ? _j : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" };
+    return { ok: true, modelo, nome, descricao: String((_c = d2.descricao) != null ? _c : "").trim().slice(0, 600), categoria, unidade: String((_d = d2.unidade) != null ? _d : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" };
   } catch (err) {
     console.log("IA do almoxarifado: " + String(err));
     return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };
@@ -4792,7 +4850,7 @@ N\xE3o invente: s\xF3 ponha um item se ele aparece na foto. Itens cadastrados:
 function almoxContar(app, auth, corpo) {
   var _a, _b;
   const ctx = contextoDe(app, auth);
-  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife registra sa\xEDdas.");
+  if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife registra sa\xEDdas.");
   const chave = lerConfig(app, "gemini_chave").valor;
   if (!chave) return { ok: false, motivo: "sem_chave", mensagem: "A identifica\xE7\xE3o pela IA ainda n\xE3o foi ligada pelo administrador.", itens: [], nao_cadastrados: [] };
   const limite = lerConfig(app, "ia_limite_dia").numero || LIMITE_IA_PADRAO;
@@ -4801,25 +4859,15 @@ function almoxContar(app, auth, corpo) {
   const imagem = String((_a = corpo.imagem) != null ? _a : "").replace(/^data:[^,]+,/, "");
   const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : "image/jpeg";
   if (imagem.length < 100 || imagem.length > 6e6) return { ok: false, motivo: "foto", mensagem: "A foto n\xE3o chegou inteira. Tire de novo.", itens: [], nao_cadastrados: [] };
-  const cadastrados = app.findRecordsByFilter("almox_item", "excluido = false", "nome", 400, 0).filter((r2) => r2.get("ativo") !== false);
+  const cadastrados = app.findRecordsByFilter("almox_item", "excluido = false", "nome", 400, 0).filter((r3) => r3.get("ativo") !== false);
   if (!cadastrados.length) return { ok: false, motivo: "vazio", mensagem: "Ainda n\xE3o h\xE1 itens cadastrados.", itens: [], nao_cadastrados: [] };
-  const lista = cadastrados.map((r2, k) => `${k + 1}. ${r2.getString("nome")} (${r2.getString("unidade") || "unidade"})${r2.getString("descricao") ? " \u2014 " + r2.getString("descricao").slice(0, 80) : ""}`).join("\n");
+  const lista = cadastrados.map((r3, k) => `${k + 1}. ${r3.getString("nome")} (${r3.getString("unidade") || "unidade"})${r3.getString("descricao") ? " \u2014 " + r3.getString("descricao").slice(0, 80) : ""}`).join("\n");
   gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
-  let modelo = lerConfig(app, "gemini_modelo").valor || MODELO_IA_PADRAO;
   const parts = [{ text: PROMPT_CONTAR + lista }, { inline_data: { mime_type: tipo, data: imagem } }];
+  const r2 = perguntarIA(app, chave, parts, "preciso");
+  if (!r2.ok) return __spreadProps(__spreadValues({}, r2), { itens: [], nao_cadastrados: [] });
   try {
-    let r2 = pedirGemini(chave, modelo, parts, 25);
-    if (r2.status === 404) {
-      const outro = modeloDisponivel(chave);
-      if (outro && outro !== modelo) {
-        modelo = outro;
-        gravarConfig(app, "gemini_modelo", modelo);
-        r2 = pedirGemini(chave, modelo, parts, 25);
-      }
-    }
-    if (r2.status === 429) return { ok: false, motivo: "limite", mensagem: "O Google limitou o uso gr\xE1tis agora. Tente daqui a pouco.", itens: [], nao_cadastrados: [] };
-    if (r2.status !== 200) return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora.", itens: [], nao_cadastrados: [] };
-    const d2 = JSON.parse(textoGemini(r2.json));
+    const d2 = r2.d;
     const somados = /* @__PURE__ */ new Map();
     for (const x of Array.isArray(d2 == null ? void 0 : d2.itens) ? d2.itens : []) {
       const rec = cadastrados[Math.round(Number(x == null ? void 0 : x.n)) - 1];
@@ -4880,7 +4928,7 @@ function imagensOpenverse(termo) {
 }
 function almoxImagens(app, auth, q, en = "") {
   const ctx = contextoDe(app, auth);
-  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife cadastra itens.");
+  if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife cadastra itens.");
   const pt = String(q != null ? q : "").trim().slice(0, 80);
   const ing = String(en != null ? en : "").trim().slice(0, 80);
   if (!pt && !ing) return { imagens: [] };
@@ -4906,7 +4954,8 @@ function lerPedidoAlmox(tx, id) {
   return paraObjeto(colecao("almox_pedido"), rec);
 }
 function almoxAnalisar(app, auth, id, corpo) {
-  const ctx = soAdministrador(app, auth);
+  const ctx = contextoDe(app, auth);
+  if (!temPermissao(ctx, "almox_aprovar")) throw new Error("Voc\xEA n\xE3o tem acesso para autorizar pedidos de material.");
   let resultado2 = null;
   app.runInTransaction((tx) => {
     var _a, _b, _c, _d;
@@ -4936,7 +4985,7 @@ function almoxAnalisar(app, auth, id, corpo) {
 function almoxEntregar(app, auth, id, corpo) {
   var _a;
   const ctx = contextoDe(app, auth);
-  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife registra a entrega.");
+  if (!temPermissao(ctx, "almox_entregar")) throw new Error("S\xF3 o almoxarife registra a entrega.");
   const recebedor = String((_a = corpo.recebedor) != null ? _a : "").trim();
   if (!recebedor) throw new Error("Escreva quem recebeu o material.");
   let resultado2 = null;
