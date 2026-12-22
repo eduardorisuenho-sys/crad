@@ -525,6 +525,15 @@ routerAdd("POST", "/api/crads/almox/identificar", (e) => {
   }
 }, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
 
+routerAdd("POST", "/api/crads/almox/contar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxContar($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
 routerAdd("POST", "/api/crads/almox/classificar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {

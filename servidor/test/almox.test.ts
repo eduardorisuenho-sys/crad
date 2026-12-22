@@ -40,6 +40,11 @@ function subirFalso(): Promise<void> {
         const lista = [{ nome: 'Pá de bico', descricao: 'Ferramenta para cavar.', categoria: 'ferramenta', unidade: 'unidade', busca: 'garden shovel' }, { nome: 'Luva de raspa', descricao: 'Proteção das mãos.', categoria: 'epi', unidade: 'par', busca: 'leather work gloves' }];
         return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(lista) }] } }] }));
       }
+      if (req.url?.includes(':generateContent') && corpo.includes('vão SAIR')) {
+        const n = /(\d+)\. Luva de raspa/.exec(corpo)?.[1];
+        const r = { itens: [{ n: Number(n), quantidade: 3, certeza: 'alta' }, { n: 999, quantidade: 2 }], nao_cadastrados: ['Carrinho de mão'] };
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] }));
+      }
       if (req.url?.startsWith('/w/api.php')) {
         const termo = decodeURIComponent(/gsrsearch=([^&]*)/.exec(req.url)?.[1] ?? '');
         if (!termo.startsWith('garden shovel')) return res.end('{}');
@@ -177,6 +182,10 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     // estoque zerado: outra saída é recusada (dois aparelhos sem internet)
     const recusa = await enviar(almox.token, [op({ colecao: 'almox_mov', tipo: 'criar', dados: { item_id: item, tipo: 'saida', quantidade: 1, destino: 'X' } })]);
     expect(recusa.dados.resultados[0]).toMatchObject({ status: 'rejeitada', motivo: expect.stringMatching(/o almoxarifado tem 0 pares/) });
+    // saída pela foto: a IA reconhece o item cadastrado e conta; o que não existe na lista vem à parte
+    const contado = await chamar(s, almox.token, 'POST', '/api/crads/almox/contar', { imagem: 'A'.repeat(500) });
+    expect(contado.dados).toMatchObject({ ok: true, itens: [{ item_id: item, nome: 'Luva de raspa', unidade: 'par', quantidade: 3, certeza: 'alta' }], nao_cadastrados: ['Carrinho de mão'] });
+    expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/contar', { imagem: 'A'.repeat(500) })).status).toBe(400);
     // pedido entregue não pode ser cancelado
     expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'alterar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
   });

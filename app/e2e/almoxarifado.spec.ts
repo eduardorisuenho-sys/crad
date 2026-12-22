@@ -143,3 +143,62 @@ test('almoxarifado: planilha Excel vira lista; sem IA, todo item precisa de foto
   await expect(page.getByTestId('lista-tem')).toContainText(`Regador ${sufixo}`);
   await expect.poll(async () => (await lerDoServidor('almox_item')).filter((i) => String(i.nome).endsWith(sufixo) && i.miniatura).length, { timeout: 20_000 }).toBe(2);
 });
+
+test('almoxarifado: saída pela foto; sem a IA o almoxarife escolhe os itens, confere e aprova', async ({ page }) => {
+  test.setTimeout(120_000);
+  const nome = `Tesoura de poda ${Date.now().toString(36)}`;
+  const foto = fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url));
+  await entrarComoGestora(page);
+  await page.goto('/almoxarifado/novo');
+  await page.locator('input[type=file]').first().setInputFiles(foto);
+  await expect(page.getByTestId('aviso-ia')).toBeVisible();
+  await page.getByLabel('Quantidade').fill('5');
+  await page.getByLabel('Nome do item').fill(nome);
+  await page.getByRole('button', { name: 'Salvar item' }).click();
+  await expect(page.getByTestId('saldo-item')).toContainText('5 unidades');
+
+  await page.goto('/almoxarifado');
+  await page.getByTestId('saida-foto').click();
+  await page.locator('input[type=file]').first().setInputFiles(foto);
+  await expect(page.getByTestId('aviso-contar')).toContainText('Escolha os itens abaixo');
+  await page.getByLabel('Pôr outro item').selectOption({ label: `${nome} (tem 5 unidades)` });
+  await page.getByLabel(`Quantidade de ${nome}`).fill('9');
+  await page.getByLabel('Para onde vai').fill('Viveiro Teste');
+  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await expect(page.getByRole('alert')).toContainText('o almoxarifado tem 5 unidades');
+  await page.getByLabel(`Quantidade de ${nome}`).fill('2');
+  await expect(page.getByTestId('total-saida-foto')).toContainText('1 item');
+  await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await expect(page.getByTestId('lista-saiu')).toContainText(nome);
+  await expect(page.getByTestId('lista-saiu')).toContainText('Viveiro Teste');
+});
+
+test('almoxarifado: com a IA, a saída pela foto já vem montada (em azul) e o almoxarife só confere', async ({ page }) => {
+  test.setTimeout(120_000);
+  const nome = `Regador 10 L ${Date.now().toString(36)}`;
+  const foto = fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url));
+  await entrarComoGestora(page);
+  await page.goto('/almoxarifado/novo');
+  await page.locator('input[type=file]').first().setInputFiles(foto);
+  await expect(page.getByTestId('aviso-ia')).toBeVisible();
+  await page.getByLabel('Quantidade').fill('8');
+  await page.getByLabel('Nome do item').fill(nome);
+  await page.getByRole('button', { name: 'Salvar item' }).click();
+  await expect(page.getByTestId('saldo-item')).toContainText('8 unidades');
+  const id = new URL(page.url()).pathname.split('/').pop()!;
+  // a resposta da IA é simulada aqui (o servidor de teste não fala com o Google)
+  await page.route('**/api/crads/almox/contar', (r) => r.fulfill({ json: { ok: true, itens: [{ item_id: id, nome, unidade: 'unidade', quantidade: 3, certeza: 'alta' }], nao_cadastrados: ['Carrinho de mão'] } }));
+  await page.goto('/almoxarifado/saida-foto');
+  await page.locator('input[type=file]').first().setInputFiles(foto);
+  await expect(page.getByTestId('aviso-contar')).toContainText('Confira cada quantidade');
+  await expect(page.getByLabel(`Quantidade de ${nome}`)).toHaveValue('3');
+  await expect(page.getByLabel(`Quantidade de ${nome}`)).toHaveClass(/campo-ia/);
+  await expect(page.getByText('Carrinho de mão')).toBeVisible();
+  await page.getByLabel('Para onde vai').fill('Viveiro Teste');
+  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await expect(page.getByTestId('lista-saiu')).toContainText(nome);
+  await page.goto(`/almoxarifado/itens/${id}`);
+  await expect(page.getByTestId('saldo-item')).toContainText('5 unidades');
+  await expect(page.getByTestId('linha-tempo-item')).toContainText('contada pela IA');
+});

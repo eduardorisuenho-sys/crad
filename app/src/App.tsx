@@ -67,6 +67,7 @@ import { PorLista } from './modulos/almoxarifado/PorLista';
 import { PessoasAlmox } from './modulos/almoxarifado/PessoasAlmox';
 import { ConfigIA } from './modulos/almoxarifado/ConfigIA';
 import { RelatoriosAlmox } from './modulos/almoxarifado/RelatoriosAlmox';
+import { SaidaPelaFoto } from './modulos/almoxarifado/SaidaPelaFoto';
 import { SomDasMensagens } from './componentes/SomDasMensagens';
 
 function Rotas() {
@@ -154,6 +155,7 @@ function Rotas() {
       <Route path="/almoxarifado/pessoas" element={<PessoasAlmox />} />
       <Route path="/almoxarifado/ia" element={<ConfigIA />} />
       <Route path="/almoxarifado/relatorios" element={<RelatoriosAlmox />} />
+      <Route path="/almoxarifado/saida-foto" element={<SaidaPelaFoto />} />
       <Route path="/lixeira" element={<Lixeira />} />
       <Route path="/relatorios" element={<PainelRelatorios />} />
       <Route path="/relatorios/rastreio" element={<RastreioInterno />} />

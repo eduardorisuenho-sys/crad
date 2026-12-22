@@ -871,6 +871,8 @@ Botão **Almoxarifado** na tela inicial (a Ajuda continua como está). Serve par
 
 **Todo item tem foto:** a tirada/anexada pela pessoa ou a ilustrativa escolhida. Sem foto, o app não salva.
 
+**Saída pela foto:** o almoxarife junta o que vai sair e tira uma foto de tudo. A IA reconhece os itens **já cadastrados** e conta cada um; o app monta a lista (quantidades em azul) e mostra à parte o que está na foto sem cadastro. O almoxarife confere, corrige, põe outros itens se faltar, diz o destino e toca em **Aprovar a saída**: só então sai do estoque (uma saída por item, com código, data, hora e quem aprovou). A IA erra ao contar muitos objetos iguais (ex.: 200 tubetes), por isso a conferência é obrigatória. Sem IA ou sem internet, escolhe os itens na lista.
+
 **Estoque sempre bate com o histórico:** a quantidade só muda por **entrada**, **saída** (com destino) ou **acerto** (com motivo). O saldo nunca fica negativo (o servidor recusa, mesmo com dois celulares sem internet). "Desfazer" não apaga: registra um acerto ligado ao lançamento. Editar o item guarda o que era, o que ficou, quem e quando.
 
 **Abas:** *Tem*, *Comprar* (abaixo do mínimo, com quanto comprar), *Saiu* (para onde, quem recebeu, quando) e *Pedidos*, todas com **Total**. Avisos com som e vibração: pedido novo (administrador), aprovado (quem pediu e almoxarife), recusado e entregue (quem pediu), cancelado.

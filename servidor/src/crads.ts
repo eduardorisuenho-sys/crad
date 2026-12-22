@@ -3010,6 +3010,59 @@ export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: str
   }
 }
 
+const PROMPT_CONTAR = `Você ajuda o almoxarifado de um órgão ambiental brasileiro. A foto mostra itens que vão SAIR do almoxarifado.
+Compare com a lista de itens cadastrados abaixo e diga quais aparecem na foto e quantos de cada um (conte com cuidado; embalagens fechadas contam como 1 na unidade do item).
+Responda só em JSON: {"itens":[{"n": número do item na lista, "quantidade": número, "certeza": "alta"|"media"|"baixa"}], "nao_cadastrados": ["nome curto de objetos da foto que não estão na lista"]}
+Não invente: só ponha um item se ele aparece na foto. Itens cadastrados:
+`;
+
+/** POST /api/crads/almox/contar — saída pela foto: a IA reconhece quais itens cadastrados estão na foto e conta cada um. O almoxarife confere e aprova. */
+export function almoxContar(app: App, auth: RecordPB, corpo: { imagem?: string; tipo?: string }) {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife registra saídas.');
+  const chave = lerConfig(app, 'gemini_chave').valor;
+  if (!chave) return { ok: false, motivo: 'sem_chave', mensagem: 'A identificação pela IA ainda não foi ligada pelo administrador.', itens: [], nao_cadastrados: [] };
+  const limite = lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO;
+  const usos = usoIaHoje(app);
+  if (usos >= limite) return { ok: false, motivo: 'limite', mensagem: 'O limite da IA de hoje acabou.', itens: [], nao_cadastrados: [] };
+  const imagem = String(corpo.imagem ?? '').replace(/^data:[^,]+,/, '');
+  const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : 'image/jpeg';
+  if (imagem.length < 100 || imagem.length > 6_000_000) return { ok: false, motivo: 'foto', mensagem: 'A foto não chegou inteira. Tire de novo.', itens: [], nao_cadastrados: [] };
+  const cadastrados = (app.findRecordsByFilter('almox_item', 'excluido = false', 'nome', 400, 0) as RecordPB[]).filter((r) => r.get('ativo') !== false);
+  if (!cadastrados.length) return { ok: false, motivo: 'vazio', mensagem: 'Ainda não há itens cadastrados.', itens: [], nao_cadastrados: [] };
+  const lista = cadastrados.map((r, k) => `${k + 1}. ${r.getString('nome')} (${r.getString('unidade') || 'unidade'})${r.getString('descricao') ? ' — ' + r.getString('descricao').slice(0, 80) : ''}`).join('\n');
+  gravarConfig(app, 'ia_uso', hojeDia(), usos + 1);
+  let modelo = lerConfig(app, 'gemini_modelo').valor || MODELO_IA_PADRAO;
+  const parts = [{ text: PROMPT_CONTAR + lista }, { inline_data: { mime_type: tipo, data: imagem } }];
+  try {
+    let r = pedirGemini(chave, modelo, parts, 25);
+    if (r.status === 404) {
+      const outro = modeloDisponivel(chave);
+      if (outro && outro !== modelo) {
+        modelo = outro;
+        gravarConfig(app, 'gemini_modelo', modelo);
+        r = pedirGemini(chave, modelo, parts, 25);
+      }
+    }
+    if (r.status === 429) return { ok: false, motivo: 'limite', mensagem: 'O Google limitou o uso grátis agora. Tente daqui a pouco.', itens: [], nao_cadastrados: [] };
+    if (r.status !== 200) return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.', itens: [], nao_cadastrados: [] };
+    const d = JSON.parse(textoGemini(r.json));
+    const somados = new Map<string, { item_id: string; nome: string; unidade: string; quantidade: number; certeza: string }>();
+    for (const x of (Array.isArray(d?.itens) ? d.itens : []) as any[]) {
+      const rec = cadastrados[Math.round(Number(x?.n)) - 1];
+      const q = Math.max(0, Math.round(Number(x?.quantidade) * 100) / 100);
+      if (!rec || !(q > 0)) continue;
+      const ant = somados.get(rec.id);
+      somados.set(rec.id, { item_id: rec.id, nome: rec.getString('nome'), unidade: rec.getString('unidade') || 'unidade', quantidade: (ant?.quantidade ?? 0) + q, certeza: ['alta', 'media', 'baixa'].includes(String(x?.certeza)) ? String(x.certeza) : 'media' });
+    }
+    const nao = ((Array.isArray(d?.nao_cadastrados) ? d.nao_cadastrados : []) as unknown[]).map((n) => String(n ?? '').trim().slice(0, 80)).filter(Boolean).slice(0, 10);
+    return { ok: true, itens: [...somados.values()], nao_cadastrados: nao };
+  } catch (err) {
+    console.log('IA (contar saída): ' + String(err));
+    return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.', itens: [], nao_cadastrados: [] };
+  }
+}
+
 const baseOpenverse = () => (($os?.getenv?.('CRADS_OPENVERSE_URL') as string) || 'https://api.openverse.org').replace(/\/$/, '');
 const baseCommons = () => (($os?.getenv?.('CRADS_COMMONS_URL') as string) || 'https://commons.wikimedia.org').replace(/\/$/, '');
 const semTags = (t: unknown) => String(t ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();

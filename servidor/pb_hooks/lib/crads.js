@@ -42,6 +42,7 @@ __export(crads_exports, {
   MANUAIS_INICIAIS: () => MANUAIS_INICIAIS,
   almoxAnalisar: () => almoxAnalisar,
   almoxClassificar: () => almoxClassificar,
+  almoxContar: () => almoxContar,
   almoxDefinirPessoa: () => almoxDefinirPessoa,
   almoxEntregar: () => almoxEntregar,
   almoxIaDefinir: () => almoxIaDefinir,
@@ -4781,6 +4782,57 @@ function almoxIdentificar(app, auth, corpo) {
   } catch (err) {
     console.log("IA do almoxarifado: " + String(err));
     return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };
+  }
+}
+var PROMPT_CONTAR = `Voc\xEA ajuda o almoxarifado de um \xF3rg\xE3o ambiental brasileiro. A foto mostra itens que v\xE3o SAIR do almoxarifado.
+Compare com a lista de itens cadastrados abaixo e diga quais aparecem na foto e quantos de cada um (conte com cuidado; embalagens fechadas contam como 1 na unidade do item).
+Responda s\xF3 em JSON: {"itens":[{"n": n\xFAmero do item na lista, "quantidade": n\xFAmero, "certeza": "alta"|"media"|"baixa"}], "nao_cadastrados": ["nome curto de objetos da foto que n\xE3o est\xE3o na lista"]}
+N\xE3o invente: s\xF3 ponha um item se ele aparece na foto. Itens cadastrados:
+`;
+function almoxContar(app, auth, corpo) {
+  var _a, _b;
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== "almoxarife") throw new Error("S\xF3 o almoxarife registra sa\xEDdas.");
+  const chave = lerConfig(app, "gemini_chave").valor;
+  if (!chave) return { ok: false, motivo: "sem_chave", mensagem: "A identifica\xE7\xE3o pela IA ainda n\xE3o foi ligada pelo administrador.", itens: [], nao_cadastrados: [] };
+  const limite = lerConfig(app, "ia_limite_dia").numero || LIMITE_IA_PADRAO;
+  const usos = usoIaHoje(app);
+  if (usos >= limite) return { ok: false, motivo: "limite", mensagem: "O limite da IA de hoje acabou.", itens: [], nao_cadastrados: [] };
+  const imagem = String((_a = corpo.imagem) != null ? _a : "").replace(/^data:[^,]+,/, "");
+  const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : "image/jpeg";
+  if (imagem.length < 100 || imagem.length > 6e6) return { ok: false, motivo: "foto", mensagem: "A foto n\xE3o chegou inteira. Tire de novo.", itens: [], nao_cadastrados: [] };
+  const cadastrados = app.findRecordsByFilter("almox_item", "excluido = false", "nome", 400, 0).filter((r2) => r2.get("ativo") !== false);
+  if (!cadastrados.length) return { ok: false, motivo: "vazio", mensagem: "Ainda n\xE3o h\xE1 itens cadastrados.", itens: [], nao_cadastrados: [] };
+  const lista = cadastrados.map((r2, k) => `${k + 1}. ${r2.getString("nome")} (${r2.getString("unidade") || "unidade"})${r2.getString("descricao") ? " \u2014 " + r2.getString("descricao").slice(0, 80) : ""}`).join("\n");
+  gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
+  let modelo = lerConfig(app, "gemini_modelo").valor || MODELO_IA_PADRAO;
+  const parts = [{ text: PROMPT_CONTAR + lista }, { inline_data: { mime_type: tipo, data: imagem } }];
+  try {
+    let r2 = pedirGemini(chave, modelo, parts, 25);
+    if (r2.status === 404) {
+      const outro = modeloDisponivel(chave);
+      if (outro && outro !== modelo) {
+        modelo = outro;
+        gravarConfig(app, "gemini_modelo", modelo);
+        r2 = pedirGemini(chave, modelo, parts, 25);
+      }
+    }
+    if (r2.status === 429) return { ok: false, motivo: "limite", mensagem: "O Google limitou o uso gr\xE1tis agora. Tente daqui a pouco.", itens: [], nao_cadastrados: [] };
+    if (r2.status !== 200) return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora.", itens: [], nao_cadastrados: [] };
+    const d2 = JSON.parse(textoGemini(r2.json));
+    const somados = /* @__PURE__ */ new Map();
+    for (const x of Array.isArray(d2 == null ? void 0 : d2.itens) ? d2.itens : []) {
+      const rec = cadastrados[Math.round(Number(x == null ? void 0 : x.n)) - 1];
+      const q = Math.max(0, Math.round(Number(x == null ? void 0 : x.quantidade) * 100) / 100);
+      if (!rec || !(q > 0)) continue;
+      const ant = somados.get(rec.id);
+      somados.set(rec.id, { item_id: rec.id, nome: rec.getString("nome"), unidade: rec.getString("unidade") || "unidade", quantidade: ((_b = ant == null ? void 0 : ant.quantidade) != null ? _b : 0) + q, certeza: ["alta", "media", "baixa"].includes(String(x == null ? void 0 : x.certeza)) ? String(x.certeza) : "media" });
+    }
+    const nao = (Array.isArray(d2 == null ? void 0 : d2.nao_cadastrados) ? d2.nao_cadastrados : []).map((n2) => String(n2 != null ? n2 : "").trim().slice(0, 80)).filter(Boolean).slice(0, 10);
+    return { ok: true, itens: [...somados.values()], nao_cadastrados: nao };
+  } catch (err) {
+    console.log("IA (contar sa\xEDda): " + String(err));
+    return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora.", itens: [], nao_cadastrados: [] };
   }
 }
 var baseOpenverse = () => {

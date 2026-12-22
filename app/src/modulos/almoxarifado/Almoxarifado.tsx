@@ -74,6 +74,11 @@ export function Almoxarifado() {
           </Link>
         )}
         {papel.almoxarife && (
+          <Link className="botao-grande" to="/almoxarifado/saida-foto" data-testid="saida-foto">
+            <Icone nome="camera" /> Saída pela foto
+          </Link>
+        )}
+        {papel.almoxarife && (
           <Link className="botao-secundario" to="/almoxarifado/lista">
             <Icone nome="catalogo" /> Cadastrar por lista
           </Link>

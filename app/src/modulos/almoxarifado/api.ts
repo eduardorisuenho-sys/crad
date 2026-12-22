@@ -50,3 +50,27 @@ export interface ImagemLivre {
   original: string;
   credito: string;
 }
+
+export interface ItemContado {
+  item_id: string;
+  nome: string;
+  unidade: string;
+  quantidade: number;
+  certeza: string;
+}
+
+/** Saída pela foto: a IA diz quais itens cadastrados estão na foto e quantos. Desiste em 30 s. */
+export async function contarPelaFoto(sessao: Sessao | null, foto: Blob): Promise<{ ok: boolean; mensagem?: string; itens: ItemContado[]; nao_cadastrados: string[] }> {
+  const base64 = await new Promise<string>((ok, falha) => {
+    const leitor = new FileReader();
+    leitor.onload = () => ok(String(leitor.result).replace(/^data:[^,]+,/, ''));
+    leitor.onerror = () => falha(new Error('foto'));
+    leitor.readAsDataURL(foto);
+  });
+  const tempo = new Promise<never>((_, falha) => setTimeout(() => falha(new Error('A IA demorou demais.')), 30_000));
+  try {
+    return await Promise.race([chamarAlmox<{ ok: boolean; mensagem?: string; itens: ItemContado[]; nao_cadastrados: string[] }>(sessao, 'contar', { imagem: base64, tipo: foto.type || 'image/jpeg' }), tempo]);
+  } catch (e) {
+    return { ok: false, mensagem: e instanceof Error ? e.message : 'A IA não respondeu.', itens: [], nao_cadastrados: [] };
+  }
+}
