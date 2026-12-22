@@ -2994,7 +2994,7 @@ Para cada item da lista (nomes escritos por pessoas, às vezes curtos ou com err
 - descricao: 1 frase do que é e para que serve
 - categoria: uma de ${CATEGORIAS_ALMOX.join(', ')}
 - unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, galão, frasco, jogo
-- busca: 2 a 4 palavras EM INGLÊS para achar uma foto do objeto num banco de imagens (ex.: "garden shovel", "leather work gloves")
+- busca: o nome específico do objeto EM INGLÊS, 1 a 4 palavras, como no título da Wikipédia ou num catálogo de loja; sem verbo, lugar nem pessoa (ex.: enxada = "garden hoe", luva de raspa = "leather work gloves")
 Lista:
 `;
 
@@ -3119,6 +3119,12 @@ interface ImagemLivre {
   credito: string;
 }
 
+function fotoCommons(p: any): ImagemLivre {
+  const ii = p.imageinfo?.[0] ?? {};
+  const m = ii.extmetadata ?? {};
+  return { url: String(ii.thumburl || ''), original: String(ii.descriptionurl || ''), credito: [semTags(m.Artist?.value).slice(0, 60), semTags(m.LicenseShortName?.value), 'Wikimedia Commons'].filter(Boolean).join(' · ') };
+}
+
 function imagensCommons(termo: string): ImagemLivre[] {
   try {
     const url = `${baseCommons()}/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`${termo} filetype:bitmap`)}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=320`;
@@ -3126,11 +3132,7 @@ function imagensCommons(termo: string): ImagemLivre[] {
     if (r.statusCode !== 200) return [];
     const paginas = Object.values((r.json?.query?.pages ?? {}) as Record<string, any>).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
     return paginas
-      .map((p) => {
-        const ii = p.imageinfo?.[0] ?? {};
-        const m = ii.extmetadata ?? {};
-        return { url: String(ii.thumburl || ''), original: String(ii.descriptionurl || ''), credito: [semTags(m.Artist?.value).slice(0, 60), semTags(m.LicenseShortName?.value), 'Wikimedia Commons'].filter(Boolean).join(' · ') };
-      })
+      .map(fotoCommons)
       .filter((i) => /^https:\/\//.test(i.url));
   } catch {
     return [];
@@ -3154,32 +3156,112 @@ function imagensOpenverse(termo: string): ImagemLivre[] {
   }
 }
 
+/** Foto principal dos artigos da Wikipédia: cada objeto costuma ter uma, escolhida para mostrar bem o que ele é. */
+function imagensWikipedia(termo: string, idioma: 'en' | 'pt'): ImagemLivre[] {
+  const cabecalhos = { accept: 'application/json', 'user-agent': 'CRAD-almoxarifado/1.0 (app de viveiros)' };
+  try {
+    const base = (($os?.getenv?.('CRADS_WIKIPEDIA_URL') as string) || `https://${idioma}.wikipedia.org`).replace(/\/$/, '');
+    const r = $http.send({ url: `${base}/w/api.php?action=query&format=json&generator=search&gsrnamespace=0&gsrlimit=4&gsrsearch=${encodeURIComponent(termo)}&prop=pageimages&piprop=name&pilicense=free`, method: 'GET', headers: cabecalhos, timeout: 6 });
+    if (r.statusCode !== 200) return [];
+    const nomes = Object.values((r.json?.query?.pages ?? {}) as Record<string, any>)
+      .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+      .map((p) => String(p.pageimage ?? ''))
+      .filter((n) => /\.(jpe?g|png|webp)$/i.test(n));
+    if (!nomes.length) return [];
+    // o endereço, o autor e a licença vêm do Commons, onde essas fotos ficam
+    const f = $http.send({ url: `${baseCommons()}/w/api.php?action=query&format=json&titles=${encodeURIComponent(nomes.map((n) => `File:${n}`).join('|'))}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=320`, method: 'GET', headers: cabecalhos, timeout: 6 });
+    if (f.statusCode !== 200) return [];
+    const limpo = (t: unknown) => String(t ?? '').replace(/^[^:]+:/, '').replace(/_/g, ' ');
+    const ordem = nomes.map(limpo);
+    return Object.values((f.json?.query?.pages ?? {}) as Record<string, any>)
+      .sort((a, b) => ordem.indexOf(limpo(a.title)) - ordem.indexOf(limpo(b.title)))
+      .map(fotoCommons)
+      .filter((i) => /^https:\/\//.test(i.url));
+  } catch {
+    return [];
+  }
+}
+
+function base64De(b: ArrayLike<number>): string {
+  const partes: string[] = [];
+  for (let i = 0; i < b.length; i += 3) {
+    const n = (b[i] << 16) | ((b[i + 1] ?? 0) << 8) | (b[i + 2] ?? 0);
+    partes.push(B64[n >> 18] + B64[(n >> 12) & 63] + (i + 1 < b.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < b.length ? B64[n & 63] : '='));
+  }
+  return partes.join('');
+}
+
+/** Baixa a miniatura para a IA olhar. Só dos bancos de fotos conhecidos. */
+function baixarMiniatura(url: string): { mime_type: string; data: string } | null {
+  if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//.test(url)) return null;
+  const teste = $os?.getenv?.('CRADS_MINIATURAS_URL') as string;
+  try {
+    const r = $http.send({ url: teste ? url.replace(/^https:\/\/[^/]+/, teste) : url, method: 'GET', headers: { 'user-agent': 'CRAD-almoxarifado/1.0 (app de viveiros)' }, timeout: 5 });
+    const bytes = r.body as unknown as ArrayLike<number>;
+    if (r.statusCode !== 200 || !bytes?.length || bytes.length > 400_000) return null;
+    // o tipo vem dos primeiros bytes, não do que o site diz
+    const tipo = bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg' : bytes[0] === 0x89 && bytes[1] === 0x50 ? 'image/png' : bytes[0] === 0x52 && bytes[8] === 0x57 ? 'image/webp' : '';
+    return tipo ? { mime_type: tipo, data: base64De(bytes) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A IA olha as fotos candidatas e devolve só as que servem de foto de catálogo,
+ * da melhor para a pior. null = não deu para conferir (sem chave, sem cota, falha).
+ */
+function escolherFotos(app: App, item: string, candidatas: ImagemLivre[]): ImagemLivre[] | null {
+  const chave = lerConfig(app, 'gemini_chave').valor;
+  const usos = usoIaHoje(app);
+  if (!chave || usos >= (lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO)) return null;
+  const vistas: ImagemLivre[] = [];
+  const parts: unknown[] = [];
+  const fim = Date.now() + 15_000;
+  for (const c of candidatas) {
+    if (Date.now() > fim) break;
+    const foto = baixarMiniatura(c.url);
+    if (!foto) continue;
+    vistas.push(c);
+    parts.push({ text: `Foto ${vistas.length}:` }, { inline_data: foto });
+  }
+  if (!vistas.length) return null;
+  parts.push({
+    text: `Escolha as fotos que servem para ilustrar o item de almoxarifado "${item}" num catálogo.
+Serve: o próprio objeto, reconhecível, em destaque e de preferência inteiro, sozinho e com fundo simples, como foto de loja.
+Não serve: pessoa em destaque, paisagem, prédio, animal, vários objetos diferentes juntos, outro objeto parecido, desenho antigo, texto, ou foto em que é preciso procurar o objeto.
+Seja exigente: é melhor devolver uma só, ou nenhuma, do que uma foto ruim.
+Responda só em JSON: {"boas": [números das fotos que servem, da melhor para a pior]}`,
+  });
+  gravarConfig(app, 'ia_uso', hojeDia(), usos + 1);
+  const r = perguntarIA(app, chave, parts, 'rapido', (d) => Array.isArray(d?.boas));
+  if (!r.ok || !Array.isArray(r.d?.boas)) return null;
+  return [...new Set((r.d.boas as unknown[]).map((n) => vistas[Math.round(Number(n)) - 1]).filter(Boolean))].slice(0, 6);
+}
+
 /**
  * GET /api/crads/almox/imagens?q=&en= — fotos ilustrativas de uso livre para o cadastro por lista.
- * Procura com o termo em inglês dado pela IA (en) e com o nome em português, primeiro no
- * Wikimedia Commons (fotos de objetos) e depois no Openverse. Sem repetir.
+ * Junta candidatas da Wikipédia, do Wikimedia Commons e do Openverse (com o nome em português e o
+ * termo em inglês dado pela IA) e a IA fica só com as que mostram bem o objeto. `conferidas` diz se
+ * a IA olhou as fotos; sem ela, vão as candidatas e a pessoa escolhe.
  */
 export function almoxImagens(app: App, auth: RecordPB, q: string, en = '') {
   const ctx = contextoDe(app, auth);
   if (!temPermissao(ctx, 'almox_cadastrar')) throw new Error('Só o almoxarife cadastra itens.');
   const pt = String(q ?? '').trim().slice(0, 80);
   const ing = String(en ?? '').trim().slice(0, 80);
-  if (!pt && !ing) return { imagens: [] };
-  const vistas = new Set<string>();
-  const out: ImagemLivre[] = [];
+  if (!pt && !ing) return { imagens: [], conferidas: false };
+  const candidatas: ImagemLivre[] = [];
   const juntar = (lista: ImagemLivre[], max: number) => {
-    let n = 0;
-    for (const i of lista) {
-      if (out.length >= 8 || n >= max || vistas.has(i.url)) continue;
-      vistas.add(i.url);
-      out.push(i);
-      n++;
-    }
+    for (const i of lista.slice(0, max)) if (candidatas.length < 14 && !candidatas.some((c) => c.url === i.url)) candidatas.push(i);
   };
-  if (ing) juntar(imagensCommons(ing), 4);
-  if (pt) juntar(imagensCommons(pt), 2);
-  if (out.length < 6) juntar(imagensOpenverse(ing || pt), 6 - out.length);
-  return { imagens: out };
+  if (ing) juntar(imagensWikipedia(ing, 'en'), 3);
+  if (pt) juntar(imagensWikipedia(pt, 'pt'), 2);
+  juntar(imagensCommons(ing || pt), 6);
+  juntar(imagensOpenverse(ing || pt), 6);
+  if (!candidatas.length) return { imagens: [], conferidas: false };
+  const boas = escolherFotos(app, ing ? `${pt} (${ing})` : pt, candidatas);
+  return boas ? { imagens: boas, conferidas: true } : { imagens: candidatas.slice(0, 6), conferidas: false };
 }
 
 function lerPedidoAlmox(tx: App, id: string): Registro {

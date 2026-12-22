@@ -4765,7 +4765,7 @@ Para cada item da lista (nomes escritos por pessoas, \xE0s vezes curtos ou com e
 - descricao: 1 frase do que \xE9 e para que serve
 - categoria: uma de ${CATEGORIAS_ALMOX.join(", ")}
 - unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, gal\xE3o, frasco, jogo
-- busca: 2 a 4 palavras EM INGL\xCAS para achar uma foto do objeto num banco de imagens (ex.: "garden shovel", "leather work gloves")
+- busca: o nome espec\xEDfico do objeto EM INGL\xCAS, 1 a 4 palavras, como no t\xEDtulo da Wikip\xE9dia ou num cat\xE1logo de loja; sem verbo, lugar nem pessoa (ex.: enxada = "garden hoe", luva de raspa = "leather work gloves")
 Lista:
 `;
 function almoxClassificar(app, auth, corpo) {
@@ -4892,6 +4892,12 @@ var baseCommons = () => {
   return (((_a = $os == null ? void 0 : $os.getenv) == null ? void 0 : _a.call($os, "CRADS_COMMONS_URL")) || "https://commons.wikimedia.org").replace(/\/$/, "");
 };
 var semTags = (t2) => String(t2 != null ? t2 : "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+function fotoCommons(p) {
+  var _a, _b, _c, _d, _e;
+  const ii = (_b = (_a = p.imageinfo) == null ? void 0 : _a[0]) != null ? _b : {};
+  const m = (_c = ii.extmetadata) != null ? _c : {};
+  return { url: String(ii.thumburl || ""), original: String(ii.descriptionurl || ""), credito: [semTags((_d = m.Artist) == null ? void 0 : _d.value).slice(0, 60), semTags((_e = m.LicenseShortName) == null ? void 0 : _e.value), "Wikimedia Commons"].filter(Boolean).join(" \xB7 ") };
+}
 function imagensCommons(termo) {
   var _a, _b, _c;
   try {
@@ -4902,12 +4908,7 @@ function imagensCommons(termo) {
       var _a2, _b2;
       return ((_a2 = a.index) != null ? _a2 : 0) - ((_b2 = b2.index) != null ? _b2 : 0);
     });
-    return paginas.map((p) => {
-      var _a2, _b2, _c2, _d, _e;
-      const ii = (_b2 = (_a2 = p.imageinfo) == null ? void 0 : _a2[0]) != null ? _b2 : {};
-      const m = (_c2 = ii.extmetadata) != null ? _c2 : {};
-      return { url: String(ii.thumburl || ""), original: String(ii.descriptionurl || ""), credito: [semTags((_d = m.Artist) == null ? void 0 : _d.value).slice(0, 60), semTags((_e = m.LicenseShortName) == null ? void 0 : _e.value), "Wikimedia Commons"].filter(Boolean).join(" \xB7 ") };
-    }).filter((i) => /^https:\/\//.test(i.url));
+    return paginas.map(fotoCommons).filter((i) => /^https:\/\//.test(i.url));
   } catch (e) {
     return [];
   }
@@ -4926,27 +4927,98 @@ function imagensOpenverse(termo) {
     return [];
   }
 }
+function imagensWikipedia(termo, idioma) {
+  var _a, _b, _c, _d, _e, _f, _g;
+  const cabecalhos = { accept: "application/json", "user-agent": "CRAD-almoxarifado/1.0 (app de viveiros)" };
+  try {
+    const base = (((_a = $os == null ? void 0 : $os.getenv) == null ? void 0 : _a.call($os, "CRADS_WIKIPEDIA_URL")) || `https://${idioma}.wikipedia.org`).replace(/\/$/, "");
+    const r2 = $http.send({ url: `${base}/w/api.php?action=query&format=json&generator=search&gsrnamespace=0&gsrlimit=4&gsrsearch=${encodeURIComponent(termo)}&prop=pageimages&piprop=name&pilicense=free`, method: "GET", headers: cabecalhos, timeout: 6 });
+    if (r2.statusCode !== 200) return [];
+    const nomes = Object.values((_d = (_c = (_b = r2.json) == null ? void 0 : _b.query) == null ? void 0 : _c.pages) != null ? _d : {}).sort((a, b2) => {
+      var _a2, _b2;
+      return ((_a2 = a.index) != null ? _a2 : 0) - ((_b2 = b2.index) != null ? _b2 : 0);
+    }).map((p) => {
+      var _a2;
+      return String((_a2 = p.pageimage) != null ? _a2 : "");
+    }).filter((n2) => /\.(jpe?g|png|webp)$/i.test(n2));
+    if (!nomes.length) return [];
+    const f = $http.send({ url: `${baseCommons()}/w/api.php?action=query&format=json&titles=${encodeURIComponent(nomes.map((n2) => `File:${n2}`).join("|"))}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=320`, method: "GET", headers: cabecalhos, timeout: 6 });
+    if (f.statusCode !== 200) return [];
+    const limpo = (t2) => String(t2 != null ? t2 : "").replace(/^[^:]+:/, "").replace(/_/g, " ");
+    const ordem = nomes.map(limpo);
+    return Object.values((_g = (_f = (_e = f.json) == null ? void 0 : _e.query) == null ? void 0 : _f.pages) != null ? _g : {}).sort((a, b2) => ordem.indexOf(limpo(a.title)) - ordem.indexOf(limpo(b2.title))).map(fotoCommons).filter((i) => /^https:\/\//.test(i.url));
+  } catch (e) {
+    return [];
+  }
+}
+function base64De(b2) {
+  var _a, _b;
+  const partes = [];
+  for (let i = 0; i < b2.length; i += 3) {
+    const n2 = b2[i] << 16 | ((_a = b2[i + 1]) != null ? _a : 0) << 8 | ((_b = b2[i + 2]) != null ? _b : 0);
+    partes.push(B64[n2 >> 18] + B64[n2 >> 12 & 63] + (i + 1 < b2.length ? B64[n2 >> 6 & 63] : "=") + (i + 2 < b2.length ? B64[n2 & 63] : "="));
+  }
+  return partes.join("");
+}
+function baixarMiniatura(url) {
+  var _a;
+  if (!/^https:\/\/(upload\.wikimedia\.org|api\.openverse\.org)\//.test(url)) return null;
+  const teste = (_a = $os == null ? void 0 : $os.getenv) == null ? void 0 : _a.call($os, "CRADS_MINIATURAS_URL");
+  try {
+    const r2 = $http.send({ url: teste ? url.replace(/^https:\/\/[^/]+/, teste) : url, method: "GET", headers: { "user-agent": "CRAD-almoxarifado/1.0 (app de viveiros)" }, timeout: 5 });
+    const bytes = r2.body;
+    if (r2.statusCode !== 200 || !(bytes == null ? void 0 : bytes.length) || bytes.length > 4e5) return null;
+    const tipo = bytes[0] === 255 && bytes[1] === 216 ? "image/jpeg" : bytes[0] === 137 && bytes[1] === 80 ? "image/png" : bytes[0] === 82 && bytes[8] === 87 ? "image/webp" : "";
+    return tipo ? { mime_type: tipo, data: base64De(bytes) } : null;
+  } catch (e) {
+    return null;
+  }
+}
+function escolherFotos(app, item, candidatas) {
+  var _a;
+  const chave = lerConfig(app, "gemini_chave").valor;
+  const usos = usoIaHoje(app);
+  if (!chave || usos >= (lerConfig(app, "ia_limite_dia").numero || LIMITE_IA_PADRAO)) return null;
+  const vistas = [];
+  const parts = [];
+  const fim = Date.now() + 15e3;
+  for (const c of candidatas) {
+    if (Date.now() > fim) break;
+    const foto = baixarMiniatura(c.url);
+    if (!foto) continue;
+    vistas.push(c);
+    parts.push({ text: `Foto ${vistas.length}:` }, { inline_data: foto });
+  }
+  if (!vistas.length) return null;
+  parts.push({
+    text: `Escolha as fotos que servem para ilustrar o item de almoxarifado "${item}" num cat\xE1logo.
+Serve: o pr\xF3prio objeto, reconhec\xEDvel, em destaque e de prefer\xEAncia inteiro, sozinho e com fundo simples, como foto de loja.
+N\xE3o serve: pessoa em destaque, paisagem, pr\xE9dio, animal, v\xE1rios objetos diferentes juntos, outro objeto parecido, desenho antigo, texto, ou foto em que \xE9 preciso procurar o objeto.
+Seja exigente: \xE9 melhor devolver uma s\xF3, ou nenhuma, do que uma foto ruim.
+Responda s\xF3 em JSON: {"boas": [n\xFAmeros das fotos que servem, da melhor para a pior]}`
+  });
+  gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
+  const r2 = perguntarIA(app, chave, parts, "rapido", (d2) => Array.isArray(d2 == null ? void 0 : d2.boas));
+  if (!r2.ok || !Array.isArray((_a = r2.d) == null ? void 0 : _a.boas)) return null;
+  return [...new Set(r2.d.boas.map((n2) => vistas[Math.round(Number(n2)) - 1]).filter(Boolean))].slice(0, 6);
+}
 function almoxImagens(app, auth, q, en = "") {
   const ctx = contextoDe(app, auth);
   if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife cadastra itens.");
   const pt = String(q != null ? q : "").trim().slice(0, 80);
   const ing = String(en != null ? en : "").trim().slice(0, 80);
-  if (!pt && !ing) return { imagens: [] };
-  const vistas = /* @__PURE__ */ new Set();
-  const out = [];
+  if (!pt && !ing) return { imagens: [], conferidas: false };
+  const candidatas = [];
   const juntar = (lista, max) => {
-    let n2 = 0;
-    for (const i of lista) {
-      if (out.length >= 8 || n2 >= max || vistas.has(i.url)) continue;
-      vistas.add(i.url);
-      out.push(i);
-      n2++;
-    }
+    for (const i of lista.slice(0, max)) if (candidatas.length < 14 && !candidatas.some((c) => c.url === i.url)) candidatas.push(i);
   };
-  if (ing) juntar(imagensCommons(ing), 4);
-  if (pt) juntar(imagensCommons(pt), 2);
-  if (out.length < 6) juntar(imagensOpenverse(ing || pt), 6 - out.length);
-  return { imagens: out };
+  if (ing) juntar(imagensWikipedia(ing, "en"), 3);
+  if (pt) juntar(imagensWikipedia(pt, "pt"), 2);
+  juntar(imagensCommons(ing || pt), 6);
+  juntar(imagensOpenverse(ing || pt), 6);
+  if (!candidatas.length) return { imagens: [], conferidas: false };
+  const boas = escolherFotos(app, ing ? `${pt} (${ing})` : pt, candidatas);
+  return boas ? { imagens: boas, conferidas: true } : { imagens: candidatas.slice(0, 6), conferidas: false };
 }
 function lerPedidoAlmox(tx, id) {
   const rec = buscar(tx, "almox_pedido", id);

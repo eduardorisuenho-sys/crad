@@ -155,7 +155,7 @@ test('almoxarifado: planilha Excel vira lista; sem IA, todo item precisa de foto
   await page.getByTestId('anexar-planilha-almox').locator('input').setInputFiles(arq);
   await expect(page.getByTestId('linha-lista-almox')).toHaveCount(2);
   await expect(page.getByLabel(`Quantidade de Pá de bico ${sufixo}`)).toHaveValue('3');
-  await expect(page.getByText('Procurando fotos…')).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByText('Procurando e conferindo as fotos…')).toHaveCount(0, { timeout: 60_000 });
   // no ambiente de teste não há fotos livres da internet: cada item fica sem foto até a pessoa tirar ou anexar
   await expect(page.getByTestId('linha-lista-almox').first()).toContainText('Falta a foto');
   await page.getByRole('button', { name: 'Salvar 2 itens' }).click();
@@ -278,4 +278,23 @@ test('almoxarifado: quem o administrador escolhe também autoriza pedidos', asyn
 
   await autorizar.click();
   await expect(autorizar).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('almoxarifado: na lista, a foto conferida pela IA já vem escolhida; a não conferida espera a pessoa', async ({ page }) => {
+  const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  await entrarComoGestora(page);
+  await page.route('**/api/crads/almox/imagens?**', (r) => {
+    const conferidas = r.request().url().includes('Enxada');
+    return r.fulfill({ json: { conferidas, imagens: [{ url: px, original: '', credito: 'CC0' }] } });
+  });
+  await page.goto('/almoxarifado/lista');
+  await page.getByTestId('texto-lista-almox').fill('Enxada\nAncinho');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  const linhas = page.getByTestId('linha-lista-almox');
+  await expect(linhas.nth(0).getByRole('radio')).toHaveAttribute('aria-checked', 'true');
+  await expect(linhas.nth(1).getByRole('radio')).toHaveAttribute('aria-checked', 'false');
+  await expect(linhas.nth(1)).toContainText('Falta a foto');
+  await linhas.nth(1).getByRole('radio').click();
+  await expect(linhas.nth(1)).not.toContainText('Falta a foto');
+  await cabeNoCelular(page);
 });

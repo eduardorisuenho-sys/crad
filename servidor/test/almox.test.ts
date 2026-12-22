@@ -56,6 +56,17 @@ function subirFalso(): Promise<void> {
         const r = { itens: [{ n: Number(n), quantidade: 3, certeza: 'alta' }, { n: 999, quantidade: 2 }], nao_cadastrados: ['Carrinho de mão'] };
         return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(r) }] } }] }));
       }
+      if (req.url?.includes(':generateContent') && corpo.includes('num catálogo')) {
+        // só a foto da enxada (bytes ff d8 01) serve; a da fazenda (ff d8 02) não
+        const fotos = (JSON.parse(corpo).contents[0].parts as { inline_data?: { data: string } }[]).filter((x) => x.inline_data).map((x) => Buffer.from(x.inline_data!.data, 'base64'));
+        const boas = fotos.flatMap((b, i) => (b.equals(Buffer.from([0xff, 0xd8, 1, 9])) ? [i + 1] : []));
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ boas }) }] } }] }));
+      }
+      if (req.url === '/fazenda.jpg') return res.end(Buffer.from([0xff, 0xd8, 2, 9, 7]));
+      if (req.url === '/enxada.jpg') return res.end(Buffer.from([0xff, 0xd8, 1, 9]));
+      if (req.url?.startsWith('/w/api.php') && req.url.includes('pageimages')) return res.end(JSON.stringify(req.url.includes('garden%20hoe') ? { query: { pages: { '1': { index: 1, pageimage: 'Enxada_boa.jpg' } } } } : {}));
+      if (req.url?.startsWith('/w/api.php') && req.url.includes('titles=')) return res.end(JSON.stringify({ query: { pages: { '1': { title: 'File:Enxada boa.jpg', imageinfo: [{ thumburl: 'https://upload.wikimedia.org/enxada.jpg', extmetadata: { LicenseShortName: { value: 'CC0' } } }] } } } }));
+      if (req.url?.startsWith('/w/api.php') && req.url.includes('garden%20hoe')) return res.end(JSON.stringify({ query: { pages: { '2': { index: 1, imageinfo: [{ thumburl: 'https://upload.wikimedia.org/fazenda.jpg' }] } } } }));
       if (req.url?.startsWith('/w/api.php')) {
         const termo = decodeURIComponent(/gsrsearch=([^&]*)/.exec(req.url)?.[1] ?? '');
         if (!termo.startsWith('garden shovel')) return res.end('{}');
@@ -86,7 +97,7 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
 
   beforeAll(async () => {
     await subirFalso();
-    s = await subirServidor({ CRADS_GEMINI_URL: `http://127.0.0.1:${portaFalso}`, CRADS_OPENVERSE_URL: `http://127.0.0.1:${portaFalso}`, CRADS_COMMONS_URL: `http://127.0.0.1:${portaFalso}` });
+    s = await subirServidor({ CRADS_GEMINI_URL: `http://127.0.0.1:${portaFalso}`, CRADS_OPENVERSE_URL: `http://127.0.0.1:${portaFalso}`, CRADS_COMMONS_URL: `http://127.0.0.1:${portaFalso}`, CRADS_WIKIPEDIA_URL: `http://127.0.0.1:${portaFalso}`, CRADS_MINIATURAS_URL: `http://127.0.0.1:${portaFalso}` });
     admin = await criarUsuario(s, 'admin@almox.local', { gestor_geral: true });
     almox = await criarUsuario(s, 'almoxarife@almox.local');
     pede = await criarUsuario(s, 'pede@almox.local');
@@ -147,6 +158,7 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     // com o termo em inglês da IA: primeiro o Wikimedia Commons, depois o Openverse
     const r2 = await chamar(s, almox.token, 'GET', '/api/crads/almox/imagens?q=p%C3%A1&en=garden%20shovel');
     expect(r2.dados.imagens.map((i: { url: string }) => i.url)).toEqual(['https://upload.exemplo.org/pa.jpg', 'https://exemplo.org/luva.jpg']);
+    expect(r2.dados.conferidas).toBe(false); // estas não puderam ser baixadas para a IA olhar
     expect(r2.dados.imagens[0].credito).toBe('Beltrano · CC BY-SA 4.0 · Wikimedia Commons');
   });
 
@@ -160,6 +172,11 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
       { original: 'luva raspa', nome: 'Luva de raspa', descricao: 'Proteção das mãos.', categoria: 'epi', unidade: 'par', busca: 'leather work gloves' },
     ]);
     expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/classificar', { nomes: ['pa'] })).status).toBe(400);
+  });
+
+  it('a IA olha as fotos e deixa só as que mostram bem o objeto', async () => {
+    const r = await chamar(s, almox.token, 'GET', '/api/crads/almox/imagens?q=enxada&en=garden%20hoe');
+    expect(r.dados).toEqual({ conferidas: true, imagens: [{ url: 'https://upload.wikimedia.org/enxada.jpg', original: '', credito: 'CC0 · Wikimedia Commons' }] });
   });
 
   it('a IA que demora, tem dúvida ou não aceita uma opção não deixa a pessoa sem resposta', async () => {

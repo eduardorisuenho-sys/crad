@@ -29,6 +29,8 @@ interface Linha {
   /** índice da foto ilustrativa escolhida (-1: nenhuma) */
   escolhida: number;
   propria?: { foto: Blob; miniatura: Blob };
+  /** a IA olhou as fotos e deixou só as que mostram bem o objeto */
+  conferidas: boolean;
   buscando: boolean;
   /** campos preenchidos pela IA (em azul até a pessoa mexer) */
   daIa: string[];
@@ -90,12 +92,16 @@ export function PorLista() {
 
   async function buscarFotos(k: number, nome: string, busca: string) {
     let imagens: ImagemLivre[] = [];
+    let conferidas = false;
+    setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, buscando: true } : l)));
     try {
-      imagens = (await chamarAlmox<{ imagens: ImagemLivre[] }>(sessao, `imagens?q=${encodeURIComponent(nome)}&en=${encodeURIComponent(busca)}`)).imagens.slice(0, 6);
+      const r = await chamarAlmox<{ imagens: ImagemLivre[]; conferidas?: boolean }>(sessao, `imagens?q=${encodeURIComponent(nome)}&en=${encodeURIComponent(busca)}`);
+      imagens = r.imagens.slice(0, 6);
+      conferidas = !!r.conferidas;
     } catch {
       /* sem foto ilustrativa: a pessoa tira ou anexa */
     }
-    setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, imagens, escolhida: l.propria ? -1 : imagens.length ? 0 : -1, buscando: false } : l)));
+    setLinhas((ls) => ls.map((l, j) => (j === k ? { ...l, imagens, conferidas, escolhida: l.propria || !conferidas || !imagens.length ? -1 : 0, buscando: false } : l)));
   }
 
   async function preparar(entradas: Entrada[]) {
@@ -126,13 +132,23 @@ export function PorLista() {
         busca: c?.busca ?? '',
         imagens: [],
         escolhida: -1,
+        conferidas: false,
         buscando: online,
         daIa: c ? ['nome', 'descricao', 'categoria', ...(unidadePlanilha ? [] : ['unidade'])].filter((k) => k !== 'nome' || c.nome !== e.nome) : [],
       };
     });
     setLinhas(novas);
     setEtapa('conferir');
-    if (online) await Promise.all(novas.map((l, k) => buscarFotos(k, l.nome, l.busca)));
+    if (!online) return;
+    // duas de cada vez: os bancos de fotos e a IA grátis recusam muitos pedidos juntos
+    let proxima = 0;
+    const trabalhar = async () => {
+      while (proxima < novas.length) {
+        const k = proxima++;
+        await buscarFotos(k, novas[k].nome, novas[k].busca);
+      }
+    };
+    await Promise.all([trabalhar(), trabalhar()]);
   }
 
   async function lerArquivo(arquivo: File) {
@@ -249,7 +265,7 @@ export function PorLista() {
               <li key={k} className="cartao formulario linha-lista-almox" data-testid="linha-lista-almox">
                 <label>
                   Item
-                  <input className={ia(l, 'nome')} value={l.nome} onChange={(e) => mudar(k, { nome: e.target.value })} />
+                  <input className={ia(l, 'nome')} value={l.nome} onChange={(e) => mudar(k, { nome: e.target.value, busca: '' })} />
                 </label>
                 {existe(l.nome) && <p className="mensagem alerta">Já existe um item com este nome. Ele será cadastrado de novo.</p>}
 
@@ -274,10 +290,10 @@ export function PorLista() {
                   </div>
                 </div>
 
-                {l.buscando && <p className="dica">Procurando fotos…</p>}
+                {l.buscando && <p className="dica">Procurando e conferindo as fotos…</p>}
                 {!l.buscando && l.imagens.length > 0 && (
                   <>
-                    <small className="dica">Ou escolha uma foto ilustrativa:</small>
+                    <small className="dica">{l.conferidas ? 'Ou escolha uma foto ilustrativa:' : 'Fotos ainda não conferidas pela IA. Toque em uma só se ela mostrar bem o item:'}</small>
                     <div className="fotos-lista-almox" role="radiogroup" aria-label={`Foto de ${l.nome}`}>
                       {l.imagens.map((img, j) => (
                         <button key={img.url} type="button" role="radio" aria-checked={!l.propria && l.escolhida === j} className={`foto-opcao${!l.propria && l.escolhida === j ? ' ativo' : ''}`} onClick={() => mudar(k, { escolhida: j, propria: undefined })}>
@@ -292,7 +308,12 @@ export function PorLista() {
                     </div>
                   </>
                 )}
-                {!l.buscando && online && !l.imagens.length && !l.propria && <p className="dica">Nenhuma foto livre encontrada. Tire ou anexe a foto do item.</p>}
+                {!l.buscando && online && !l.imagens.length && !l.propria && <p className="dica">Não achei foto boa deste item. Tire ou anexe a foto.</p>}
+                {!l.buscando && online && (
+                  <button type="button" className="botao-secundario pequeno" onClick={() => void buscarFotos(k, l.nome, l.busca)}>
+                    <Icone nome="lupa" /> Buscar fotos de novo
+                  </button>
+                )}
 
                 <label>
                   Descrição (opcional)

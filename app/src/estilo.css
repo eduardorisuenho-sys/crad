@@ -631,9 +631,9 @@ input.campo-quantidade, .campo-quantidade input { background: var(--verde-10) !i
 .qtd-pedido input, .qtd-tabela { width: 76px; text-align: right; }
 .qtd-pedido small { color: var(--suave); font-size: 0.75rem; }
 .rastro-pedido { list-style: none; padding: 0; margin: 0; color: var(--suave); font-size: 0.88rem; display: flex; flex-direction: column; gap: 2px; }
-.fotos-lista-almox { display: flex; gap: 8px; overflow-x: auto; }
-.foto-opcao { width: 72px; height: 72px; flex-shrink: 0; padding: 0; border-radius: 10px; border: 3px solid transparent; background: var(--azul-10); overflow: hidden; color: var(--azul-escuro); font-weight: 700; font-size: 0.75rem; }
-.foto-opcao img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fotos-lista-almox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.foto-opcao { width: 100%; aspect-ratio: 1; padding: 0; border-radius: 10px; border: 3px solid var(--azul-10); background: var(--branco); overflow: hidden; color: var(--azul-escuro); font-weight: 700; font-size: 0.75rem; }
+.foto-opcao img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .foto-opcao.ativo { border-color: var(--verde); }
 .passos { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 .pequeno { min-height: 40px; padding: 6px 12px; width: auto; }
