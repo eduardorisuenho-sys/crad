@@ -258,7 +258,7 @@ export function DetalheLote() {
           { nome: 'observacao_origem', rotulo: 'De onde vieram', tipo: 'textoLongo' },
           { nome: 'observacao', rotulo: 'Observação', tipo: 'textoLongo' },
         ]}
-        depois={<p className="dica">O peso (saldo) muda pelo “Registrar” acima (ajuste, descarte, teste), para ficar no histórico.</p>}
+        depois={<p className="dica explica">O peso (saldo) muda pelo “Registrar” acima (ajuste, descarte, teste), para ficar no histórico.</p>}
       />
       <BotaoExcluir colecao="lote_sementes" registro={lote} voltarPara="/coleta" />
     </Tela>

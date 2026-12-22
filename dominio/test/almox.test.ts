@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { podeEscrever, podeLer } from '../src/acesso';
-import { faltasNaEntrega, itensComSaldo, itensDoPedido, listaCompras, quantidadeAlmox, relatorioAlmox, saldosAlmox, situacaoItemAlmox, somaPorUnidade } from '../src/almox';
+import { aReporAlmox, faltasNaEntrega, itensComSaldo, itensDoPedido, listaCompras, quantidadeAlmox, relatorioAlmox, saldosAlmox, situacaoItemAlmox, somaPorUnidade } from '../src/almox';
 import { codigoAlmox, formatarCodigo, lerCodigo } from '../src/codigos';
 import { colecao } from '../src/esquema';
 import { notificacaoPara } from '../src/notificacoes';
@@ -38,6 +38,24 @@ describe('almoxarifado: saldo e situação', () => {
     expect(c[1].comprar).toBe(4);
     expect(quantidadeAlmox(4, 'par')).toBe('4 pares');
     expect(somaPorUnidade([{ quantidade: 2, unidade: 'saco' }, { quantidade: 3, unidade: 'saco' }, { quantidade: 1, unidade: 'par' }])).toBe('5 sacos, 1 par');
+  });
+
+  it('o que sai entra na lista de compras até ser reposto, mesmo sem mínimo', () => {
+    const em = (h: string) => ({ criado_no_aparelho_em: `2026-12-22T${h}:00Z` });
+    const saida = { ...mov('i1', 'saida', 1, em('09:00')), id: 'sai1' };
+    const base = [mov('i1', 'entrada', 10, em('08:00')), saida, mov('i1', 'saida', 2, em('10:00'))];
+    const comprar = (movs: typeof base) => listaCompras(itensComSaldo([item('i1', 'Isqueiro', 0)], movs)).map((i) => i.comprar);
+    expect(comprar(base.slice(0, 1))).toEqual([]);
+    expect(comprar(base)).toEqual([3]);
+    expect(comprar([...base, mov('i1', 'entrada', 1, em('11:00'))])).toEqual([2]);
+    // comprou a mais: sai da lista e não fica crédito para a próxima saída
+    const reposto = [...base, mov('i1', 'entrada', 20, em('11:00'))];
+    expect(comprar(reposto)).toEqual([]);
+    expect(comprar([...reposto, mov('i1', 'saida', 1, em('12:00'))])).toEqual([1]);
+    // saída desfeita não conta; acerto de contagem não é saída
+    expect(aReporAlmox([...base, mov('i1', 'acerto', 1, { ...em('12:00'), estorno_de: 'sai1' }), mov('i1', 'acerto', -4, em('13:00'))]).get('i1')).toBe(2);
+    // com mínimo, vale o maior: 12 − 7 = 5
+    expect(listaCompras(itensComSaldo([item('i1', 'Isqueiro', 12)], base))[0].comprar).toBe(5);
   });
 
   it('entrega não passa do aprovado nem do saldo', () => {
@@ -192,8 +210,8 @@ describe('almoxarifado: relatórios', () => {
     expect(e.tabelas[0].linhas).toHaveLength(2);
     expect(String(e.tabelas[0].total[0])).toBe('Total: 2 itens');
     const c = relatorioAlmox('compras', dados);
-    expect(c.tabelas[0].linhas.map((l) => l[1])).toEqual(['Tubete 290']);
-    expect(c.resumo[0]).toContain('Tubete 290 (acabou)');
+    expect(c.tabelas[0].linhas.map((l) => l[1])).toEqual(['Tubete 290', 'Luva de raspa']);
+    expect(c.resumo[0]).toContain('Tubete 290 (acabou: comprar');
   });
 
   it('saídas, entradas e consumo filtram por período e destino', () => {

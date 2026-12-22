@@ -32,7 +32,7 @@ export function Avisos() {
   }
 
   return (
-    <Tela titulo="Problemas no envio">
+    <Tela titulo="Avisos">
       {!avisos.length && (
         <div className="vazio">
           <Icone nome="certo" tamanho={72} />

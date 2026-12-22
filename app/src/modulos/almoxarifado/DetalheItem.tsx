@@ -27,8 +27,8 @@ export function DetalheItem() {
   const { db, repo, online } = useApp();
   const dados = useAlmox();
   const papel = usePapelAlmox();
-  const [acao, setAcao] = useState<Acao>('');
-  const [f, setF] = useState({ quantidade: '', destino: '', destino_viveiro_id: '', recebedor: '', motivo: '', sinal: '-' });
+  const [acao, setAcao] = useState<Acao>(params.get('comprei') && papel.almoxarife ? 'entrada' : '');
+  const [f, setF] = useState({ quantidade: params.get('comprei') ?? '', destino: '', destino_viveiro_id: '', recebedor: '', motivo: '', sinal: '-' });
   const [ed, setEd] = useState<Record<string, string>>({});
   const [erro, setErro] = useState('');
   const [msg, setMsg] = useState(params.get('novo') ? 'Item cadastrado.' : '');
@@ -75,7 +75,7 @@ export function DetalheItem() {
         recebedor: acao === 'saida' ? f.recebedor.trim() : '',
         feito_por_nome: papel.nome,
       });
-      setMsg(acao === 'entrada' ? 'Entrada registrada.' : acao === 'saida' ? 'Saída registrada.' : 'Acerto registrado.');
+      setMsg(acao === 'entrada' ? 'Entrada registrada.' : acao === 'saida' ? f.recebedor.trim() ? 'Saída registrada e entregue.' : 'Saída registrada. Falta confirmar quem recebeu.' : 'Acerto registrado.');
       setAcao('');
     } catch (e2) {
       setErro(e2 instanceof Error ? e2.message : 'Não foi possível salvar.');
@@ -138,6 +138,7 @@ export function DetalheItem() {
             <b>{quantidadeAlmox(Math.max(0, item.saldo), item.unidade)}</b>
             {item.minimo > 0 && <small> mínimo {quantidadeAlmox(item.minimo, item.unidade)}</small>}
           </p>
+          {papel.veTudo && item.comprar > 0 && <p className="dica" data-testid="comprar-item">Na lista de compras: {quantidadeAlmox(item.comprar, item.unidade)}</p>}
           <span className={`selo selo-almox ${CLASSE_SITUACAO[item.situacao]}`}>{ROTULO_SITUACAO_ITEM[item.situacao]}</span>
         </div>
       </section>
@@ -192,7 +193,7 @@ export function DetalheItem() {
                 </datalist>
               </label>
               <label>
-                Quem recebeu (opcional)
+                Quem recebeu (se já entregou)
                 <input value={f.recebedor} onChange={(e) => setF({ ...f, recebedor: e.target.value })} />
               </label>
             </>
@@ -257,7 +258,7 @@ export function DetalheItem() {
           <BotaoFoto aoEscolher={(arq) => void trocarFoto(arq)} className="botao-secundario">
             <Icone nome="camera" /> Trocar a foto
           </BotaoFoto>
-          <p className="dica">A quantidade não se edita aqui: use Entrada, Saída ou Acerto, para o saldo sempre bater com o histórico.</p>
+          <p className="dica explica">A quantidade não se edita aqui: use Entrada, Saída ou Acerto, para o saldo sempre bater com o histórico.</p>
           {erro && (
             <p className="erro" role="alert">
               {erro}

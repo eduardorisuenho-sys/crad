@@ -37,7 +37,7 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await g.getByTestId('form-saida').getByLabel('Quantidade').fill('3');
   await g.getByLabel('Para onde vai').fill('Viveiro Teste');
   await g.getByRole('button', { name: 'Registrar' }).click();
-  await expect(g.getByText('Saída registrada.')).toBeVisible();
+  await expect(g.getByText('Saída registrada. Falta')).toBeVisible();
   await expect(g.getByTestId('saldo-item')).toContainText('7 pares');
   // não deixa sair mais do que tem
   await g.getByRole('button', { name: 'Saída' }).click();
@@ -76,7 +76,7 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await expect(v.getByTestId('cadastrar-item')).toHaveCount(0);
   // quem pede vê só o necessário: os itens e os próprios pedidos (sem Comprar, Saiu e relatórios)
   await expect(v.getByRole('tab')).toHaveText(['Itens (' + (await v.getByRole('tab').first().textContent())!.replace(/\D/g, '') + ')', /Meus pedidos/]);
-  await expect(v.getByRole('link', { name: /Relatórios do almoxarifado/ })).toHaveCount(0);
+  await expect(v.getByRole('link', { name: 'Relatórios' })).toHaveCount(0);
   await v.goto('/almoxarifado/relatorios');
   await expect(v.getByText('Os relatórios são do almoxarife')).toBeVisible();
   await v.goto('/almoxarifado');
@@ -99,10 +99,12 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await g.getByTestId('lista-pedidos-almox').getByRole('link').filter({ hasText: 'Viveirista' }).first().click();
   await g.getByRole('button', { name: 'Aprovar' }).click();
   await expect(g.getByTestId('situacao-pedido-almox')).toContainText('Aprovado');
-  await g.getByLabel('Quem recebeu').fill('Viveirista Teste');
+  await expect(g.getByTestId('passos-pedido').locator('.feito')).toHaveCount(2);
+  await expect(g.getByLabel('Quem recebeu')).toHaveValue(/Viveirista/); // já vem quem pediu
   await cabeNoCelular(g);
   await g.getByRole('button', { name: 'Entregue' }).click();
   await expect(g.getByTestId('situacao-pedido-almox')).toHaveText('Entregue');
+  await expect(g.getByTestId('passos-pedido').locator('.feito')).toHaveCount(3);
   await expect(g.getByTestId('itens-pedido-almox').locator('tfoot')).toContainText('4');
 
   // ---- saldo 3 (abaixo do mínimo 6): vai para "Comprar"; "Saiu" soma as duas saídas
@@ -111,6 +113,24 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await g.goto('/almoxarifado?aba=saiu');
   await expect(g.getByTestId('lista-saiu')).toContainText(nome);
   await expect(g.getByTestId('total-saiu')).toContainText('pares');
+  // a saída sem pedido ainda não tem quem recebeu: fecha aqui
+  const falta = g.getByTestId('confirmar-saida').filter({ hasText: nome });
+  await cabeNoCelular(g);
+  await falta.getByLabel(/Quem recebeu/).fill('Ana');
+  await falta.getByRole('button', { name: 'Entregue' }).click();
+  await expect(falta).toHaveCount(0);
+  await expect(g.getByTestId('lista-saiu').locator('li').filter({ hasText: nome }).getByText('✓ Entregue')).toHaveCount(2);
+  // saíram 3 + 4: comprar 7; ao dar a entrada, sai da lista
+  await g.getByRole('tab', { name: /Comprar/ }).click();
+  const compra = g.getByTestId('lista-comprar').getByRole('listitem').filter({ hasText: nome });
+  await expect(compra).toContainText('7 pares');
+  await cabeNoCelular(g);
+  await compra.getByRole('link', { name: /^Comprei/ }).click();
+  await expect(g.getByTestId('form-entrada').getByLabel('Quantidade')).toHaveValue('7');
+  await g.getByRole('button', { name: 'Registrar' }).click();
+  await expect(g.getByTestId('saldo-item')).toContainText('10 pares');
+  await expect(g.getByTestId('comprar-item')).toHaveCount(0);
+  await g.goto('/almoxarifado?aba=saiu');
   await cabeNoCelular(g);
 
   // ---- relatório: estoque atual com total e resumo rápido
@@ -188,12 +208,12 @@ test('almoxarifado: saída pela foto; sem a IA o almoxarife escolhe os itens, co
   await page.getByLabel('Pôr outro item').selectOption({ label: `${nome} (tem 5 unidades)` });
   await page.getByLabel(`Quantidade de ${nome}`).fill('9');
   await page.getByLabel('Para onde vai').fill('Viveiro Teste');
-  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await page.getByRole('button', { name: 'Entregar' }).click();
   await expect(page.getByRole('alert')).toContainText('o almoxarifado tem 5 unidades');
   await page.getByLabel(`Quantidade de ${nome}`).fill('2');
   await expect(page.getByTestId('total-saida-foto')).toContainText('1 item');
   await expect.poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await page.getByRole('button', { name: 'Entregar' }).click();
   await expect(page.getByTestId('lista-saiu')).toContainText(nome);
   await expect(page.getByTestId('lista-saiu')).toContainText('Viveiro Teste');
 });
@@ -220,7 +240,7 @@ test('almoxarifado: com a IA, a saída pela foto já vem montada (em azul) e o a
   await expect(page.getByLabel(`Quantidade de ${nome}`)).toHaveClass(/campo-ia/);
   await expect(page.getByText('Carrinho de mão')).toBeVisible();
   await page.getByLabel('Para onde vai').fill('Viveiro Teste');
-  await page.getByRole('button', { name: 'Aprovar a saída' }).click();
+  await page.getByRole('button', { name: 'Entregar' }).click();
   await expect(page.getByTestId('lista-saiu')).toContainText(nome);
   await page.goto(`/almoxarifado/itens/${id}`);
   await expect(page.getByTestId('saldo-item')).toContainText('5 unidades');

@@ -3313,6 +3313,7 @@ export function almoxEntregar(app: App, auth: RecordPB, id: string, corpo: { ent
     const movs = todos(tx, 'almox_mov').filter((m) => ids.includes(String(m.item_id)));
     const faltas = faltasNaEntrega(itens, entregar, saldosAlmox(movs as never));
     if (faltas.length) throw new Error(`Não dá para entregar: ${faltas.join(' ')}`);
+    if (!itens.some((i) => Number(entregar[i.item_id]) > 0)) throw new Error('Escreva quanto está sendo entregue.');
     const agora = hojeISO();
     const ano = Number(agora.slice(0, 4));
     for (const i of itens) {
@@ -3347,4 +3348,29 @@ export function almoxEntregar(app: App, auth: RecordPB, id: string, corpo: { ent
     resultado = novo;
   });
   return resultado;
+}
+
+/**
+ * POST /api/crads/almox/saidas/recebidas — fecha a entrega das saídas sem pedido:
+ * diz quem recebeu. Só completa o que está em branco; o resto da saída não muda.
+ */
+export function almoxConfirmarSaidas(app: App, auth: RecordPB, corpo: { ids?: string[]; recebedor?: string }) {
+  const ctx = contextoDe(app, auth);
+  if (!temPermissao(ctx, 'almox_entregar')) throw new Error('Só o almoxarife registra a entrega.');
+  const recebedor = String(corpo.recebedor ?? '').trim().slice(0, 120);
+  if (!recebedor) throw new Error('Escreva quem recebeu o material.');
+  const ids = Array.isArray(corpo.ids) ? [...new Set(corpo.ids.map(String))].slice(0, 200) : [];
+  if (!ids.length) throw new Error('Escolha a saída.');
+  app.runInTransaction((tx: App) => {
+    for (const id of ids) {
+      const rec = buscar(tx, 'almox_mov', id);
+      const antes = rec && paraObjeto(colecao('almox_mov'), rec);
+      if (!antes || antes.excluido || antes.tipo !== 'saida') throw new Error('Saída não encontrada. Sincronize e tente de novo.');
+      if (String(antes.recebedor ?? '').trim()) throw new Error(`A saída ${String(antes.codigo ?? '')} já tem quem recebeu: ${String(antes.recebedor)}.`);
+      const depois = { ...antes, recebedor, versao: Number(antes.versao) + 1, atualizado_por: ctx.id };
+      gravar(tx, colecao('almox_mov'), depois);
+      auditar(tx, { colecao: 'almox_mov', registro_id: id, acao: 'entregar', antes, depois, usuario_id: ctx.id });
+    }
+  });
+  return { ok: true, confirmadas: ids.length };
 }

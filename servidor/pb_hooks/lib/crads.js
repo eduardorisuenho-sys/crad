@@ -42,6 +42,7 @@ __export(crads_exports, {
   MANUAIS_INICIAIS: () => MANUAIS_INICIAIS,
   almoxAnalisar: () => almoxAnalisar,
   almoxClassificar: () => almoxClassificar,
+  almoxConfirmarSaidas: () => almoxConfirmarSaidas,
   almoxContar: () => almoxContar,
   almoxDefinirPessoa: () => almoxDefinirPessoa,
   almoxEntregar: () => almoxEntregar,
@@ -5071,6 +5072,7 @@ function almoxEntregar(app, auth, id, corpo) {
     const movs = todos(tx, "almox_mov").filter((m) => ids.includes(String(m.item_id)));
     const faltas = faltasNaEntrega(itens, entregar, saldosAlmox(movs));
     if (faltas.length) throw new Error(`N\xE3o d\xE1 para entregar: ${faltas.join(" ")}`);
+    if (!itens.some((i) => Number(entregar[i.item_id]) > 0)) throw new Error("Escreva quanto est\xE1 sendo entregue.");
     const agora = hojeISO();
     const ano = Number(agora.slice(0, 4));
     for (const i of itens) {
@@ -5108,4 +5110,26 @@ function almoxEntregar(app, auth, id, corpo) {
     resultado2 = novo;
   });
   return resultado2;
+}
+function almoxConfirmarSaidas(app, auth, corpo) {
+  var _a;
+  const ctx = contextoDe(app, auth);
+  if (!temPermissao(ctx, "almox_entregar")) throw new Error("S\xF3 o almoxarife registra a entrega.");
+  const recebedor = String((_a = corpo.recebedor) != null ? _a : "").trim().slice(0, 120);
+  if (!recebedor) throw new Error("Escreva quem recebeu o material.");
+  const ids = Array.isArray(corpo.ids) ? [...new Set(corpo.ids.map(String))].slice(0, 200) : [];
+  if (!ids.length) throw new Error("Escolha a sa\xEDda.");
+  app.runInTransaction((tx) => {
+    var _a2, _b;
+    for (const id of ids) {
+      const rec = buscar(tx, "almox_mov", id);
+      const antes = rec && paraObjeto(colecao("almox_mov"), rec);
+      if (!antes || antes.excluido || antes.tipo !== "saida") throw new Error("Sa\xEDda n\xE3o encontrada. Sincronize e tente de novo.");
+      if (String((_a2 = antes.recebedor) != null ? _a2 : "").trim()) throw new Error(`A sa\xEDda ${String((_b = antes.codigo) != null ? _b : "")} j\xE1 tem quem recebeu: ${String(antes.recebedor)}.`);
+      const depois = __spreadProps(__spreadValues({}, antes), { recebedor, versao: Number(antes.versao) + 1, atualizado_por: ctx.id });
+      gravar(tx, colecao("almox_mov"), depois);
+      auditar(tx, { colecao: "almox_mov", registro_id: id, acao: "entregar", antes, depois, usuario_id: ctx.id });
+    }
+  });
+  return { ok: true, confirmadas: ids.length };
 }

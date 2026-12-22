@@ -108,7 +108,7 @@ export function RelatorioServico() {
   const t = servico?.totais;
   return (
     <Tela titulo="Relatório de serviço">
-      <p className="dica">Comprova o trabalho de campo no período: árvores cadastradas com fotos, coletas e registros de flor e fruto.</p>
+      <p className="dica explica">Comprova o trabalho de campo no período: árvores cadastradas com fotos, coletas e registros de flor e fruto.</p>
       {gestor && pessoas.length > 1 && (
         <div className="filtros" role="group" aria-label="Coletor">
           {pessoas.map((p) => (

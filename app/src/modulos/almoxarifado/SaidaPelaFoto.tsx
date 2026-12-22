@@ -4,7 +4,7 @@
  * as quantidades. O almoxarife confere, corrige e aprova: só então sai do estoque.
  */
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { quantidadeAlmox } from '@crads/dominio';
 import { BotaoFoto } from '../../componentes/BotaoFoto';
 import { Icone } from '../../componentes/Icone';
@@ -43,8 +43,9 @@ export function SaidaPelaFoto() {
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  if (!papel.almoxarife) return <Tela titulo="Saída pela foto"><p className="mensagem alerta">Só o almoxarife registra saídas.</p></Tela>;
-  if (!dados) return <Tela titulo="Saída pela foto"><p className="vazio">Carregando…</p></Tela>;
+  if (!papel.almoxarife) return <Tela titulo="Entregar"><p className="mensagem alerta">Só o almoxarife registra saídas.</p></Tela>;
+  if (!dados) return <Tela titulo="Entregar"><p className="vazio">Carregando…</p></Tela>;
+  const aEntregar = dados.pedidos.filter((p) => p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial');
   const itemDe = (id: string) => dados.itens.find((i) => i.id === id);
 
   async function escolher(arquivo: File) {
@@ -111,9 +112,20 @@ export function SaidaPelaFoto() {
   const total = linhas.filter((l) => l.incluir);
 
   return (
-    <Tela titulo="Saída pela foto">
+    <Tela titulo="Entregar">
+      {aEntregar.length > 0 && !foto && (
+        <section className="cartao" data-testid="tem-pedido-aprovado">
+          <h2>Pedidos prontos</h2>
+          {aEntregar.map((p) => (
+            <Link key={p.id} className="fazer-almox" to={`/almoxarifado/pedidos/${p.id}`}>
+              {String(p.solicitante_nome ?? '')} · {String(p.destino ?? '')} <b aria-hidden="true">›</b>
+            </Link>
+          ))}
+        </section>
+      )}
       <section className="cartao foto-item-novo">
-        {foto ? <MiniaturaBlob blob={foto} alt="Foto da saída" tamanho={180} /> : <p className="dica">Junte o que vai sair e tire uma foto de tudo. A IA reconhece os itens cadastrados e conta cada um. Você confere e aprova.</p>}
+        {!foto && <h2>Sem pedido</h2>}
+        {foto ? <MiniaturaBlob blob={foto} alt="Foto da saída" tamanho={180} /> : <p className="dica explica">Junte o que vai sair e tire uma foto de tudo. A IA reconhece os itens cadastrados e conta cada um. Você confere e aprova.</p>}
         <BotaoFoto aoEscolher={(f) => void escolher(f)} className={foto ? 'botao-secundario' : 'botao-grande verde'}>
           <Icone nome="camera" /> {foto ? 'Tirar outra foto' : 'Tirar foto do que vai sair'}
         </BotaoFoto>
@@ -185,7 +197,7 @@ export function SaidaPelaFoto() {
             </datalist>
           </label>
           <label>
-            Quem recebeu (opcional)
+            Quem recebeu (se já entregou)
             <input value={recebedor} onChange={(e) => setRecebedor(e.target.value)} />
           </label>
           <p className="total-prontas" data-testid="total-saida-foto">
@@ -197,9 +209,9 @@ export function SaidaPelaFoto() {
             </p>
           )}
           <button className="botao-principal" disabled={salvando}>
-            <Icone nome="certo" /> {salvando ? 'Salvando…' : 'Aprovar a saída'}
+            <Icone nome="certo" /> {salvando ? 'Salvando…' : 'Entregar'}
           </button>
-          <p className="dica">Cada item vira uma saída com código, data, hora, destino e quem aprovou.</p>
+          <p className="dica explica">Cada item vira uma saída com código, data, hora, destino e quem aprovou.</p>
         </form>
       )}
     </Tela>

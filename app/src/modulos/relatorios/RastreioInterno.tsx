@@ -36,7 +36,7 @@ export function RastreioInterno() {
 
   return (
     <Tela titulo="Rastrear código">
-      <p className="dica">Digite o código de uma árvore (MT), lote de sementes (LS), lote de mudas (LM) ou pedido de mudas (DO).</p>
+      <p className="dica explica">Digite o código de uma árvore (MT), lote de sementes (LS), lote de mudas (LM) ou pedido de mudas (DO).</p>
       <form className="linha-form" onSubmit={buscar}>
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: LM-2026-045-A" aria-label="Código" autoCapitalize="characters" />
         <button className="botao-secundario">Rastrear</button>

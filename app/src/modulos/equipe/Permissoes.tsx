@@ -92,7 +92,7 @@ export function Permissoes() {
                 })}
               </section>
             ))}
-            <p className="dica">O administrador pode tudo.</p>
+            <p className="dica explica">O administrador pode tudo.</p>
           </div>
         </>
       ) : (

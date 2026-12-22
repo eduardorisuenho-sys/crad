@@ -76,7 +76,7 @@ export function ConfigIA() {
           <p>
             Hoje: <b>{estado.usos_hoje}</b> de <b>{estado.limite_dia}</b> fotos (restam {estado.restam_hoje}).
           </p>
-          <p className="dica">Sem a chave, ou quando o limite do dia acaba, o cadastro continua: a pessoa preenche à mão.</p>
+          <p className="dica explica">Sem a chave, ou quando o limite do dia acaba, o cadastro continua: a pessoa preenche à mão.</p>
         </section>
       )}
 
@@ -106,7 +106,7 @@ export function ConfigIA() {
             Modelo
             <input value={modelo} onChange={(e) => setModelo(e.target.value)} spellCheck={false} />
           </label>
-          <p className="dica">Se o Google trocar o nome do modelo, o servidor procura outro sozinho.</p>
+          <p className="dica explica">Se o Google trocar o nome do modelo, o servidor procura outro sozinho.</p>
         </details>
         <button className="botao-principal" disabled={ocupado || !online}>
           <Icone nome="certo" /> Salvar

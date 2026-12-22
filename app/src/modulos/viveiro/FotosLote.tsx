@@ -47,7 +47,7 @@ export function FotosLote({ loteId, viveiroId, editando = false }: { loteId: str
           )}
         </div>
       ) : (
-        <p className="dica">Tire uma foto das mudas: ela aparece no catálogo para quem pede mudas.</p>
+        <p className="dica explica">Tire uma foto das mudas: ela aparece no catálogo para quem pede mudas.</p>
       )}
       <BotaoFoto aoEscolher={(f) => void tirar(f)} className="botao-secundario">
         <Icone nome="camera" /> {salvando ? 'Guardando…' : editando ? 'Inserir foto das mudas' : 'Tirar foto das mudas'}

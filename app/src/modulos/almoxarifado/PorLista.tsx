@@ -231,7 +231,7 @@ export function PorLista() {
         <>
           <section className="cartao formulario">
             <h2>Anexar planilha</h2>
-            <p className="dica">Excel (.xlsx) ou CSV. Um item por linha, na coluna "Item". As colunas "Quantidade" e "Unidade" são opcionais.</p>
+            <p className="dica explica">Excel (.xlsx) ou CSV. Um item por linha, na coluna "Item". As colunas "Quantidade" e "Unidade" são opcionais.</p>
             <label className="botao-grande verde" role="button" data-testid="anexar-planilha-almox">
               <Icone nome="baixar" /> Anexar planilha (Excel ou CSV)
               <input type="file" accept=".xlsx,.xlsm,.csv" hidden onChange={(e) => e.target.files?.[0] && void lerArquivo(e.target.files[0])} />
@@ -247,7 +247,7 @@ export function PorLista() {
               <Icone nome="lupa" /> Continuar
             </button>
           </section>
-          <p className="dica">A IA completa categoria, unidade e descrição, e o app procura fotos de uso livre para cada item. Todo item precisa de foto: escolha uma ilustrativa ou tire/anexe a sua.</p>
+          <p className="dica explica">A IA completa categoria, unidade e descrição, e o app procura fotos de uso livre para cada item. Todo item precisa de foto: escolha uma ilustrativa ou tire/anexe a sua.</p>
         </>
       )}
 

@@ -1,51 +1,98 @@
 /**
- * Almoxarifado central: abas Tem (o que há), Comprar (abaixo do mínimo), Saiu
+ * Almoxarifado central: abas Tem (o que há), Comprar (o que saiu e não foi reposto), Saiu
  * (para onde foi) e Pedidos. Cada item com foto à esquerda e a descrição ao
  * lado; a última movimentação com data, quem fez e o código.
  */
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { buscaItemAlmox, contar, listaCompras, quantidadeAlmox, ROTULO_CATEGORIA_ALMOX, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, somaPorUnidade, itensDoPedido, type ItemAlmox } from '@crads/dominio';
+import { buscaItemAlmox, contar, faltaConfirmarEntrega, listaCompras, quantidadeAlmox, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, semDesfeitos, somaPorUnidade, itensDoPedido, type ItemAlmox, type Registro } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { TotalDaLista } from '../../componentes/TotalDaLista';
+import { useApp } from '../../contexto';
+import { chamarAlmox } from './api';
 import { CLASSE_SITUACAO, dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 import { FotoItem } from './FotoItem';
 
 type Aba = 'tem' | 'comprar' | 'saiu' | 'pedidos';
 
-function LinhaItem({ i, comprar = false }: { i: ItemAlmox; comprar?: boolean }) {
-  const u = i.ultimo;
+function LinhaItem({ i, comprar = false, podeEntrada = false }: { i: ItemAlmox; comprar?: boolean; podeEntrada?: boolean }) {
   return (
-    <li>
+    <li className={comprar ? 'linha-compra' : undefined}>
       <Link to={`/almoxarifado/itens/${i.id}`} className="item-almox" data-testid="item-almox">
         <FotoItem item={i.reg} />
         <div className="item-almox-texto">
           <strong>{i.nome}</strong>
-          {i.descricao && <span className="item-almox-desc">{i.descricao}</span>}
-          <span className="dica">
-            {[i.codigo, ROTULO_CATEGORIA_ALMOX[i.categoria], i.local].filter(Boolean).join(' · ')}
-          </span>
-          <span className={`selo selo-almox ${CLASSE_SITUACAO[i.situacao]}`}>{ROTULO_SITUACAO_ITEM[i.situacao]}</span>
-          {u && (
-            <span className="rastro">
-              Último: {u.tipo === 'entrada' ? 'entrada' : u.tipo === 'saida' ? `saída${u.destino ? ` para ${u.destino}` : ''}` : 'acerto'} de {quantidadeAlmox(Math.abs(u.quantidade), i.unidade)} · {dataHoraBR(u.data)}
-              {u.por ? ` · ${u.por}` : ''} <span className="cod">{u.codigo}</span>
-            </span>
-          )}
+          {comprar && <b>{i.comprar ? quantidadeAlmox(i.comprar, i.unidade) : 'Acabou'}</b>}
+          {comprar ? <span className="dica">Tem {quantidadeAlmox(Math.max(0, i.saldo), i.unidade)}</span> : i.local && <span className="dica">{i.local}</span>}
+          {!comprar && i.situacao !== 'tem' && <span className={`selo selo-almox ${CLASSE_SITUACAO[i.situacao]}`}>{ROTULO_SITUACAO_ITEM[i.situacao]}</span>}
         </div>
-        <div className="item-almox-qtd">
-          <b>{comprar ? quantidadeAlmox(i.comprar, i.unidade) : quantidadeAlmox(Math.max(0, i.saldo), i.unidade)}</b>
-          <small>{comprar ? `comprar · tem ${quantidadeAlmox(Math.max(0, i.saldo), i.unidade)}` : i.minimo ? `mínimo ${quantidadeAlmox(i.minimo, i.unidade)}` : 'sem mínimo'}</small>
-        </div>
+        {!comprar && (
+          <div className="item-almox-qtd">
+            <b>{quantidadeAlmox(Math.max(0, i.saldo), i.unidade)}</b>
+          </div>
+        )}
       </Link>
+      {comprar && podeEntrada && (
+        <Link className="botao-secundario pequeno" aria-label={`Comprei ${i.nome}`} to={`/almoxarifado/itens/${i.id}?comprei=${i.comprar ? String(i.comprar).replace('.', ',') : ''}`}>
+          Comprei
+        </Link>
+      )}
     </li>
+  );
+}
+
+/** Uma remessa sem pedido (mesmo destino e mesmo dia) que ainda não tem quem recebeu. */
+function ConfirmarSaida({ movs }: { movs: Registro[] }) {
+  const { sessao, online, sincronizar } = useApp();
+  const [recebedor, setRecebedor] = useState('');
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const destino = String(movs[0].destino ?? '');
+
+  async function confirmar(e: FormEvent) {
+    e.preventDefault();
+    if (!recebedor.trim()) return setErro('Escreva quem recebeu o material.');
+    setErro('');
+    setOcupado(true);
+    try {
+      await sincronizar(); // a saída pode ainda estar só neste celular
+      await chamarAlmox(sessao, 'saidas/recebidas', { ids: movs.map((m) => m.id), recebedor });
+      await sincronizar();
+    } catch (e2) {
+      setErro(e2 instanceof Error ? e2.message : 'Não foi possível.');
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <form className="formulario confirmar-saida" onSubmit={(e) => void confirmar(e)} data-testid="confirmar-saida">
+      <p>
+        <b>{destino}</b> · {dataHoraBR(movs[0].criado_no_aparelho_em).slice(0, 5)}
+        <br />
+        {movs.map((m) => `${quantidadeAlmox(Number(m.quantidade), m.unidade)} · ${String(m.item_nome ?? '')}`).join('; ')}
+      </p>
+      <label>
+        <span className="so-leitor">Quem recebeu em {destino}</span>
+        <input value={recebedor} onChange={(e) => setRecebedor(e.target.value)} placeholder="Nome" />
+      </label>
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      <button className="botao-principal" disabled={ocupado || !online}>
+        <Icone nome="certo" /> {ocupado ? 'Salvando…' : 'Entregue'}
+      </button>
+    </form>
   );
 }
 
 export function Almoxarifado() {
   const dados = useAlmox();
   const papel = usePapelAlmox();
+  const { online } = useApp();
   const [params, setParams] = useSearchParams();
   const aba = (params.get('aba') as Aba) || 'tem';
   const [busca, setBusca] = useState('');
@@ -54,17 +101,26 @@ export function Almoxarifado() {
   const itens = dados.itens.filter((i) => buscaItemAlmox(i, busca));
   const compras = listaCompras(itens);
   const saidas = dados.movs.filter((m) => m.tipo === 'saida').sort((a, b) => String(b.criado_no_aparelho_em ?? '').localeCompare(String(a.criado_no_aparelho_em ?? '')));
+  const valem = new Set(semDesfeitos(saidas.concat(dados.movs.filter((m) => m.estorno_de))).map((m) => m.id));
+  const remessas = new Map<string, Registro[]>();
+  for (const m of saidas) {
+    if (!valem.has(m.id) || !faltaConfirmarEntrega(m)) continue;
+    const chave = `${String(m.destino)}|${dataHoraBR(m.criado_no_aparelho_em).slice(0, 10)}`;
+    remessas.set(chave, [...(remessas.get(chave) ?? []), m]);
+  }
   const meus = papel.veTudo ? dados.pedidos : dados.pedidos.filter((p) => p.solicitante_usuario_id === papel.id);
-  const pedidos = [...meus].sort((a, b) => String(b.enviado_em ?? b.criado_no_aparelho_em ?? '').localeCompare(String(a.enviado_em ?? a.criado_no_aparelho_em ?? '')));
+  // primeiro o que ainda falta fazer; depois os concluídos
+  const ordemPedido = (p: Registro) => (['enviado', 'aprovado', 'aprovado_parcial'].includes(String(p.situacao)) ? 0 : 1);
+  const pedidos = [...meus].sort((a, b) => ordemPedido(a) - ordemPedido(b) || String(b.enviado_em ?? b.criado_no_aparelho_em ?? '').localeCompare(String(a.enviado_em ?? a.criado_no_aparelho_em ?? '')));
   const esperando = dados.pedidos.filter((p) => p.situacao === 'enviado').length;
   const aEntregar = dados.pedidos.filter((p) => p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial').length;
   // quem só pede vê o necessário: os itens (para escolher) e os próprios pedidos
   const abas: [Aba, string, number][] = papel.veTudo
     ? [
         ['tem', 'Tem', itens.length],
-        ['comprar', 'Comprar', compras.length],
-        ['saiu', 'Saiu', saidas.length],
         ['pedidos', 'Pedidos', pedidos.length],
+        ['saiu', 'Saiu', saidas.length],
+        ['comprar', 'Comprar', compras.length],
       ]
     : [
         ['tem', 'Itens', itens.length],
@@ -76,58 +132,38 @@ export function Almoxarifado() {
     <Tela titulo="Almoxarifado" voltarPara="/">
       <div className="botoes-almox">
         {papel.almoxarife && (
-          <Link className="botao-grande verde" to="/almoxarifado/novo" data-testid="cadastrar-item">
-            <Icone nome="camera" /> Cadastrar item com foto
+          <Link className="verde" to="/almoxarifado/novo" data-testid="cadastrar-item">
+            <Icone nome="camera" tamanho={30} /> Cadastrar
           </Link>
         )}
         {papel.almoxarife && (
-          <Link className="botao-grande" to="/almoxarifado/saida-foto" data-testid="saida-foto">
-            <Icone nome="camera" /> Saída pela foto
-          </Link>
-        )}
-        {papel.almoxarife && (
-          <Link className="botao-secundario" to="/almoxarifado/lista">
-            <Icone nome="catalogo" /> Cadastrar por lista
+          <Link to="/almoxarifado/saida-foto" data-testid="saida-foto">
+            <Icone nome="certo" tamanho={30} /> Entregar
           </Link>
         )}
         {papel.pede && (
-          <Link className="botao-secundario" to="/almoxarifado/pedir" data-testid="pedir-material">
-            <Icone nome="doacao" /> Pedir material
+          <Link to="/almoxarifado/pedir" data-testid="pedir-material">
+            <Icone nome="doacao" tamanho={30} /> Pedir
           </Link>
-        )}
-        {papel.veTudo && (
-          <Link className="botao-secundario" to="/almoxarifado/relatorios">
-            <Icone nome="relatorio" /> Relatórios do almoxarifado
-          </Link>
-        )}
-        {papel.admin && (
-          <>
-            <Link className="botao-secundario" to="/almoxarifado/pessoas">
-              <Icone nome="pessoas" /> Pessoas do almoxarifado
-            </Link>
-            <Link className="botao-secundario" to="/almoxarifado/ia">
-              <Icone nome="configuracoes" /> Identificação pela foto (IA)
-            </Link>
-          </>
         )}
       </div>
 
       {papel.autoriza && esperando > 0 && (
-        <p className="mensagem alerta" data-testid="almox-esperando">
-          {contar(esperando, 'pedido espera', 'pedidos esperam')} a sua aprovação. Veja em Pedidos.
-        </p>
+        <Link className="fazer-almox" to="/almoxarifado?aba=pedidos" data-testid="almox-esperando">
+          {contar(esperando, 'pedido', 'pedidos')} para autorizar <b aria-hidden="true">›</b>
+        </Link>
       )}
       {papel.entrega && aEntregar > 0 && (
-        <p className="mensagem" data-testid="almox-a-entregar">
-          {contar(aEntregar, 'pedido aprovado espera', 'pedidos aprovados esperam')} a entrega.
-        </p>
+        <Link className="fazer-almox" to="/almoxarifado?aba=pedidos" data-testid="almox-a-entregar">
+          {contar(aEntregar, 'pedido', 'pedidos')} para entregar <b aria-hidden="true">›</b>
+        </Link>
       )}
 
       <ul className="chips abas-almox" role="tablist">
         {abas.map(([chave, rotulo, n]) => (
           <li key={chave}>
             <button type="button" role="tab" aria-selected={aba === chave} className={`chip${aba === chave ? ' ativo' : ''}`} onClick={() => setParams({ aba: chave }, { replace: true })}>
-              {rotulo} ({n})
+              {rotulo} <small>({n})</small>
             </button>
           </li>
         ))}
@@ -136,7 +172,7 @@ export function Almoxarifado() {
       {(aba === 'tem' || aba === 'comprar') && (
         <label className="busca-almox">
           <span className="so-leitor">Procurar item</span>
-          <input type="search" placeholder="Procurar item (nome, código, local)" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <input type="search" placeholder="Procurar item" value={busca} onChange={(e) => setBusca(e.target.value)} />
         </label>
       )}
 
@@ -151,17 +187,17 @@ export function Almoxarifado() {
           ) : (
             <p className="vazio">{dados.itens.length ? 'Nenhum item com esta busca.' : papel.almoxarife ? 'Nenhum item ainda. Toque em "Cadastrar item com foto".' : 'Nenhum item cadastrado ainda.'}</p>
           )}
-          <TotalDaLista partes={[contar(itens.length, 'item', 'itens'), `${itens.filter((i) => i.situacao === 'acabou' || i.situacao === 'abaixo').length} para comprar`]} testid="total-tem" />
+          <TotalDaLista partes={[contar(itens.length, 'item', 'itens'), papel.veTudo ? `${compras.length} para comprar` : '']} testid="total-tem" />
         </>
       )}
 
       {aba === 'comprar' && (
         <>
-          <p className="dica">Tudo o que acabou ou está abaixo do mínimo, e quanto comprar para voltar ao mínimo.</p>
+          <p className="dica explica">O que sai entra aqui sozinho. Ao dar a entrada, some da lista.</p>
           {compras.length ? (
             <ul className="lista" data-testid="lista-comprar">
               {compras.map((i) => (
-                <LinhaItem key={i.id} i={i} comprar />
+                <LinhaItem key={i.id} i={i} comprar podeEntrada={papel.almoxarife} />
               ))}
             </ul>
           ) : (
@@ -173,24 +209,33 @@ export function Almoxarifado() {
 
       {aba === 'saiu' && (
         <>
+          {remessas.size > 0 && (
+            <section className="cartao" data-testid="falta-confirmar">
+              <h2>Quem recebeu?</h2>
+              {papel.entrega ? [...remessas].map(([k, movs]) => <ConfirmarSaida key={k} movs={movs} />) : <p className="dica">{contar(remessas.size, 'entrega espera', 'entregas esperam')} o almoxarife confirmar.</p>}
+              {papel.entrega && !online && <p className="mensagem alerta">Precisa de internet para confirmar.</p>}
+            </section>
+          )}
           {saidas.length ? (
             <ul className="lista" data-testid="lista-saiu">
               {saidas.map((m) => (
-                <li key={m.id} className="item-lista saida-almox">
-                  <div>
-                    <strong>
-                      {quantidadeAlmox(Number(m.quantidade), m.unidade)} · {String(m.item_nome ?? '')}
-                    </strong>
-                    <span>
-                      Para <b>{String(m.destino ?? '')}</b>
-                      {m.recebedor ? ` · recebeu ${String(m.recebedor)}` : ''}
-                    </span>
+                <li key={m.id}>
+                  <details className="item-lista saida-almox">
+                    <summary>
+                      <div>
+                        <strong>
+                          {quantidadeAlmox(Number(m.quantidade), m.unidade)} · {String(m.item_nome ?? '')}
+                        </strong>
+                        <span>
+                          {String(m.destino ?? '')} · {dataHoraBR(m.criado_no_aparelho_em).slice(0, 5)}
+                        </span>
+                      </div>
+                      <span className={`selo${!valem.has(m.id) ? '' : faltaConfirmarEntrega(m) ? ' perto' : ' ok'}`}>{!valem.has(m.id) ? 'Desfeita' : faltaConfirmarEntrega(m) ? 'Falta confirmar' : '✓ Entregue'}</span>
+                    </summary>
                     <span className="rastro">
-                      {dataHoraBR(m.criado_no_aparelho_em)}
-                      {m.feito_por_nome ? ` · entregou ${String(m.feito_por_nome)}` : ''}
-                      {m.pedido_codigo ? ` · pedido ${String(m.pedido_codigo)}` : ''} <span className="cod">{String(m.codigo ?? '')}</span>
+                      {[dataHoraBR(m.criado_no_aparelho_em), m.recebedor && `recebeu ${String(m.recebedor)}`, m.feito_por_nome && `entregou ${String(m.feito_por_nome)}`, m.pedido_codigo && `pedido ${String(m.pedido_codigo)}`, String(m.codigo ?? '')].filter(Boolean).join(' · ')}
                     </span>
-                  </div>
+                  </details>
                 </li>
               ))}
             </ul>
@@ -212,12 +257,14 @@ export function Almoxarifado() {
                     <Link to={`/almoxarifado/pedidos/${p.id}`} className="item-lista">
                       <div>
                         <strong>
-                          {String(p.codigo ?? '')} · {String(p.solicitante_nome ?? '')}
+                          {String(p.solicitante_nome ?? '')} · {String(p.destino ?? '')}
                         </strong>
                         <span>
-                          Para {String(p.destino ?? '')} · {itensP.map((i) => `${i.nome} (${quantidadeAlmox(i.aprovada ?? i.pedida, i.unidade)})`).join('; ')}
+                          {itensP.map((i) => `${i.nome} (${quantidadeAlmox(i.aprovada ?? i.pedida, i.unidade)})`).join('; ')}
                         </span>
-                        <span className="rastro">{dataHoraBR(p.enviado_em ?? p.criado_no_aparelho_em)}</span>
+                        <span className="rastro">
+                          {dataHoraBR(p.enviado_em ?? p.criado_no_aparelho_em)} · {String(p.codigo ?? '')}
+                        </span>
                       </div>
                       <span className={`selo${p.situacao === 'entregue' ? ' ok' : p.situacao === 'enviado' ? ' perto' : ''}`}>{ROTULO_SITUACAO_PEDIDO_ALMOX[String(p.situacao)] ?? String(p.situacao)}</span>
                     </Link>
@@ -230,6 +277,30 @@ export function Almoxarifado() {
           )}
           <TotalDaLista partes={[contar(pedidos.length, 'pedido'), esperando ? `${esperando} esperando aprovação` : '', aEntregar ? `${aEntregar} a entregar` : '']} testid="total-pedidos-almox" />
         </>
+      )}
+
+      {papel.veTudo && (
+        <details className="mais-almox">
+          <summary>Mais opções</summary>
+          {papel.almoxarife && (
+            <Link className="botao-secundario" to="/almoxarifado/lista">
+              <Icone nome="catalogo" /> Cadastrar por lista ou planilha
+            </Link>
+          )}
+          <Link className="botao-secundario" to="/almoxarifado/relatorios">
+            <Icone nome="relatorio" /> Relatórios
+          </Link>
+          {papel.admin && (
+            <>
+              <Link className="botao-secundario" to="/almoxarifado/pessoas">
+                <Icone nome="pessoas" /> Pessoas
+              </Link>
+              <Link className="botao-secundario" to="/almoxarifado/ia">
+                <Icone nome="configuracoes" /> IA das fotos
+              </Link>
+            </>
+          )}
+        </details>
       )}
     </Tela>
   );

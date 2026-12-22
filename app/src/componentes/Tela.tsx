@@ -1,6 +1,10 @@
-/** Moldura de toda tela: título grande, botão voltar e a faixa de sincronização. */
+/**
+ * Moldura de toda tela: título grande, botão voltar e a faixa de sincronização.
+ * As explicações (className "explica") ficam escondidas; o botão "?" só existe
+ * nas telas que têm alguma e mostra ou esconde todas.
+ */
 import { RodapeLogomarca } from './RodapeLogomarca';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { tomDaRota } from './tons';
 import { BarraSync } from './BarraSync';
@@ -9,8 +13,9 @@ import { Icone } from './Icone';
 export function Tela({ titulo, children, voltar = true, voltarPara, acima }: { titulo: string; children: ReactNode; voltar?: boolean; voltarPara?: string; acima?: ReactNode }) {
   const navegar = useNavigate();
   const tom = tomDaRota(useLocation().pathname);
+  const [explicar, setExplicar] = useState(false);
   return (
-    <div className={tom ? `tela tom-${tom}` : 'tela'} data-tom={tom ?? undefined}>
+    <div className={['tela', tom && `tom-${tom}`, explicar && 'com-explicacao'].filter(Boolean).join(' ')} data-tom={tom ?? undefined}>
       {acima}
       <header className="topo">
         {voltar ? (
@@ -21,6 +26,9 @@ export function Tela({ titulo, children, voltar = true, voltarPara, acima }: { t
           <span className="topo-espaco" />
         )}
         <h1>{titulo}</h1>
+        <button type="button" className="botao-explicar" aria-label="Explicar esta tela" aria-pressed={explicar} onClick={() => setExplicar(!explicar)}>
+          ?
+        </button>
       </header>
       <BarraSync />
       <main className="conteudo">

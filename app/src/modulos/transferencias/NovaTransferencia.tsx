@@ -121,7 +121,7 @@ export function NovaTransferencia() {
           <button className="botao-principal" disabled={enviando || !online}>
             <Icone nome="certo" /> {enviando ? 'Enviando…' : 'Registrar o envio'}
           </button>
-          <p className="dica">Sai deste lote e já entra num lote novo do outro viveiro, na mesma medida. O outro viveiro não precisa confirmar.</p>
+          <p className="dica explica">Sai deste lote e já entra num lote novo do outro viveiro, na mesma medida. O outro viveiro não precisa confirmar.</p>
         </form>
       )}
       {!lote && erro && <p className="erro">{erro}</p>}

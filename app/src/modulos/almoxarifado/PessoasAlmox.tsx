@@ -86,8 +86,8 @@ export function PessoasAlmox() {
   return (
     <Tela titulo="Pessoas do almoxarifado">
       {!online && <p className="mensagem alerta">Precisa de internet para ver e mudar as pessoas.</p>}
-      <p className="dica">Toque no botão para dar ou tirar o acesso.</p>
-      <ul className="dica">
+      <p className="dica explica">Toque no botão para dar ou tirar o acesso.</p>
+      <ul className="dica explica">
         <li><b>Pedir material:</b> vê os itens e faz pedidos.</li>
         <li><b>Almoxarife:</b> cadastra itens, dá entrada e saída e entrega. Também pode pedir.</li>
         <li><b>Autorizar pedido:</b> aprova ou recusa os pedidos, como o administrador.</li>
@@ -152,7 +152,7 @@ export function PessoasAlmox() {
       <details className="cartao">
         <summary>Outra pessoa da SEMARH, pelo e-mail</summary>
         <form className="formulario" onSubmit={(e) => void adicionar(e)} data-testid="form-pessoa-almox">
-          <p className="dica">Para quem não é viveirista nem coletor. A pessoa precisa já ter conta no app. Ela entra podendo pedir material; depois, mude nos botões.</p>
+          <p className="dica explica">Para quem não é viveirista nem coletor. A pessoa precisa já ter conta no app. Ela entra podendo pedir material; depois, mude nos botões.</p>
           <label>
             E-mail da pessoa
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />

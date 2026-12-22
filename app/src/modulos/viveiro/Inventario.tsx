@@ -36,7 +36,7 @@ export function Inventario() {
   return (
     <Tela titulo="Inventário">
       {feito && <p className="mensagem">{feito}</p>}
-      <p className="dica">Conte as mudas de cada lote e anote. Deixe em branco o que não contou.</p>
+      <p className="dica explica">Conte as mudas de cada lote e anote. Deixe em branco o que não contou.</p>
       <ul className="lista">
         {lotes.map((l) => {
           const c = contagem[l.lote.id];

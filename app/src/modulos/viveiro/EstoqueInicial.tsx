@@ -134,7 +134,7 @@ export function EstoqueInicial() {
 
       {modo === 'escolher' && (
         <div className="lista-grande">
-          <p className="dica">Cadastre as mudas que já existiam no viveiro antes do app. Elas entram como prontas para ir ao campo, ou na data que você indicar se ainda não estiverem. A origem das sementes fica como “não registrada”.</p>
+          <p className="dica explica">Cadastre as mudas que já existiam no viveiro antes do app. Elas entram como prontas para ir ao campo, ou na data que você indicar se ainda não estiverem. A origem das sementes fica como “não registrada”.</p>
           <button className="botao-grande" onClick={() => setModo('uma')}>
             <Icone nome="muda" tamanho={40} />
             <span>
@@ -206,7 +206,7 @@ export function EstoqueInicial() {
 
       {modo === 'lista' && (
         <>
-          <p className="dica">Escreva a quantidade só nas espécies que existem no viveiro.</p>
+          <p className="dica explica">Escreva a quantidade só nas espécies que existem no viveiro.</p>
           <input className="campo-busca" type="search" placeholder="Procurar espécie" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar espécie" />
           <ul className="lista" data-testid="lista-estoque">
             {especies
@@ -227,7 +227,7 @@ export function EstoqueInicial() {
               ))}
           </ul>
           <div className="formulario" data-testid="prontas-lista">
-            <p className="dica">Vale para todas as espécies desta lista.</p>
+            <p className="dica explica">Vale para todas as espécies desta lista.</p>
             {escolhaProntas}
           </div>
           <button

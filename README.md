@@ -873,11 +873,17 @@ O **grupo gestor** vê tudo e não muda nada. O **administrador** vê e muda tud
 
 **Todo item tem foto:** a tirada/anexada pela pessoa ou a ilustrativa escolhida. Sem foto, o app não salva.
 
-**Saída pela foto:** o almoxarife junta o que vai sair e tira uma foto de tudo. A IA reconhece os itens **já cadastrados** e conta cada um; o app monta a lista (quantidades em azul) e mostra à parte o que está na foto sem cadastro. O almoxarife confere, corrige, põe outros itens se faltar, diz o destino e toca em **Aprovar a saída**: só então sai do estoque (uma saída por item, com código, data, hora e quem aprovou). A IA erra ao contar muitos objetos iguais (ex.: 200 tubetes), por isso a conferência é obrigatória. Sem IA ou sem internet, escolhe os itens na lista.
+**Tela simples:** três botões (*Cadastrar*, *Entregar*, *Pedir*), o que falta fazer em destaque e as abas. O resto fica em *Mais opções*. Tocar numa saída mostra hora, quem recebeu, quem entregou, pedido e código.
+
+**Pedido ou saída?** São dois caminhos para o mesmo lugar, e nunca se registra os dois:
+- **Com pedido:** alguém pede → é autorizado → o almoxarife toca em **Entregue** (já vem escrito quem pediu como quem recebeu). O app tira do estoque sozinho e o item aparece em *Saiu*. A ficha do pedido mostra os três passos.
+- **Sem pedido:** o almoxarife usa **Entregar** (que mostra antes os pedidos prontos, para não registrar duas vezes) ou o botão *Saída* na ficha do item. Se ainda não sabe quem recebeu, a remessa fica em *Saiu → Quem recebeu?*, até escrever o nome e tocar em **Entregue** (só completa o que está em branco; fica na auditoria).
+
+**Entregar sem pedido, pela foto:** o almoxarife junta o que vai sair e tira uma foto de tudo. A IA reconhece os itens **já cadastrados** e conta cada um; o app monta a lista (quantidades em azul) e mostra à parte o que está na foto sem cadastro. O almoxarife confere, corrige, põe outros itens se faltar, diz o destino e toca em **Entregar**: só então sai do estoque (uma saída por item, com código, data, hora e quem aprovou). A IA erra ao contar muitos objetos iguais (ex.: 200 tubetes), por isso a conferência é obrigatória. Sem IA ou sem internet, escolhe os itens na lista.
 
 **Estoque sempre bate com o histórico:** a quantidade só muda por **entrada**, **saída** (com destino) ou **acerto** (com motivo). O saldo nunca fica negativo (o servidor recusa, mesmo com dois celulares sem internet). "Desfazer" não apaga: registra um acerto ligado ao lançamento. Editar o item guarda o que era, o que ficou, quem e quando.
 
-**Abas:** *Tem*, *Comprar* (abaixo do mínimo, com quanto comprar), *Saiu* (para onde, quem recebeu, quando) e *Pedidos*, todas com **Total**. Avisos com som e vibração: pedido novo (administrador), aprovado (quem pediu e almoxarife), recusado e entregue (quem pediu), cancelado.
+**Abas:** *Tem*, *Pedidos* (primeiro os que faltam fazer), *Saiu* (para onde, quem recebeu, quando) e *Comprar*, todas com **Total**. **A lista de compras se enche sozinha:** cada saída entra nela, mesmo sem mínimo definido, e sai quando se dá a entrada (botão **Comprei**). Quanto comprar = o que saiu e não foi reposto, ou o que falta para o mínimo (o maior dos dois). Lançamento desfeito não conta. Avisos com som e vibração: pedido novo (administrador), aprovado (quem pediu e almoxarife), recusado e entregue (quem pediu), cancelado.
 
 **Códigos:** item `AL-0001`, movimentação `MA-2026-0001`, pedido `PA-2026-0001`. Cada registro guarda data, hora e quem fez.
 
@@ -1178,3 +1184,7 @@ No app, entre como gestor e vá em **Espécies → Importar**.
 - Pacote de campo com mapa de fundo sem internet (PMTiles).
 - Modelo do termo de doação de mudas: a estrutura está pronta (texto configurável).
 - Modelo da ficha de solicitação de mudas.
+
+### Textos de explicação e avisos de código
+
+As explicações ficam escondidas. O botão **?** no alto aparece só nas telas que têm alguma e mostra ou esconde todas (no código: `className="dica explica"`; avisos de erro, de privacidade e do que falta fazer nunca levam `explica`). O aviso de que um código provisório mudou só aparece para árvores e lotes, que têm etiqueta; em pedidos e no almoxarifado a troca é silenciosa e o código continua no histórico.

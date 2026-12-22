@@ -233,6 +233,14 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     const contado = await chamar(s, almox.token, 'POST', '/api/crads/almox/contar', { imagem: 'A'.repeat(500) });
     expect(contado.dados).toMatchObject({ ok: true, itens: [{ item_id: item, nome: 'Luva de raspa', unidade: 'par', quantidade: 3, certeza: 'alta' }], nao_cadastrados: ['Carrinho de mão'] });
     expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/contar', { imagem: 'A'.repeat(500) })).status).toBe(400);
+    // saída sem pedido: depois se diz quem recebeu, uma vez só, e fica na auditoria
+    const semPedido = (await receber(almox.token, 'almox_mov')).find((m) => m.tipo === 'saida' && !m.pedido_id)!;
+    const confirmar = (token: string, corpo: unknown) => chamar(s, token, 'POST', '/api/crads/almox/saidas/recebidas', corpo as never);
+    expect((await confirmar(pede.token, { ids: [semPedido.id], recebedor: 'Ana' })).status).toBe(400);
+    expect((await confirmar(almox.token, { ids: [semPedido.id] })).dados.message).toMatch(/quem recebeu/);
+    expect((await confirmar(almox.token, { ids: [semPedido.id], recebedor: 'Ana' })).dados).toEqual({ ok: true, confirmadas: 1 });
+    expect((await receber(almox.token, 'almox_mov')).find((m) => m.id === semPedido.id)).toMatchObject({ recebedor: 'Ana', quantidade: 5, destino: 'CRAD Gurupi' });
+    expect((await confirmar(almox.token, { ids: [semPedido.id], recebedor: 'Outra' })).dados.message).toMatch(/já tem quem recebeu: Ana/);
     // pedido entregue não pode ser cancelado
     expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'alterar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
   });

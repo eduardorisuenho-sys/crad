@@ -32,7 +32,7 @@ export function BotaoLens({ obterFoto, nome }: { obterFoto: () => Promise<Blob |
         <Icone nome="lupa" /> Pesquisar no Google Lens
       </button>
       {msg && <p className="dica" data-testid="lens-msg">{msg}</p>}
-      <p className="dica">O Lens só sugere nomes. Confira com a ficha da espécie antes de escolher.</p>
+      <p className="dica explica">O Lens só sugere nomes. Confira com a ficha da espécie antes de escolher.</p>
     </>
   );
 }

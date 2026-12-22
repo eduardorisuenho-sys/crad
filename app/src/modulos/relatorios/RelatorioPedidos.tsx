@@ -98,7 +98,7 @@ export function RelatorioPedidos() {
 
   return (
     <Tela titulo="Pedidos de mudas">
-      <p className="dica">Quem pediu, quantas mudas, quais espécies, quando e o que aconteceu com cada pedido. Os dados são os do aparelho (já sincronizados). CPF, telefone e e-mail não aparecem.</p>
+      <p className="dica explica">Quem pediu, quantas mudas, quais espécies, quando e o que aconteceu com cada pedido. Os dados são os do aparelho (já sincronizados). CPF, telefone e e-mail não aparecem.</p>
 
       {/* ---- filtros */}
       <section className="cartao" data-testid="filtros-pedidos">
@@ -330,7 +330,7 @@ export function RelatorioPedidos() {
       {/* ---- baixar */}
       <section className="cartao">
         <h2>Baixar este relatório</h2>
-        <p className="dica">Com os filtros escolhidos. A planilha traz uma aba para cada tabela e uma linha por espécie de cada pedido.</p>
+        <p className="dica explica">Com os filtros escolhidos. A planilha traz uma aba para cada tabela e uma linha por espécie de cada pedido.</p>
         <div className="acoes">
           <button className="botao-secundario" onClick={() => void exportar('xlsx')} disabled={!!gerando}>
             <Icone nome="baixar" /> {gerando === 'xlsx' ? 'Gerando…' : 'Planilha'}

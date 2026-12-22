@@ -73,7 +73,7 @@ export function DetalheMatriz() {
   if (corrigindo) {
     return (
       <Tela titulo={`Identificação de ${codigo}`}>
-        <p className="dica">Escolha a espécie confirmada. A identificação fica como “certo”.</p>
+        <p className="dica explica">Escolha a espécie confirmada. A identificação fica como “certo”.</p>
         <EscolherEspecie
           aoEscolher={async (especieId) => {
             await repo.salvar('matriz', { especie_id: especieId, grau_certeza: 'certo' }, id);

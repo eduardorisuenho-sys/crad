@@ -108,7 +108,7 @@ export function Comparar() {
 
   return (
     <Tela titulo="Comparar viveiros">
-      <p className="dica">O que cada viveiro tem de sementes e de mudas, espécie por espécie, e como falar com cada um.</p>
+      <p className="dica explica">O que cada viveiro tem de sementes e de mudas, espécie por espécie, e como falar com cada um.</p>
       {!online && <p className="mensagem alerta">Conecte-se à internet para ver o estoque de todos os viveiros.</p>}
       {erro && <p className="erro">{erro}</p>}
       {online && !r && !erro && <p className="vazio">Carregando…</p>}
@@ -125,7 +125,7 @@ export function Comparar() {
           </ul>
           <section className="cartao" data-testid="bancos-viveiros">
             <h2>Banco de sementes de cada viveiro</h2>
-            <p className="dica">Se um viveiro aparece sem sementes, aqui está o porquê.</p>
+            <p className="dica explica">Se um viveiro aparece sem sementes, aqui está o porquê.</p>
             {[...viveiros, ...(estoques?.bancos?.[''] ? [{ id: '', nome: 'Sem viveiro', sigla: '', telefone: '' }] : [])].map((v) => {
               const b = estoques?.bancos?.[v.id] ?? { coletas: 0, lotes: 0, com_saldo: 0, acabaram: 0, sem_especie: 0, esperando_lote: 0 };
               const equipe = (estoques?.contatos ?? []).filter((c) => c.viveiro_id === v.id);

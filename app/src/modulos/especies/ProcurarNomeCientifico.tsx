@@ -31,7 +31,7 @@ export function ProcurarNomeCientifico({ nomes, aoEscolher }: { nomes: string[];
   return (
     <section className="cartao" data-testid="procurar-nome-cientifico">
       <h2>Procurar o nome científico</h2>
-      <p className="dica">Pelo nome popular, na lista oficial do Tocantins (Flora e Funga do Brasil), no GBIF e na Wikipédia. Aceita erro de digitação e outras grafias. Você escolhe a espécie certa.</p>
+      <p className="dica explica">Pelo nome popular, na lista oficial do Tocantins (Flora e Funga do Brasil), no GBIF e na Wikipédia. Aceita erro de digitação e outras grafias. Você escolhe a espécie certa.</p>
       <button type="button" className="botao-secundario" disabled={!validos.length || procurando || !online} onClick={() => void procurar()}>
         <Icone nome="lupa" /> {procurando ? 'Procurando…' : validos.length ? `Procurar “${validos.join('”, “')}”` : 'Escreva um nome popular acima'}
       </button>

@@ -30,6 +30,9 @@ const LOTE_ENVIO = 50;
 /** Novidade vinda do servidor: como estava no aparelho (undefined = não tinha) e como ficou. */
 export type AoReceber = (colecao: string, antes: Registro | undefined, depois: Registro) => void;
 
+/** O código fica escrito numa etiqueta ou plaqueta: se mudar, a pessoa precisa saber. */
+const COM_ETIQUETA = ['matriz', 'lote_sementes', 'lote_mudas'];
+
 export class Sincronizador {
   private rodando: Promise<ResumoSync> | null = null;
 
@@ -53,6 +56,8 @@ export class Sincronizador {
 
   private async rodada(): Promise<ResumoSync> {
     const resumo: ResumoSync = { enviadas: 0, recebidos: 0, arquivos: 0, avisos: 0 };
+    // fecha os avisos antigos de troca de código do que não tem etiqueta (pedidos, almoxarifado)
+    await this.db._avisos.filter((a) => a.tipo === 'codigo' && !a.resolvido && !COM_ETIQUETA.includes(a.colecao)).modify({ resolvido: true });
     await this.enviarFila(resumo);
     await this.enviarArquivos(resumo);
     await this.receber(resumo);
@@ -129,13 +134,13 @@ export class Sincronizador {
       }
       // Estoque inicial sempre nasce com código provisório: a troca é esperada, não vira aviso.
       const esperado = op.colecao === 'lote_mudas' && res.registro?.origem === 'estoque_inicial';
-      if (res.codigo_alterado && !esperado) {
+      if (res.codigo_alterado && !esperado && COM_ETIQUETA.includes(op.colecao)) {
         await this.db._avisos.put({
           id: `${op.op_id}-codigo`,
           tipo: 'codigo',
           colecao: op.colecao,
           registro_id: op.registro_id,
-          mensagem: `O código ${res.codigo_alterado.de} virou ${res.codigo_alterado.para}. Troque a etiqueta se já tiver escrito o código antigo.`,
+          mensagem: `Na etiqueta, troque ${res.codigo_alterado.de} por ${res.codigo_alterado.para}.`,
           detalhes: res.codigo_alterado,
           criado_em: agora(),
           resolvido: false,

@@ -180,7 +180,7 @@ export function FichaEspecie() {
       )}
       <section className="cartao" data-testid="nomes-populares">
         <h2>Nomes populares</h2>
-        {gestor && <p className="dica">Uma espécie pode ter vários nomes populares. Escreva um de cada vez ou vários separados por vírgula.</p>}
+        {gestor && <p className="dica explica">Uma espécie pode ter vários nomes populares. Escreva um de cada vez ou vários separados por vírgula.</p>}
         <ul className="chips">
           {nova
             ? nomesNovos.map((n) => (
@@ -250,7 +250,7 @@ export function FichaEspecie() {
           </section>
         ))}
         {nova && (
-          <p className="dica" data-testid="dica-wikipedia">
+          <p className="dica explica" data-testid="dica-wikipedia">
             Só o nome popular é obrigatório. Se deixar o nome científico ou a família em branco, o app procura sozinho (lista oficial do Tocantins, GBIF e Wikipédia) assim que houver internet: com uma resposta só, preenche e marca para conferir; com várias, marca para você escolher em “Procurar o nome científico”.
           </p>
         )}

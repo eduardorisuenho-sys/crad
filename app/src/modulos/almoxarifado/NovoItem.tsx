@@ -223,7 +223,7 @@ export function NovoItem() {
         <button className="botao-principal" disabled={salvando}>
           <Icone nome="certo" /> {salvando ? 'Salvando…' : 'Salvar item'}
         </button>
-        <p className="dica">Fica registrado: o código do item, o código da entrada, a data, a hora e quem cadastrou.</p>
+        <p className="dica explica">Fica registrado: o código do item, o código da entrada, a data, a hora e quem cadastrou.</p>
       </form>
     </Tela>
   );

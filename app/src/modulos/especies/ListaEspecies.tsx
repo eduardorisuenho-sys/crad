@@ -60,7 +60,7 @@ export function ListaEspecies() {
       {gestor && (
         <details className="cartao">
           <summary>Assistente de identificação</summary>
-          <p className="dica">As perguntas padrão (folha, disposição, látex, espinhos, casca, flor, fruto) servem para marcar as características de cada espécie na ficha.</p>
+          <p className="dica explica">As perguntas padrão (folha, disposição, látex, espinhos, casca, flor, fruto) servem para marcar as características de cada espécie na ficha.</p>
           <div className="acoes">
             <button className="botao-secundario" onClick={async () => { const q = await criarPerguntasPadrao(db, repo); setAviso(`${q} ${pl(q, 'pergunta criada', 'perguntas criadas')}.`); }}>
               Criar perguntas padrão

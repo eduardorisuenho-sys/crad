@@ -159,7 +159,7 @@ export function Manuais() {
 
   return (
     <Tela titulo="Manual do viveirista">
-      <p className="dica">Material técnico e prático para o viveiro: germinação de sementes, produção de mudas e mais. Abriu uma vez, fica guardado no celular.</p>
+      <p className="dica explica">Material técnico e prático para o viveiro: germinação de sementes, produção de mudas e mais. Abriu uma vez, fica guardado no celular.</p>
       {erro && (
         <p className="mensagem alerta" role="alert">
           {erro}

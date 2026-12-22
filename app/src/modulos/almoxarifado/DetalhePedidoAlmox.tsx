@@ -16,14 +16,15 @@ import { dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 export function DetalhePedidoAlmox() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
-  const { sessao, repo, online, sincronizar } = useApp();
+  const { db, sessao, repo, online, sincronizar } = useApp();
   const dados = useAlmox();
   const papel = usePapelAlmox();
   const [qtd, setQtd] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState('');
-  const [recebedor, setRecebedor] = useState('');
+  // quase sempre quem pediu é quem recebe: já vem escrito e dá para trocar
+  const [quemRecebeu, setRecebedor] = useState<string | null>(null);
   const [erro, setErro] = useState('');
-  const [msg, setMsg] = useState(params.get('novo') ? 'Pedido enviado. Agora espere a autorização; você recebe um aviso.' : '');
+  const [msg, setMsg] = useState(params.get('novo') ? 'Pedido enviado. Você recebe um aviso.' : '');
   const [ocupado, setOcupado] = useState(false);
 
   if (!dados) return <Tela titulo="Pedido"><p className="vazio">Carregando…</p></Tela>;
@@ -32,6 +33,8 @@ export function DetalhePedidoAlmox() {
   const itens = itensDoPedido(p);
   const saldoDe = (itemId: string) => dados.itens.find((i) => i.id === itemId)?.saldo ?? 0;
   const sit = String(p.situacao);
+  const recebedor = quemRecebeu ?? String(p.solicitante_nome ?? '');
+  const aEntregar = sit === 'aprovado' || sit === 'aprovado_parcial';
   const meu = p.solicitante_usuario_id === papel.id;
   const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : String(padrao));
 
@@ -39,8 +42,11 @@ export function DetalhePedidoAlmox() {
     setErro('');
     setOcupado(true);
     try {
-      await chamarAlmox(sessao, caminho, corpo);
+      const novo = await chamarAlmox<{ versao?: number }>(sessao, caminho, corpo);
       await sincronizar();
+      // se já havia uma sincronização em andamento, ela começou antes desta mudança: baixa de novo
+      const local = await db.colecao('almox_pedido').get(id);
+      if (Number(local?.versao ?? 0) < Number(novo?.versao ?? 0)) await sincronizar();
       setMsg(ok);
       setQtd({});
     } catch (e) {
@@ -59,6 +65,18 @@ export function DetalhePedidoAlmox() {
 
   return (
     <Tela titulo={`Pedido ${String(p.codigo ?? '')}`}>
+      {!['recusado', 'cancelado'].includes(sit) && (
+        <ol className="passos-almox" data-testid="passos-pedido" aria-label="Andamento do pedido">
+          {(['Pedido', 'Autorizado', 'Entregue'] as const).map((rotulo, k) => {
+            const feitos = sit === 'entregue' ? 3 : aEntregar ? 2 : 1;
+            return (
+              <li key={rotulo} className={k < feitos ? 'feito' : k === feitos ? 'agora' : ''} aria-current={k === feitos ? 'step' : undefined}>
+                <b>{k < feitos ? '✓' : k + 1}</b> {rotulo}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <section className="cartao">
         <p>
           <span className={`selo${sit === 'entregue' ? ' ok' : sit === 'enviado' ? ' perto' : ''}`} data-testid="situacao-pedido-almox">
@@ -140,13 +158,13 @@ export function DetalhePedidoAlmox() {
       {sit === 'enviado' && papel.autoriza && (
         <section className="cartao formulario" data-testid="analisar-pedido-almox">
           <h2>Aprovar o pedido</h2>
-          <p className="dica">A quantidade já vem limitada ao que o almoxarifado tem. Aprovar em parte ou recusar pede o motivo.</p>
+          <p className="dica explica">A quantidade já vem limitada ao que o almoxarifado tem. Aprovar em parte ou recusar pede o motivo.</p>
           <label>
             Motivo (quando aprovar em parte ou recusar)
             <input value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </label>
           {!online && <p className="mensagem alerta">Precisa de internet para aprovar.</p>}
-          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/analisar`, { aprovar: mapa((i) => Math.min(i.pedida, Math.max(0, saldoDe(i.item_id)))), motivo }, 'Pedido analisado. Quem pediu e o almoxarife recebem o aviso.')}>
+          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/analisar`, { aprovar: mapa((i) => Math.min(i.pedida, Math.max(0, saldoDe(i.item_id)))), motivo }, 'Pedido autorizado.')}>
             <Icone nome="certo" /> Aprovar
           </button>
           <button className="botao-secundario" disabled={ocupado || !online} onClick={() => (motivo.trim() ? void acao(`pedido/${id}/analisar`, { aprovar: {}, motivo }, 'Pedido recusado.') : setErro('Escreva o motivo da recusa.'))}>
@@ -158,12 +176,13 @@ export function DetalhePedidoAlmox() {
       {(sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega && (
         <section className="cartao formulario" data-testid="entregar-pedido-almox">
           <h2>Entregar</h2>
+          <p className="dica explica">Toque em "Entregue" quando a pessoa receber o material. O app tira do estoque sozinho: não precisa registrar outra saída.</p>
           <label>
             Quem recebeu
             <input required value={recebedor} onChange={(e) => setRecebedor(e.target.value)} placeholder="Nome de quem levou o material" />
           </label>
           {!online && <p className="mensagem alerta">Precisa de internet para entregar.</p>}
-          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/entregar`, { entregar: mapa((i) => i.aprovada ?? i.pedida), recebedor }, 'Entregue. O estoque foi atualizado e quem pediu recebe o aviso.')}>
+          <button className="botao-principal" disabled={ocupado || !online} onClick={() => void acao(`pedido/${id}/entregar`, { entregar: mapa((i) => i.aprovada ?? i.pedida), recebedor }, 'Pedido concluído.')}>
             <Icone nome="certo" /> Entregue
           </button>
         </section>

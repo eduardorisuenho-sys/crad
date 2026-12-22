@@ -65,7 +65,7 @@ export function ListaAjuda() {
   const { paraVoce, outros } = separarPorPerfil(EPISODIOS, [...(perfis.filter((p) => p !== 'almoxarife' && p !== 'pede_almox') as PerfilEpisodio[]), ...(sessao?.solicitante ? (['solicitante'] as const) : [])], !!sessao?.gestorGeral);
   return (
     <Tela titulo="Ajuda">
-      <p className="dica">Vídeos curtos, passo a passo. Guarde no celular para ver sem internet.</p>
+      <p className="dica explica">Vídeos curtos, passo a passo. Guarde no celular para ver sem internet.</p>
       <h2 className="subtitulo">{sessao ? 'Para você' : 'Para começar'}</h2>
       <ul className="lista lista-videos">
         {paraVoce.map((e) => (

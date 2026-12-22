@@ -168,7 +168,7 @@ export function ImportarEspecies() {
                 )}
               </div>
             )}
-            <p className="dica">Ou escolha abaixo o pacote “Darwin Core Archive” (.zip) baixado do site do JBRJ (ipt.jbrj.gov.br).</p>
+            <p className="dica explica">Ou escolha abaixo o pacote “Darwin Core Archive” (.zip) baixado do site do JBRJ (ipt.jbrj.gov.br).</p>
             <div className="formulario">
               <label>
                 UF

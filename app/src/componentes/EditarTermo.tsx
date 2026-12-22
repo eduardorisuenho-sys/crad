@@ -31,7 +31,7 @@ export function EditarTermo() {
   return (
     <details className="cartao" data-testid="editar-termo">
       <summary>Termo de compromisso dos pedidos</summary>
-      <p className="dica">
+      <p className="dica explica">
         Quem pede mudas lê e aceita este termo antes de enviar o pedido. O app preenche sozinho: [NOME], [ESPÉCIES E QUANTITATIVO], [COORDENADAS UTM/DECIMAIS], [ÁREA TOTAL] e [DATA]. Os pedidos já feitos guardam o texto que foi aceito.
       </p>
       <label className="formulario">

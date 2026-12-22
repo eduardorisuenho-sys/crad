@@ -49,7 +49,7 @@ export function Viveiros() {
             Telefone ou WhatsApp do viveiro
             <input type="tel" inputMode="tel" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} placeholder="(63) 99999-0000" />
           </label>
-          <p className="dica">Quem pede mudas vê este telefone depois que o pedido é aprovado, para combinar a retirada.</p>
+          <p className="dica explica">Quem pede mudas vê este telefone depois que o pedido é aprovado, para combinar a retirada.</p>
           <label>
             Endereço para retirada
             <input value={form.endereco} onChange={(e) => setForm({ ...form, endereco: e.target.value })} />

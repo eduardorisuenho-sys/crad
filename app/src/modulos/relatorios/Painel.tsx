@@ -190,7 +190,7 @@ export function PainelRelatorios() {
 
       <section className="cartao">
         <h2>Baixar</h2>
-        <p className="dica">Os arquivos são feitos no aparelho, com os dados já sincronizados. CPF e telefone não saem nos arquivos.</p>
+        <p className="dica explica">Os arquivos são feitos no aparelho, com os dados já sincronizados. CPF e telefone não saem nos arquivos.</p>
         <div className="acoes">
           {(['pdf', 'xlsx', 'csv', 'kml'] as const).map((t) => (
             <button key={t} className="botao-secundario" onClick={() => void exportar(t)} disabled={!!gerando}>

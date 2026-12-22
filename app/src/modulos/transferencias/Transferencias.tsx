@@ -88,7 +88,7 @@ export function Transferencias() {
           </button>
         ))}
       </div>
-      <p className="dica">Um viveiro envia para o outro e o material já entra lá, na mesma medida em que foi cadastrado (frutos, litros, kg, g ou unidades), sem pedido nem confirmação. Precisa de internet.</p>
+      <p className="dica explica">Um viveiro envia para o outro e o material já entra lá, na mesma medida em que foi cadastrado (frutos, litros, kg, g ou unidades), sem pedido nem confirmação. Precisa de internet.</p>
       {!meu && (
         <p className="mensagem alerta">
           Escolha primeiro o seu viveiro. <Link to="/viveiro-atual">Escolher viveiro</Link>
@@ -99,7 +99,7 @@ export function Transferencias() {
       {meu && pode(perm, meu) && (
         <section className="cartao" data-testid="enviar-daqui">
           <h2>{tipo === 'sementes' ? 'Enviar sementes daqui para outro viveiro' : 'Enviar mudas daqui para outro viveiro'}</h2>
-          <p className="dica">Escolha o lote. Sai daqui e já entra no outro viveiro.</p>
+          <p className="dica explica">Escolha o lote. Sai daqui e já entra no outro viveiro.</p>
           {!online && <p className="dica">Conecte-se à internet para enviar.</p>}
           {erro && <p className="erro">{erro}</p>}
           {online && !estoques && !erro && <p className="vazio">Carregando…</p>}

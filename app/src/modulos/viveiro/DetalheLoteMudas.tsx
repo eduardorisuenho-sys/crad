@@ -110,7 +110,7 @@ export function DetalheLoteMudas() {
       </section>
       <section className="cartao formulario nao-imprimir" data-testid="etiquetas-lm">
         <h2>Etiquetas com QR para as mudas</h2>
-        <p className="dica">Folha A4 com 24 etiquetas para recortar e fixar nas mudas. O QR abre a origem do lote em qualquer celular.</p>
+        <p className="dica explica">Folha A4 com 24 etiquetas para recortar e fixar nas mudas. O QR abre a origem do lote em qualquer celular.</p>
         <label>
           Quantas etiquetas?
           <input type="number" inputMode="numeric" min="1" max="1000" value={copias} placeholder={String(Math.max(1, saldo))} onChange={(e) => setCopias(e.target.value)} />
@@ -258,7 +258,7 @@ export function DetalheLoteMudas() {
         depois={
           <>
             <FotosLote loteId={lote.id} viveiroId={String(lote.viveiro_id ?? '')} editando />
-            <p className="dica">A quantidade de mudas muda por perda ou inventário, e a fase pelos botões acima, para ficar no histórico.</p>
+            <p className="dica explica">A quantidade de mudas muda por perda ou inventário, e a fase pelos botões acima, para ficar no histórico.</p>
           </>
         }
       />

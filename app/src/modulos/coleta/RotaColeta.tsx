@@ -164,7 +164,7 @@ export function RotaColeta() {
           ) : (
             <p className="dica">Procurando o GPS para traçar a linha até a árvore…</p>
           )}
-          <p className="dica">A linha é reta, do ponto onde você está até a árvore. O caminho pelas estradas abre no Google Maps (precisa de internet).</p>
+          <p className="dica explica">A linha é reta, do ponto onde você está até a árvore. O caminho pelas estradas abre no Google Maps (precisa de internet).</p>
           <a className="botao-principal" href={linkGoogleMaps(escolhida.lat, escolhida.lon)} target="_blank" rel="noreferrer">
             <Icone nome="plantio" /> Caminho pelas estradas (Google Maps)
           </a>

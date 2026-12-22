@@ -34,7 +34,7 @@ export function EditarSecretario() {
   return (
     <details className="cartao" data-testid="editar-secretario">
       <summary>Secretário da SEMARH (ofício)</summary>
-      <p className="dica">O ofício de solicitação de mudas que o app prepara é endereçado a esta pessoa.</p>
+      <p className="dica explica">O ofício de solicitação de mudas que o app prepara é endereçado a esta pessoa.</p>
       <label className="formulario">
         Nome do secretário
         <input value={nome ?? emVigor.nome} onChange={(e) => setNome(e.target.value)} />

@@ -561,6 +561,15 @@ routerAdd("POST", "/api/crads/almox/pedido/{id}/analisar", (e) => {
   }
 }, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
 
+routerAdd("POST", "/api/crads/almox/saidas/recebidas", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxConfirmarSaidas($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(1 << 20));
+
 routerAdd("POST", "/api/crads/almox/pedido/{id}/entregar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {

@@ -160,7 +160,7 @@ export function NovaColeta() {
       {etapa === 'especie' && (
         <div className="assistente">
           <h2 className="pergunta">De qual espécie é a árvore?</h2>
-          <p className="dica">Coleta sem árvore cadastrada: não precisa de localização. Serve também para sementes que já estavam guardadas no viveiro.</p>
+          <p className="dica explica">Coleta sem árvore cadastrada: não precisa de localização. Serve também para sementes que já estavam guardadas no viveiro.</p>
           <EscolherEspecie
             aoEscolher={(id) => {
               setEspecieId(id);

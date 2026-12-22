@@ -35,9 +35,9 @@ export const ROTULO_SITUACAO_PEDIDO_ALMOX: Record<string, string> = {
 export type SituacaoItemAlmox = 'tem' | 'perto' | 'abaixo' | 'acabou';
 export const ROTULO_SITUACAO_ITEM: Record<SituacaoItemAlmox, string> = {
   tem: 'Tem bastante',
-  perto: 'Perto do mínimo',
-  abaixo: 'Abaixo do mínimo · comprar',
-  acabou: 'Acabou · comprar',
+  perto: 'Acabando',
+  abaixo: 'Abaixo do mínimo',
+  acabou: 'Acabou',
 };
 
 const ativos = <T extends Reg>(rs: T[]) => rs.filter((r) => !r.excluido);
@@ -63,6 +63,30 @@ export function saldosAlmox(movs: Reg[]): Map<string, number> {
   }
   return s;
 }
+
+/** Lançamentos que valem: sem os que foram desfeitos nem o acerto que os desfez. */
+export function semDesfeitos<T extends Reg>(movs: T[]): T[] {
+  const desfeitos = new Set(ativos(movs).map((m) => String(m.estorno_de ?? '')).filter(Boolean));
+  return ativos(movs).filter((m) => !m.estorno_de && !desfeitos.has(m.id));
+}
+
+/**
+ * Quanto saiu de cada item e ainda não foi reposto (id do item → quantidade).
+ * Cada saída soma; cada entrada desconta, sem ficar crédito da compra maior.
+ */
+export function aReporAlmox(movs: Reg[]): Map<string, number> {
+  const r = new Map<string, number>();
+  const quando = (m: Reg) => String(m.criado_no_aparelho_em ?? m.created ?? '');
+  for (const m of semDesfeitos(movs).sort((a, b) => quando(a).localeCompare(quando(b)))) {
+    if (m.tipo !== 'saida' && m.tipo !== 'entrada') continue;
+    const id = String(m.item_id ?? '');
+    r.set(id, Math.max(0, Math.round(((r.get(id) ?? 0) - efeitoMov(m)) * 1000) / 1000));
+  }
+  return r;
+}
+
+/** Saída que já foi mandada, mas ninguém disse quem recebeu. */
+export const faltaConfirmarEntrega = (m: Reg): boolean => m.tipo === 'saida' && !m.excluido && !String(m.recebedor ?? '').trim();
 
 export function situacaoItemAlmox(saldo: number, minimo: unknown): SituacaoItemAlmox {
   const min = num(minimo);
@@ -101,7 +125,9 @@ export interface ItemAlmox {
   local: string;
   saldo: number;
   situacao: SituacaoItemAlmox;
-  /** quanto comprar para voltar ao mínimo (0 quando não precisa) */
+  /** quanto saiu e ainda não foi reposto */
+  repor: number;
+  /** quanto comprar: o que saiu e não foi reposto, ou o que falta para o mínimo (o maior dos dois) */
   comprar: number;
   ultimo?: { data: string; codigo: string; tipo: string; quantidade: number; por: string; destino: string };
   reg: Reg;
@@ -110,6 +136,7 @@ export interface ItemAlmox {
 /** Itens ativos com saldo, situação e a última movimentação. */
 export function itensComSaldo(itens: Reg[], movs: Reg[]): ItemAlmox[] {
   const saldos = saldosAlmox(movs);
+  const repor = aReporAlmox(movs);
   const ultimos = new Map<string, Reg>();
   for (const m of ativos(movs)) {
     const id = String(m.item_id ?? '');
@@ -134,7 +161,8 @@ export function itensComSaldo(itens: Reg[], movs: Reg[]): ItemAlmox[] {
         local: String(i.local ?? ''),
         saldo,
         situacao,
-        comprar: situacao === 'acabou' || situacao === 'abaixo' ? Math.max(0, minimo - saldo) : 0,
+        repor: repor.get(i.id) ?? 0,
+        comprar: Math.max(repor.get(i.id) ?? 0, minimo - saldo, 0),
         ultimo: u
           ? { data: String(u.criado_no_aparelho_em ?? u.created ?? ''), codigo: String(u.codigo ?? ''), tipo: String(u.tipo ?? ''), quantidade: efeitoMov(u), por: String(u.feito_por_nome ?? ''), destino: String(u.destino ?? '') }
           : undefined,
@@ -144,10 +172,10 @@ export function itensComSaldo(itens: Reg[], movs: Reg[]): ItemAlmox[] {
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
-/** O que precisa comprar: acabou ou está abaixo do mínimo. */
+/** O que precisa comprar: tudo o que saiu e não foi reposto, o que acabou e o que está abaixo do mínimo. */
 export function listaCompras(itens: ItemAlmox[]): ItemAlmox[] {
   const ordem = { acabou: 0, abaixo: 1, perto: 2, tem: 3 };
-  return itens.filter((i) => i.situacao === 'acabou' || i.situacao === 'abaixo').sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return itens.filter((i) => i.comprar > 0 || i.situacao === 'acabou').sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** Busca sem acento e sem diferença de maiúsculas (nome, código, descrição, local). */
@@ -299,12 +327,12 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
         { rotulo: 'Itens cadastrados', valor: nBR(itens.length), detalhe: `${nBR(cats.length)} ${pl(cats.length, 'categoria')}`, destaque: true },
         { rotulo: 'Tem bastante', valor: nBR(conta('tem')), detalhe: 'acima do mínimo' },
         { rotulo: 'Perto do mínimo', valor: nBR(conta('perto')), detalhe: 'comprar logo' },
-        { rotulo: 'Acabou ou abaixo do mínimo', valor: nBR(conta('acabou') + conta('abaixo')), detalhe: 'na lista de compras' },
+        { rotulo: 'Acabou ou abaixo do mínimo', valor: nBR(conta('acabou') + conta('abaixo')), detalhe: `${nBR(listaCompras(itens).length)} na lista de compras` },
       ],
       graficos: [
         {
           titulo: 'Itens por categoria e situação',
-          series: ['Tem bastante', 'Perto do mínimo', 'Comprar'],
+          series: ['Tem bastante', 'Perto do mínimo', 'Abaixo ou acabou'],
           empilhado: true,
           itens: cats.map(([c]) => {
             const da = itens.filter((i) => cat(i.categoria) === c);
@@ -325,12 +353,12 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
             { titulo: 'Local', largura: 40 },
           ],
           linhas: itens.map((i) => [i.codigo, i.nome, cat(i.categoria), quantidadeAlmox(i.saldo, i.unidade), i.minimo ? nBR(i.minimo) : '—', ROTULO_SITUACAO_ITEM[i.situacao], i.local || '—']),
-          total: [`Total: ${nBR(itens.length)} ${pl(itens.length, 'item', 'itens')}`, '', '', somaPorUnidade(itens.map((i) => ({ quantidade: Math.max(0, i.saldo), unidade: i.unidade }))), '', `${nBR(conta('acabou') + conta('abaixo'))} para comprar`, ''],
+          total: [`Total: ${nBR(itens.length)} ${pl(itens.length, 'item', 'itens')}`, '', '', somaPorUnidade(itens.map((i) => ({ quantidade: Math.max(0, i.saldo), unidade: i.unidade }))), '', `${nBR(listaCompras(itens).length)} para comprar`, ''],
           vazio: 'Nenhum item com estes filtros.',
         },
       ],
       resumo: [
-        `O almoxarifado tem ${nBR(itens.length)} ${pl(itens.length, 'item cadastrado', 'itens cadastrados')}: ${nBR(conta('tem'))} com bastante, ${nBR(conta('perto'))} perto do mínimo e ${nBR(conta('acabou') + conta('abaixo'))} para comprar.`,
+        `O almoxarifado tem ${nBR(itens.length)} ${pl(itens.length, 'item cadastrado', 'itens cadastrados')}: ${nBR(conta('tem'))} com bastante, ${nBR(conta('perto'))} perto do mínimo e ${nBR(conta('acabou') + conta('abaixo'))} abaixo dele ou sem nada. Na lista de compras: ${nBR(listaCompras(itens).length)}.`,
         ...(cats.length ? [`A categoria com mais itens é ${cats[0][0]} (${nBR(cats[0][1])}).`] : []),
       ],
     };
@@ -339,17 +367,19 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
   if (chave === 'compras') {
     const compras = listaCompras(itens);
     const acabou = compras.filter((i) => i.situacao === 'acabou');
+    const abaixo = compras.filter((i) => i.situacao === 'abaixo');
     return {
       chave,
       titulo: 'Lista de compras',
-      descricao: 'Tudo o que acabou ou está abaixo do mínimo, e quanto comprar para voltar ao mínimo. Pronta para mandar a quem compra.',
+      descricao: 'Tudo o que saiu e ainda não foi reposto, o que acabou e o que está abaixo do mínimo. Pronta para mandar a quem compra.',
       usaPeriodo: false,
       cartoes: [
-        { rotulo: 'Itens para comprar', valor: nBR(compras.length), detalhe: 'acabou ou abaixo do mínimo', destaque: true },
+        { rotulo: 'Itens para comprar', valor: nBR(compras.length), detalhe: 'para repor o que saiu', destaque: true },
         { rotulo: 'Acabou', valor: nBR(acabou.length), detalhe: 'sem nada no almoxarifado' },
-        { rotulo: 'Abaixo do mínimo', valor: nBR(compras.length - acabou.length), detalhe: 'ainda tem um pouco' },
+        { rotulo: 'Abaixo do mínimo', valor: nBR(abaixo.length), detalhe: 'ainda tem um pouco' },
+        { rotulo: 'Saiu e não foi reposto', valor: nBR(compras.length - acabou.length - abaixo.length), detalhe: 'ainda tem no almoxarifado' },
       ],
-      graficos: [{ titulo: 'Quanto falta para o mínimo', series: ['Tem', 'Falta para o mínimo'], empilhado: true, itens: compras.slice(0, 15).map((i) => ({ rotulo: i.nome, valores: [Math.max(0, i.saldo), i.comprar] })) }],
+      graficos: [{ titulo: 'O que tem e quanto comprar', series: ['Tem', 'Comprar'], empilhado: true, itens: compras.slice(0, 15).map((i) => ({ rotulo: i.nome, valores: [Math.max(0, i.saldo), i.comprar] })) }],
       tabelas: [
         {
           titulo: 'Comprar',
@@ -361,14 +391,14 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
             { titulo: 'Comprar', largura: 40, direita: true },
             { titulo: 'Situação', largura: 30 },
           ],
-          linhas: compras.map((i) => [i.codigo, i.nome, quantidadeAlmox(Math.max(0, i.saldo), i.unidade), i.minimo ? quantidadeAlmox(i.minimo, i.unidade) : '—', i.comprar ? quantidadeAlmox(i.comprar, i.unidade) : 'defina o mínimo', i.situacao === 'acabou' ? 'Acabou' : 'Abaixo do mínimo']),
+          linhas: compras.map((i) => [i.codigo, i.nome, quantidadeAlmox(Math.max(0, i.saldo), i.unidade), i.minimo ? quantidadeAlmox(i.minimo, i.unidade) : '—', i.comprar ? quantidadeAlmox(i.comprar, i.unidade) : 'defina o mínimo', i.situacao === 'acabou' ? 'Acabou' : i.situacao === 'abaixo' ? 'Abaixo do mínimo' : 'Repor o que saiu']),
           total: [`Total: ${nBR(compras.length)} ${pl(compras.length, 'item', 'itens')}`, '', '', '', somaPorUnidade(compras.map((i) => ({ quantidade: i.comprar, unidade: i.unidade }))), ''],
-          vazio: 'Nada para comprar: todos os itens estão acima do mínimo.',
+          vazio: 'Nada para comprar: o que saiu já foi reposto.',
         },
       ],
       resumo: compras.length
-        ? [`${nBR(compras.length)} ${pl(compras.length, 'item precisa', 'itens precisam')} de compra: ${compras.slice(0, 5).map((i) => (i.situacao === 'acabou' ? `${i.nome} (acabou)` : `${i.nome} (faltam ${quantidadeAlmox(i.comprar, i.unidade)})`)).join('; ')}${compras.length > 5 ? '…' : '.'}`]
-        : ['Nada para comprar: todos os itens com mínimo estão acima dele.'],
+        ? [`${nBR(compras.length)} ${pl(compras.length, 'item precisa', 'itens precisam')} de compra: ${compras.slice(0, 5).map((i) => (i.situacao === 'acabou' && !i.comprar ? `${i.nome} (acabou)` : i.situacao === 'acabou' ? `${i.nome} (acabou: comprar ${quantidadeAlmox(i.comprar, i.unidade)})` : `${i.nome} (comprar ${quantidadeAlmox(i.comprar, i.unidade)})`)).join('; ')}${compras.length > 5 ? '…' : '.'}`]
+        : ['Nada para comprar: o que saiu já foi reposto e nenhum item está abaixo do mínimo.'],
     };
   }
 

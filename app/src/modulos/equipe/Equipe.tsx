@@ -169,7 +169,7 @@ export function Equipe() {
                   </button>
                 ))}
               </fieldset>
-              <p className="dica">Se a pessoa já tem conta (mesmo e-mail), ela só ganha o novo acesso; a senha dela não muda.</p>
+              <p className="dica explica">Se a pessoa já tem conta (mesmo e-mail), ela só ganha o novo acesso; a senha dela não muda.</p>
               <div className="acoes">
                 <button type="button" className="botao-secundario" onClick={() => setNovo(null)}>
                   Cancelar

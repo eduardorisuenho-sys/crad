@@ -48,7 +48,7 @@ export function EditarAssinatura() {
   return (
     <details className="cartao" data-testid="editar-assinatura">
       <summary>Minha assinatura e telefone</summary>
-      <p className="dica">Depois da retirada das mudas, quem pediu recebe um e-mail com o termo de entrega e o pedido das fotos do plantio. O e-mail vai assinado por quem registrou a retirada.</p>
+      <p className="dica explica">Depois da retirada das mudas, quem pediu recebe um e-mail com o termo de entrega e o pedido das fotos do plantio. O e-mail vai assinado por quem registrou a retirada.</p>
       {!online && <p className="mensagem alerta">Conecte-se à internet para ver e mudar a sua assinatura.</p>}
       {a && (
         <form

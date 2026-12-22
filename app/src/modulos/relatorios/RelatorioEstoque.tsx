@@ -251,7 +251,7 @@ export function RelatorioEstoque() {
             testid="total-proximos"
             partes={[`${mostrarNumero(r.proximos.length)} ${pl(r.proximos.length, 'lote')}`, `${mostrarNumero(r.proximos.reduce((s, l) => s + l.saldo, 0))} mudas`]}
           />
-          {r.proximos.length > 10 && <p className="dica">A lista mostra os 10 primeiros; o total conta todos.</p>}
+          {r.proximos.length > 10 && <p className="dica explica">A lista mostra os 10 primeiros; o total conta todos.</p>}
         </section>
       )}
 
@@ -311,7 +311,7 @@ export function RelatorioEstoque() {
 
       <section className="cartao">
         <h2>Baixar este relatório</h2>
-        <p className="dica">PDF com gráficos e tabelas, para imprimir ou mandar; planilha com uma aba por tabela (por espécie, por viveiro, lotes e próximos a ficar prontos).</p>
+        <p className="dica explica">PDF com gráficos e tabelas, para imprimir ou mandar; planilha com uma aba por tabela (por espécie, por viveiro, lotes e próximos a ficar prontos).</p>
         <div className="acoes">
           <button className="botao-secundario" onClick={() => void exportar('pdf')} disabled={!!gerando}>
             <Icone nome="baixar" /> {gerando === 'pdf' ? 'Gerando…' : 'PDF'}

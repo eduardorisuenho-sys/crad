@@ -38,7 +38,7 @@ export function EditarLogomarca() {
   return (
     <section className="cartao" data-testid="editar-logomarca">
       <h2>Logomarca da instituição</h2>
-      <p className="dica">A logomarca de quem usa o app vai sozinha para o cabeçalho dos documentos em PDF, para o termo de compromisso e para o rodapé das telas. Use PNG (de preferência com fundo transparente) ou JPG.</p>
+      <p className="dica explica">A logomarca de quem usa o app vai sozinha para o cabeçalho dos documentos em PDF, para o termo de compromisso e para o rodapé das telas. Use PNG (de preferência com fundo transparente) ou JPG.</p>
       {logo ? (
         <div className="previa-logomarca">
           <img src={logo.imagem} alt="Logomarca da instituição" data-testid="previa-logomarca" />
