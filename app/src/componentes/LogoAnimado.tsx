@@ -1,15 +1,12 @@
 /**
- * Logomarca com a animação de abertura (água, semente, broto, CRAD). Roda uma vez a
- * cada abertura do app e para no último quadro, que é o próprio logo; ao voltar para a
- * tela no mesmo uso, já aparece parado. Sem animação (aparelho com "reduzir movimento",
- * vídeo bloqueado pela economia de bateria ou sem carregar), mostra o logo parado.
+ * Logomarca com a animação de abertura, desenhada em vetor (nítida em qualquer tela). Roda uma
+ * vez a cada abertura do app e para na logomarca oficial; ao voltar para a tela no mesmo uso, já
+ * aparece parada. Com "reduzir movimento" ligado no aparelho, aparece sempre parada.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FIM, criarLogo } from './logo/animacao';
 
 let jaTocouNestaAbertura = false;
-
-const LARGURA = 400;
-const ALTURA = 494;
 
 function reduzirMovimento(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -18,33 +15,28 @@ function reduzirMovimento(): boolean {
 export function LogoAnimado({ classe = '' }: { classe?: string }) {
   const [animar] = useState(() => !jaTocouNestaAbertura && !reduzirMovimento());
   const [parado, setParado] = useState(!animar);
-  const video = useRef<HTMLVideoElement>(null);
+  const alvo = useRef<HTMLDivElement>(null);
+  const quadro = useRef<(t: number) => void>(() => {});
+
+  // antes de aparecer na tela: a logomarca parada não pisca vazia
+  useLayoutEffect(() => {
+    quadro.current = criarLogo(alvo.current!);
+    quadro.current(animar ? 0 : FIM);
+  }, [animar]);
 
   useEffect(() => {
     if (!animar) return;
     jaTocouNestaAbertura = true;
-    // autoplay recusado (economia de bateria, iPhone em pouca energia): fica o logo parado
-    video.current?.play().catch(() => setParado(true));
+    let inicio = 0;
+    let id = requestAnimationFrame(function passo(agora) {
+      inicio ||= agora;
+      const t = Math.min(FIM, (agora - inicio) / 1000);
+      quadro.current(t);
+      if (t < FIM) id = requestAnimationFrame(passo);
+      else setParado(true);
+    });
+    return () => cancelAnimationFrame(id);
   }, [animar]);
 
-  const cls = `logo-animado ${classe}`.trim();
-  if (parado) return <img className={cls} src="/marca/abertura-final.png" alt="" width={LARGURA} height={ALTURA} data-testid="logo-parado" />;
-  return (
-    <video
-      ref={video}
-      className={cls}
-      width={LARGURA}
-      height={ALTURA}
-      muted
-      playsInline
-      autoPlay
-      preload="auto"
-      aria-hidden="true"
-      data-testid="logo-animado"
-    >
-      {/* WebM (VP9) para Chrome, Edge, Firefox e Android; MP4 (H.264) para iPhone. Nenhum serve: logo parado */}
-      <source src="/marca/abertura.webm" type="video/webm" />
-      <source src="/marca/abertura.mp4" type="video/mp4" onError={() => setParado(true)} />
-    </video>
-  );
+  return <div ref={alvo} className={`logo-animado ${classe}`.trim()} aria-hidden="true" data-testid={parado ? 'logo-parado' : 'logo-animado'} />;
 }

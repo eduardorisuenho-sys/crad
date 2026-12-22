@@ -529,8 +529,9 @@ label.opcao, label.botao-grande { cursor: pointer; }
   .ligar-avisos button { width: auto; flex: 0 0 auto; padding-left: 28px; padding-right: 28px; }
 }
 
-/* logomarca animada (abertura): espaço reservado (nada pula) e o branco do vídeo some no fundo branco */
-.logo-animado { display: block; height: auto; aspect-ratio: 400 / 494; mix-blend-mode: multiply; }
+/* logomarca animada (abertura): espaço reservado (nada pula); a gota começa a cair acima do quadro */
+.logo-animado { aspect-ratio: 480 / 592; }
+.logo-animado svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* escolher vários (ex.: viveiros ao criar a conta) */
