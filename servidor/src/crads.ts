@@ -3061,10 +3061,26 @@ function modeloDisponivel(chave: string): string {
   return flash.find((m) => m.includes('lite')) ?? flash[0] ?? '';
 }
 
-/** POST /api/crads/almox/identificar — a IA olha a foto e sugere nome, descrição, categoria e unidade. */
-export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: string; tipo?: string }) {
+const PROMPT_LOJA = `Você ajuda o almoxarifado de um órgão ambiental brasileiro a pedir a compra de um item.
+A imagem é um print da página de um produto numa loja (Mercado Livre ou outra) ou uma foto do próprio produto.
+Responda só em JSON, em português do Brasil, com:
+- nome: nome curto e claro do produto anunciado, com a medida (ex.: "Fita adesiva transparente 45 mm x 100 m"). Sem o nome da loja, preço, frete ou propaganda
+- descricao: 1 a 3 frases com o que ajuda a comprar o item certo: medida, material, cor, marca, modelo, quantas unidades vêm na embalagem. Sem preço, prazo ou vendedor
+- unidade: como se compra, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, galão, frasco, jogo
+- foto: a área da foto do produto na imagem, [y do topo, x da esquerda, y de baixo, x da direita], de 0 a 1000. Lista vazia se a imagem inteira já é a foto do produto
+- certeza: alta, media ou baixa
+Não invente: use só o que está escrito ou visível. Nome vazio se não houver produto na imagem.`;
+
+/** Área da foto do produto no print (0 a 1000), ou nada quando a IA não disse direito. */
+function areaDaFoto(v: unknown): number[] | undefined {
+  const a = Array.isArray(v) ? v.map(Number) : [];
+  return a.length === 4 && a.every((x) => x >= 0 && x <= 1000) && a[2] - a[0] >= 100 && a[3] - a[1] >= 100 ? a : undefined;
+}
+
+/** POST /api/crads/almox/identificar — a IA olha a foto e sugere nome, descrição, categoria e unidade. Com `compra`, lê o print do produto na loja. */
+export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: string; tipo?: string; compra?: boolean }) {
   const ctx = contextoDe(app, auth);
-  if (!temPermissao(ctx, 'almox_cadastrar')) throw new Error('Só o almoxarife cadastra itens.');
+  if (!temPermissao(ctx, corpo.compra ? 'almox_comprar' : 'almox_cadastrar')) throw new Error(corpo.compra ? 'Você não tem acesso para pedir compras.' : 'Só o almoxarife cadastra itens.');
   const chave = lerConfig(app, 'gemini_chave').valor;
   if (!chave) return { ok: false, motivo: 'sem_chave', mensagem: 'A identificação pela IA ainda não foi ligada pelo administrador.' };
   const limite = lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO;
@@ -3074,7 +3090,7 @@ export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: str
   const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : 'image/jpeg';
   if (imagem.length < 100 || imagem.length > 6_000_000) return { ok: false, motivo: 'foto', mensagem: 'A foto não chegou inteira. Tire de novo.' };
   gravarConfig(app, 'ia_uso', hojeDia(), usos + 1);
-  const parts = [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }];
+  const parts = [{ text: corpo.compra ? PROMPT_LOJA : PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }];
   const r = perguntarIA(app, chave, parts, 'rapido', (d) => !!String(d?.nome ?? '').trim() && d?.certeza !== 'baixa');
   if (!r.ok) return r;
   try {
@@ -3082,7 +3098,7 @@ export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: str
     const categoria = (CATEGORIAS_ALMOX as readonly string[]).includes(String(d.categoria)) ? String(d.categoria) : 'outro';
     const nome = String(d.nome ?? '').trim().slice(0, 120);
     if (!nome) return { ok: false, motivo: 'foto', mensagem: 'A IA não reconheceu o item nesta foto.' };
-    return { ok: true, modelo, nome, patrimonio: numeroPatrimonio(d.patrimonio), descricao: String(d.descricao ?? '').trim().slice(0, 600), categoria, unidade: String(d.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', certeza: ['alta', 'media', 'baixa'].includes(String(d.certeza)) ? String(d.certeza) : 'media' };
+    return { ok: true, modelo, nome, ...(corpo.compra ? { area: areaDaFoto(d.foto) } : {}), patrimonio: numeroPatrimonio(d.patrimonio), descricao: String(d.descricao ?? '').trim().slice(0, 600), categoria, unidade: String(d.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', certeza: ['alta', 'media', 'baixa'].includes(String(d.certeza)) ? String(d.certeza) : 'media' };
   } catch (err) {
     console.log('IA do almoxarifado: ' + String(err));
     return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.' };

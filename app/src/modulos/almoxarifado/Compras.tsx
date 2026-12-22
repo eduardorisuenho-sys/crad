@@ -3,7 +3,7 @@
  * produto (o nome vem do link), completa e envia. O administrador edita, aprova
  * ou recusa; aprovado, vai para a lista de compras; quando chega, vira item.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { buscaItemAlmox, lerLinkColado, linkSeguro, quantidadeAlmox, ROTULO_SITUACAO_COMPRA, UNIDADES_ALMOX, type Registro } from '@crads/dominio';
@@ -13,7 +13,8 @@ import { MiniaturaBlob } from '../../componentes/Miniatura';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
-import { comprimirFoto } from '../../plataforma/imagem';
+import { comprimirFoto, recortar } from '../../plataforma/imagem';
+import { identificarPelaFoto } from './api';
 import { dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 import { FotoItem } from './FotoItem';
 
@@ -49,7 +50,7 @@ interface Campos {
   unidade: string;
 }
 
-function CamposCompra({ v, setV }: { v: Campos; setV: (f: (x: Campos) => Campos) => void }) {
+function CamposCompra({ v, setV, depoisDoLink }: { v: Campos; setV: (f: (x: Campos) => Campos) => void; depoisDoLink?: ReactNode }) {
   const colar = (texto: string) =>
     setV((x) => {
       const lido = lerLinkColado(texto);
@@ -61,6 +62,7 @@ function CamposCompra({ v, setV }: { v: Campos; setV: (f: (x: Campos) => Campos)
         Link do produto
         <input inputMode="url" autoCapitalize="off" value={v.link} onChange={(e) => colar(e.target.value)} placeholder="Cole aqui o link da loja" />
       </label>
+      {depoisDoLink}
       <label>
         Nome do item
         <input required value={v.nome} onChange={(e) => setV((x) => ({ ...x, nome: e.target.value }))} placeholder="Ex.: Colher de pedreiro nº 8" />
@@ -98,7 +100,7 @@ function lerCampos(v: Campos): { erro: string } | { dados: Record<string, unknow
 }
 
 export function NovaCompra() {
-  const { repo, db, viveiroId } = useApp();
+  const { repo, db, viveiroId, sessao, online } = useApp();
   const papel = usePapelAlmox();
   const dados = useAlmox();
   const navegar = useNavigate();
@@ -107,9 +109,36 @@ export function NovaCompra() {
   const [foto, setFoto] = useState<{ foto: Blob; miniatura: Blob } | null>(null);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const vez = useRef(0);
   if (!papel.pedeCompra) return <Tela titulo="Pedir compra"><p className="mensagem alerta">Você não tem acesso para pedir compras.</p></Tela>;
   // talvez o almoxarifado já tenha: avisa antes de comprar de novo
   const jaTem = v.nome.trim().length >= 3 ? dados?.itens.find((i) => i.saldo > 0 && buscaItemAlmox(i, v.nome)) : undefined;
+
+  /** Print da loja (ou foto do produto): a IA preenche o que a pessoa ainda não escreveu e recorta a foto. */
+  async function lerImagem(f: File) {
+    const minha = ++vez.current;
+    setErro('');
+    setAviso('');
+    try {
+      const inteira = await comprimirFoto(f, 1600, 0.8);
+      const guardar = (c: { foto: Blob; miniatura: Blob }) => setFoto({ foto: c.foto, miniatura: c.miniatura });
+      guardar(await comprimirFoto(f, 1024, 0.7));
+      if (!online) return setAviso('Sem internet: escreva o nome e os detalhes.');
+      setLendo(true);
+      const r = await identificarPelaFoto(sessao, inteira.foto, true);
+      if (minha !== vez.current) return;
+      if (!r.ok) return setAviso(`Não deu para ler agora. Escreva o nome e os detalhes.${r.mensagem ? ` (${r.mensagem})` : ''}`);
+      setV((x) => ({ ...x, nome: x.nome.trim() ? x.nome : (r.nome ?? ''), descricao: x.descricao.trim() ? x.descricao : (r.descricao ?? ''), unidade: x.unidade === 'unidade' && r.unidade ? r.unidade : x.unidade }));
+      setAviso('Preenchido. Confira e diga a quantidade.');
+      if (r.area) guardar(await comprimirFoto(await recortar(inteira.foto, r.area), 1024, 0.75));
+    } catch {
+      if (minha === vez.current) setErro('Não deu para abrir esta imagem.');
+    } finally {
+      if (minha === vez.current) setLendo(false);
+    }
+  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -145,19 +174,38 @@ export function NovaCompra() {
     <Tela titulo="Pedir compra">
       <form className="formulario" onSubmit={(e) => void enviar(e)} data-testid="form-compra">
         <p className="dica explica">Ache o produto na loja (por exemplo, no Mercado Livre), toque em Compartilhar, copie o link e cole aqui.</p>
-        <CamposCompra v={v} setV={setV} />
+        <CamposCompra
+          v={v}
+          setV={setV}
+          depoisDoLink={
+            <section className="cartao formulario" data-testid="print-compra">
+              {foto ? (
+                <MiniaturaBlob blob={foto.miniatura} alt="Foto do produto" tamanho={120} />
+              ) : linkSeguro(v.link) && !v.nome.trim() ? (
+                <p className="mensagem alerta" data-testid="link-sem-nome">
+                  Este link não mostra o nome do produto. Tire um print da tela da loja e anexe aqui: o app preenche o resto.
+                </p>
+              ) : (
+                <p>Anexe o print do produto: o app preenche o resto.</p>
+              )}
+              <BotaoFoto className="botao-secundario" rotuloAnexar="Anexar o print" aoEscolher={(f) => void lerImagem(f)}>
+                <Icone nome="camera" /> Tirar foto
+              </BotaoFoto>
+              {!foto && <p className="dica">A imagem vai para a IA do Google: sem pessoas nem documentos.</p>}
+              {lendo && <p className="mensagem">Lendo o produto…</p>}
+              {aviso && (
+                <p className="mensagem alerta" data-testid="aviso-ia">
+                  {aviso}
+                </p>
+              )}
+            </section>
+          }
+        />
         {jaTem && (
           <p className="mensagem alerta" data-testid="ja-tem">
             O almoxarifado já tem: <Link to={papel.pede ? '/almoxarifado/pedir' : `/almoxarifado/itens/${jaTem.id}`}>{jaTem.nome}</Link>.
           </p>
         )}
-        {foto && <MiniaturaBlob blob={foto.miniatura} alt="Foto do produto" tamanho={120} />}
-        <BotaoFoto
-          className="botao-secundario"
-          aoEscolher={(f) => void comprimirFoto(f, 1024, 0.7).then((c) => setFoto({ foto: c.foto, miniatura: c.miniatura }), () => setErro('Não deu para abrir esta foto.'))}
-        >
-          <Icone nome="camera" /> Foto (opcional)
-        </BotaoFoto>
         {erro && (
           <p className="erro" role="alert">
             {erro}

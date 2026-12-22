@@ -31,10 +31,12 @@ export interface RespostaIA {
   certeza?: string;
   /** número lido na plaqueta (vazio: sem plaqueta) */
   patrimonio?: string;
+  /** print de loja: onde está a foto do produto [topo, esquerda, baixo, direita], de 0 a 1000 */
+  area?: number[];
 }
 
 /** Foto em base64 (já reduzida) para a IA. O servidor tenta mais de um modelo; aqui desiste em 55 s. */
-export async function identificarPelaFoto(sessao: Sessao | null, foto: Blob): Promise<RespostaIA> {
+export async function identificarPelaFoto(sessao: Sessao | null, foto: Blob, compra = false): Promise<RespostaIA> {
   const base64 = await new Promise<string>((ok, falha) => {
     const leitor = new FileReader();
     leitor.onload = () => ok(String(leitor.result).replace(/^data:[^,]+,/, ''));
@@ -43,7 +45,7 @@ export async function identificarPelaFoto(sessao: Sessao | null, foto: Blob): Pr
   });
   const tempo = new Promise<RespostaIA>((ok) => setTimeout(() => ok({ ok: false, motivo: 'tempo', mensagem: 'A IA demorou demais.' }), 55_000));
   try {
-    return await Promise.race([chamarAlmox<RespostaIA>(sessao, 'identificar', { imagem: base64, tipo: foto.type || 'image/jpeg' }), tempo]);
+    return await Promise.race([chamarAlmox<RespostaIA>(sessao, 'identificar', { imagem: base64, tipo: foto.type || 'image/jpeg', ...(compra ? { compra } : {}) }), tempo]);
   } catch (e) {
     return { ok: false, motivo: 'erro', mensagem: e instanceof Error ? e.message : 'A IA não respondeu.' };
   }

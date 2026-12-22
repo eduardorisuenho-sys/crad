@@ -5183,10 +5183,23 @@ function modeloDisponivel(chave) {
   const flash = modelos.filter((m) => m.includes("flash") && !/image|tts|audio|live|preview|exp/.test(m));
   return (_d = (_c = flash.find((m) => m.includes("lite"))) != null ? _c : flash[0]) != null ? _d : "";
 }
+var PROMPT_LOJA = `Voc\xEA ajuda o almoxarifado de um \xF3rg\xE3o ambiental brasileiro a pedir a compra de um item.
+A imagem \xE9 um print da p\xE1gina de um produto numa loja (Mercado Livre ou outra) ou uma foto do pr\xF3prio produto.
+Responda s\xF3 em JSON, em portugu\xEAs do Brasil, com:
+- nome: nome curto e claro do produto anunciado, com a medida (ex.: "Fita adesiva transparente 45 mm x 100 m"). Sem o nome da loja, pre\xE7o, frete ou propaganda
+- descricao: 1 a 3 frases com o que ajuda a comprar o item certo: medida, material, cor, marca, modelo, quantas unidades v\xEAm na embalagem. Sem pre\xE7o, prazo ou vendedor
+- unidade: como se compra, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, gal\xE3o, frasco, jogo
+- foto: a \xE1rea da foto do produto na imagem, [y do topo, x da esquerda, y de baixo, x da direita], de 0 a 1000. Lista vazia se a imagem inteira j\xE1 \xE9 a foto do produto
+- certeza: alta, media ou baixa
+N\xE3o invente: use s\xF3 o que est\xE1 escrito ou vis\xEDvel. Nome vazio se n\xE3o houver produto na imagem.`;
+function areaDaFoto(v) {
+  const a = Array.isArray(v) ? v.map(Number) : [];
+  return a.length === 4 && a.every((x) => x >= 0 && x <= 1e3) && a[2] - a[0] >= 100 && a[3] - a[1] >= 100 ? a : void 0;
+}
 function almoxIdentificar(app, auth, corpo) {
   var _a, _b, _c, _d;
   const ctx = contextoDe(app, auth);
-  if (!temPermissao(ctx, "almox_cadastrar")) throw new Error("S\xF3 o almoxarife cadastra itens.");
+  if (!temPermissao(ctx, corpo.compra ? "almox_comprar" : "almox_cadastrar")) throw new Error(corpo.compra ? "Voc\xEA n\xE3o tem acesso para pedir compras." : "S\xF3 o almoxarife cadastra itens.");
   const chave = lerConfig(app, "gemini_chave").valor;
   if (!chave) return { ok: false, motivo: "sem_chave", mensagem: "A identifica\xE7\xE3o pela IA ainda n\xE3o foi ligada pelo administrador." };
   const limite = lerConfig(app, "ia_limite_dia").numero || LIMITE_IA_PADRAO;
@@ -5196,7 +5209,7 @@ function almoxIdentificar(app, auth, corpo) {
   const tipo = /^image\/(jpeg|png|webp)$/.test(String(corpo.tipo)) ? String(corpo.tipo) : "image/jpeg";
   if (imagem.length < 100 || imagem.length > 6e6) return { ok: false, motivo: "foto", mensagem: "A foto n\xE3o chegou inteira. Tire de novo." };
   gravarConfig(app, "ia_uso", hojeDia(), usos + 1);
-  const parts = [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }];
+  const parts = [{ text: corpo.compra ? PROMPT_LOJA : PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }];
   const r2 = perguntarIA(app, chave, parts, "rapido", (d2) => {
     var _a2;
     return !!String((_a2 = d2 == null ? void 0 : d2.nome) != null ? _a2 : "").trim() && (d2 == null ? void 0 : d2.certeza) !== "baixa";
@@ -5207,7 +5220,7 @@ function almoxIdentificar(app, auth, corpo) {
     const categoria = CATEGORIAS_ALMOX.includes(String(d2.categoria)) ? String(d2.categoria) : "outro";
     const nome = String((_b = d2.nome) != null ? _b : "").trim().slice(0, 120);
     if (!nome) return { ok: false, motivo: "foto", mensagem: "A IA n\xE3o reconheceu o item nesta foto." };
-    return { ok: true, modelo, nome, patrimonio: numeroPatrimonio(d2.patrimonio), descricao: String((_c = d2.descricao) != null ? _c : "").trim().slice(0, 600), categoria, unidade: String((_d = d2.unidade) != null ? _d : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" };
+    return __spreadProps(__spreadValues({ ok: true, modelo, nome }, corpo.compra ? { area: areaDaFoto(d2.foto) } : {}), { patrimonio: numeroPatrimonio(d2.patrimonio), descricao: String((_c = d2.descricao) != null ? _c : "").trim().slice(0, 600), categoria, unidade: String((_d = d2.unidade) != null ? _d : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" });
   } catch (err) {
     console.log("IA do almoxarifado: " + String(err));
     return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };

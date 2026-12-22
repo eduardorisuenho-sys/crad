@@ -1199,7 +1199,7 @@ Em *Almoxarifado → Relatórios*, a aba **Painel** mostra o que mais sai (por v
 
 ### Pedir a compra de item que o almoxarifado não tem
 
-Em *Almoxarifado → Novos → Pedir compra* (ou *Não achou? Peça a compra*, dentro de *Pedir*), a pessoa cola o link do produto (Mercado Livre ou outra loja). O nome vem do próprio endereço, sem abrir a página; ela completa detalhes, quantidade e, se quiser, a foto.
+Em *Almoxarifado → Novos → Pedir compra* (ou *Não achou? Peça a compra*, dentro de *Pedir*), a pessoa cola o link do produto (Mercado Livre ou outra loja). O nome vem do próprio endereço, sem abrir a página. Quando o link não traz o nome (o curto do Mercado Livre, `meli.la`), a pessoa anexa o **print da tela do produto**: a IA preenche nome, detalhes e unidade e recorta a foto; falta só a quantidade. O servidor não abre a página da loja: o Mercado Livre bloqueia leitura automática. Conta no limite diário da IA.
 
 | Quem | Pode |
 |---|---|

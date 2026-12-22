@@ -73,6 +73,7 @@ function subirFalso(): Promise<void> {
         return res.end(JSON.stringify({ query: { pages: { '9': { index: 1, imageinfo: [{ thumburl: 'https://upload.exemplo.org/pa.jpg', descriptionurl: 'https://commons.exemplo.org/pa', extmetadata: { Artist: { value: '<a href="x">Beltrano</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } }));
       }
       if (req.url?.includes(':generateContent')) {
+        if (corpo.includes('print da página')) return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ nome: 'Fita adesiva 45 mm x 100 m', descricao: 'Transparente, caixa com 10 rolos.', unidade: 'caixa', foto: [150, 50, 600, 950], certeza: 'alta' }) }] } }] }));
         const resposta = { nome: 'Substrato para mudas florestais 25 kg', descricao: 'Saco plástico com casca de pinus e vermiculita.', categoria: 'insumo', unidade: 'saco', certeza: 'alta' };
         return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(resposta) }] } }] }));
       }
@@ -180,6 +181,11 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
   });
 
   it('a IA que demora, tem dúvida ou não aceita uma opção não deixa a pessoa sem resposta', async () => {
+    // pedido de compra: quem pede compra lê o print da loja (e só isso); solicitante de mudas não
+    const print = (t: string, compra = true) => chamar(s, t, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500), compra });
+    expect((await print(pede.token)).dados).toMatchObject({ ok: true, nome: 'Fita adesiva 45 mm x 100 m', unidade: 'caixa', area: [150, 50, 600, 950] });
+    expect((await print(pede.token, false)).status).toBe(400);
+    expect((await print(outro.token)).status).toBe(400);
     const pedir = async () => (await chamar(s, almox.token, 'POST', '/api/crads/almox/identificar', { imagem: 'A'.repeat(500) })).dados;
     try {
       modoRapido = 'sem_thinking';

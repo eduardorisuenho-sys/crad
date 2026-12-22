@@ -370,7 +370,21 @@ test('almoxarifado: pedir a compra de item que não existe, com o link; o admini
   await v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
   await v.getByRole('tab', { name: /Novos/ }).click();
   await v.getByRole('link', { name: 'Pedir compra' }).click();
-  // colar o link já escreve o nome
+  // link curto do Mercado Livre não traz o nome: o app pede o print e preenche o resto
+  await v.getByLabel('Link do produto').fill('https://meli.la/2KHRLEH');
+  await expect(v.getByTestId('link-sem-nome')).toContainText('Tire um print');
+  await cabeNoCelular(v);
+  await v.route('**/almox/identificar', (r) => {
+    expect(r.request().postDataJSON().compra).toBe(true);
+    return r.fulfill({ json: { ok: true, nome: 'Fita adesiva 45 mm', descricao: 'Caixa com 10 rolos', unidade: 'caixa', area: [100, 100, 600, 900] } });
+  });
+  await v.getByTestId('print-compra').locator('input[type=file]').last().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(v.getByLabel('Nome do item')).toHaveValue('Fita adesiva 45 mm');
+  await expect(v.getByLabel('Detalhes')).toHaveValue('Caixa com 10 rolos');
+  await expect(v.getByLabel('Unidade')).toHaveValue('caixa');
+  await v.unroute('**/almox/identificar');
+  await v.reload();
+  // colar o link comprido já escreve o nome
   await v.getByLabel('Link do produto').fill(`https://produto.mercadolivre.com.br/MLB-3412345678-colher-de-pedreiro-${sufixo}-_JM`);
   await expect(v.getByLabel('Nome do item')).toHaveValue(nome);
   await v.getByLabel('Detalhes').fill('Nº 8, cabo de madeira');
