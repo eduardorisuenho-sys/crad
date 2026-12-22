@@ -774,7 +774,7 @@ O que a etapa 1 entrega:
   aparelho, data no aparelho e data no servidor. Isso vale também para o
   que for feito pelo painel do PocketBase, que não deixa apagar de verdade.
 - **App instalável (PWA)** com:
-  - **abertura em tela cheia** com a logomarca animada (gota, semente, broto, folhas), uma vez a cada vez que o app abre; um toque pula. Não aparece com "reduzir movimento" nem para quem chega por QR code ou aviso. A tela que o próprio Android mostra antes do app (ela não pode ser desligada) tem só uma gota: ícones `abertura-*.png` do manifesto;
+  - **abertura em tela cheia** com a logomarca animada (gota, semente, broto, folhas), toda vez que o app abre ou é atualizado na tela inicial; um toque pula. Não aparece com "reduzir movimento" nem para quem chega por QR code ou aviso. A tela que o próprio Android mostra antes do app (ela não pode ser desligada) tem só uma gota: ícones `abertura-*.png` do manifesto;
   - tela inicial com a **logomarca do CRAD** no alto (símbolo em alta resolução e o nome em texto, nítido em qualquer tela) e ícones grandes;
   - login que continua valendo sem internet por 30 dias;
   - **sem campo de endereço do servidor**: o app acha o servidor sozinho

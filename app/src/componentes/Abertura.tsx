@@ -1,37 +1,23 @@
 /**
  * Abertura em tela cheia: a logomarca animada, grande, enquanto o app carrega por trás.
- * Toca uma vez a cada abertura do app (não ao recarregar nem ao voltar) e um toque pula.
+ * Toca toda vez que o app carrega na tela inicial (ao abrir e ao atualizar) e um toque pula;
+ * trocar de tela dentro do app não repete.
  * Não aparece com "reduzir movimento" nem quando a pessoa chega por um link direto (QR code,
  * aviso): ali ela já sabe aonde quer ir.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FIM, criarLogo } from './logo/animacao';
 
-const CHAVE = 'crad_abertura';
 const SAIDA_MS = 400;
 
 function deveMostrar(): boolean {
   if (!['/', '/instalar'].includes(window.location.pathname)) return false;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
-  try {
-    return !sessionStorage.getItem(CHAVE);
-  } catch {
-    return true;
-  }
+  return !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 }
 
 export function Abertura() {
   const [fase, setFase] = useState<'tocando' | 'saindo' | 'fim'>(() => (deveMostrar() ? 'tocando' : 'fim'));
   const alvo = useRef<HTMLDivElement>(null);
-
-  // qualquer entrada conta como aberto: a animação não aparece depois, no meio do uso
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(CHAVE, '1');
-    } catch {
-      /* sem espaço no aparelho: só toca de novo na próxima carga */
-    }
-  }, []);
 
   useLayoutEffect(() => {
     if (fase !== 'tocando' || !alvo.current) return;
