@@ -1,12 +1,13 @@
 /** Relatórios do almoxarifado no padrão do CRAD: filtros, números, gráficos, tabelas com Total, resumo rápido, PDF e planilha. */
 import { useMemo, useState } from 'react';
-import { CATEGORIAS_ALMOX, escreverXlsx, relatorioAlmox, RELATORIOS_ALMOX, ROTULO_CATEGORIA_ALMOX, type FiltrosAlmox, type RelatorioAlmox } from '@crads/dominio';
+import { CATEGORIAS_ALMOX, diaNoTocantins, escreverXlsx, relatorioAlmox, RELATORIOS_ALMOX, ROTULO_CATEGORIA_ALMOX, type FiltrosAlmox, type RelatorioAlmox } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 import { BarrasMulti } from '../relatorios/Graficos';
 import { baixar } from '../relatorios/dados';
 import { useAlmox, usePapelAlmox } from './dados';
+import { usePatrimonio } from './dadosPatrimonio';
 import { PainelGestao } from './PainelGestao';
 
 const ORGAO = 'Secretaria do Meio Ambiente e Recursos Hídricos do Tocantins';
@@ -81,6 +82,7 @@ export function RelatoriosAlmox() {
 
 function ConteudoRelatoriosAlmox() {
   const dados = useAlmox();
+  const patrimonio = usePatrimonio();
   const [chave, setChave] = useState<RelatorioAlmox['chave']>('estoque');
   const [periodo, setPeriodo] = useState('ano');
   const [faixa, setFaixa] = useState<Pick<FiltrosAlmox, 'de' | 'ate'>>(periodoPadrao('ano'));
@@ -91,9 +93,9 @@ function ConteudoRelatoriosAlmox() {
 
   const filtros: FiltrosAlmox = { ...faixa, categoria, destino, busca };
   const r = useMemo(
-    () => (dados ? relatorioAlmox(chave, { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, compras: dados.compras, hoje: hojeISO() }, filtros) : undefined),
+    () => (dados ? relatorioAlmox(chave, { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, compras: dados.compras, bens: patrimonio?.bens, emprestimos: patrimonio?.emprestimos, ocorrencias: patrimonio?.ocorrencias, hoje: diaNoTocantins() }, filtros) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dados, chave, faixa.de, faixa.ate, categoria, destino, busca],
+    [dados, patrimonio, chave, faixa.de, faixa.ate, categoria, destino, busca],
   );
   const destinos = useMemo(() => [...new Set((dados?.movs ?? []).map((m) => String(m.destino ?? '')).filter(Boolean))].sort(), [dados]);
 
@@ -164,7 +166,7 @@ function ConteudoRelatoriosAlmox() {
               ))}
             </select>
           </label>
-          {r.usaPeriodo && (
+          {r.usaPeriodo && chave !== 'emprestimos' && chave !== 'ocorrencias' && (
             <label>
               Destino
               <select value={destino} onChange={(e) => setDestino(e.target.value)}>
@@ -177,8 +179,8 @@ function ConteudoRelatoriosAlmox() {
           )}
         </div>
         <label>
-          Procurar item
-          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Nome do item" />
+          Procurar
+          <input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder={['patrimonio', 'emprestimos', 'ocorrencias'].includes(chave) ? 'Número, bem ou pessoa' : 'Nome do item'} />
         </label>
         <p className="dica" data-testid="recorte-almox">{recorte}</p>
       </section>

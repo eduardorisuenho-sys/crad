@@ -1,7 +1,7 @@
 /** Assinatura com o dedo na tela (vira imagem PNG para o termo de doação). */
 import { useEffect, useRef, useState } from 'react';
 
-export function Assinatura({ aoMudar }: { aoMudar: (png: Blob | null) => void }) {
+export function Assinatura({ aoMudar, cor = '#33618d' }: { aoMudar: (png: Blob | null) => void; cor?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const desenhando = useRef(false);
   const [vazia, setVazia] = useState(true);
@@ -16,8 +16,8 @@ export function Assinatura({ aoMudar }: { aoMudar: (png: Blob | null) => void })
     ctx.lineWidth = 2.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#33618d';
-  }, []);
+    ctx.strokeStyle = cor;
+  }, [cor]);
 
   const ponto = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = ref.current!.getBoundingClientRect();

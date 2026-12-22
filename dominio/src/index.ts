@@ -41,3 +41,4 @@ export * from './oficio';
 export * from './almox';
 export * from './almox-gestao';
 export * from './almox-compra';
+export * from './patrimonio';

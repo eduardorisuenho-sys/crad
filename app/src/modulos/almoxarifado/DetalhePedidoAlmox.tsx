@@ -5,13 +5,14 @@
  */
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { itensDoPedido, quantidadeAlmox, ROTULO_SITUACAO_PEDIDO_ALMOX, SITUACOES_ALMOX_CANCELAVEIS } from '@crads/dominio';
+import { itensDoPedido, pendenciasDaPessoa, quantidadeAlmox, ROTULO_SITUACAO_PEDIDO_ALMOX, SITUACOES_ALMOX_CANCELAVEIS } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
 import { CAMPO_DECIMAL, lerNumero, mostrarNumero } from '../../plataforma/numero';
 import { chamarAlmox } from './api';
 import { dataHoraBR, useAlmox, usePapelAlmox } from './dados';
+import { usePatrimonio } from './dadosPatrimonio';
 
 export function DetalhePedidoAlmox() {
   const { id = '' } = useParams();
@@ -19,6 +20,8 @@ export function DetalhePedidoAlmox() {
   const { db, sessao, repo, online, sincronizar } = useApp();
   const dados = useAlmox();
   const papel = usePapelAlmox();
+  const patrimonio = usePatrimonio();
+  const [motivoLiberar, setMotivoLiberar] = useState('');
   const [qtd, setQtd] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState('');
   // quase sempre quem pediu é quem recebe: já vem escrito e dá para trocar
@@ -37,6 +40,9 @@ export function DetalhePedidoAlmox() {
   const aEntregar = sit === 'aprovado' || sit === 'aprovado_parcial';
   const meu = p.solicitante_usuario_id === papel.id;
   const autoriza = papel.autoriza && !meu; // quem pede não autoriza
+  // quem está com bem atrasado, quebrado ou perdido só leva EPI
+  const soEpi = itens.every((i) => dados.itens.find((x) => x.id === i.item_id)?.categoria === 'epi');
+  const pend = (sit === 'enviado' || aEntregar) && !soEpi ? pendenciasDaPessoa(patrimonio?.pendencias ?? [], { id: String(p.solicitante_usuario_id) }) : [];
   const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : mostrarNumero(padrao));
 
   async function acao(caminho: string, corpo: unknown, ok: string) {
@@ -101,11 +107,39 @@ export function DetalhePedidoAlmox() {
               Entregue em {dataHoraBR(p.entregue_em)} por {String(p.entregue_por_nome ?? '')} · recebeu {String(p.recebedor ?? '')}
             </li>
           )}
+          {Boolean(p.liberado_em) && (
+            <li>
+              Liberado em {dataHoraBR(p.liberado_em)} por {String(p.liberado_por_nome ?? '')}: {String(p.liberacao_motivo ?? '')}
+            </li>
+          )}
           {Boolean(p.cancelado_em) && <li>Cancelado em {dataHoraBR(p.cancelado_em)}</li>}
         </ul>
       </section>
 
       {msg && <p className="mensagem">{msg}</p>}
+      {pend.length > 0 && !p.liberado_em && (
+        <div className="bloqueio formulario" data-testid="bloqueio">
+          <b>
+            <Icone nome="aviso" /> Saída bloqueada
+          </b>
+          {pend.map((x) => (
+            <p key={`${x.bem_id}${x.tipo}`}>{x.texto}</p>
+          ))}
+          {papel.admin && !meu ? (
+            <>
+              <label>
+                Liberar só este pedido: por quê?
+                <input value={motivoLiberar} onChange={(e) => setMotivoLiberar(e.target.value)} />
+              </label>
+              <button type="button" className="botao-secundario" disabled={ocupado || !online} onClick={() => (motivoLiberar.trim() ? void acao(`pedido/${id}/liberar`, { motivo: motivoLiberar }, 'Pedido liberado.') : setErro('Escreva o motivo da liberação.'))}>
+                Liberar este pedido
+              </button>
+            </>
+          ) : (
+            <p>{meu ? 'Resolva com o almoxarifado para receber.' : 'Em urgência, só o administrador libera.'}</p>
+          )}
+        </div>
+      )}
 
       <section className="cartao">
         <h2>Itens</h2>

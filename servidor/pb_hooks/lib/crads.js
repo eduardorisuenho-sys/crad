@@ -41,16 +41,24 @@ __export(crads_exports, {
   COLECOES_SINCRONIZADAS: () => COLECOES_SINCRONIZADAS,
   MANUAIS_INICIAIS: () => MANUAIS_INICIAIS,
   almoxAnalisar: () => almoxAnalisar,
+  almoxAvisarPrazos: () => almoxAvisarPrazos,
   almoxClassificar: () => almoxClassificar,
+  almoxComodatarios: () => almoxComodatarios,
   almoxConfirmarSaidas: () => almoxConfirmarSaidas,
   almoxContar: () => almoxContar,
   almoxDefinirPessoa: () => almoxDefinirPessoa,
+  almoxDevolver: () => almoxDevolver,
+  almoxEmprestar: () => almoxEmprestar,
   almoxEntregar: () => almoxEntregar,
   almoxIaDefinir: () => almoxIaDefinir,
   almoxIaEstado: () => almoxIaEstado,
   almoxIdentificar: () => almoxIdentificar,
   almoxImagens: () => almoxImagens,
+  almoxLiberarOcorrencia: () => almoxLiberarOcorrencia,
+  almoxLiberarPedido: () => almoxLiberarPedido,
+  almoxMudarBem: () => almoxMudarBem,
   almoxPessoas: () => almoxPessoas,
+  almoxProrrogar: () => almoxProrrogar,
   analisarDoacao: () => analisarDoacao,
   antesDeGravarPeloPainel: () => antesDeGravarPeloPainel,
   apagarConta: () => apagarConta,
@@ -110,6 +118,87 @@ __export(crads_exports, {
   viveirosPublicos: () => viveirosPublicos
 });
 module.exports = __toCommonJS(crads_exports);
+
+// ../dominio/src/especies/nomes.ts
+function normalizarBusca(nome) {
+  return nome.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+// ../dominio/src/patrimonio.ts
+var ESTADOS_BEM = ["bom", "defeito", "quebrado", "faltando"];
+var ROTULO_ESTADO_BEM = { bom: "Bom", defeito: "Com defeito", quebrado: "Quebrado", faltando: "Faltando pe\xE7a", perdido: "Perdido", furtado: "Furtado ou roubado" };
+var SITUACOES_BEM = ["disponivel", "emprestado", "manutencao", "perdido", "furtado", "baixado"];
+var ROTULO_SITUACAO_BEM = { disponivel: "No almoxarifado", emprestado: "Emprestado", manutencao: "Em conserto", perdido: "Perdido", furtado: "Furtado", baixado: "Baixado" };
+var TIPOS_OCORRENCIA = ["quebrou", "defeito", "perdido", "furtado"];
+var ROTULO_OCORRENCIA = { quebrou: "Quebrou", defeito: "Com defeito", perdido: "Perdido", furtado: "Furtado ou roubado" };
+var TIPOS_EVENTO_BEM = ["entrada", "emprestimo", "devolucao", "prorrogacao", "local", "manutencao", "conserto", "ocorrencia", "liberacao", "achado", "edicao", "baixa"];
+var ehPerda = (tipo) => tipo === "perdido" || tipo === "furtado";
+var numeroPatrimonio = (v) => String(v != null ? v : "").replace(/\D/g, "").slice(0, 20);
+var chavePatrimonio = (v) => numeroPatrimonio(v).replace(/^0+(?=\d)/, "");
+var diaNoTocantins = (agora = Date.now()) => new Date(agora - 3 * 36e5).toISOString().slice(0, 10);
+var dia = (v) => String(v != null ? v : "").slice(0, 10);
+var diaBR = (v) => dia(v).split("-").reverse().join("/");
+var diasEntre = (de, ate) => Math.max(0, Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 864e5));
+function bensDoEmprestimo(e) {
+  return (Array.isArray(e.bens) ? e.bens : []).map((b2) => {
+    var _a, _b, _c, _d;
+    return __spreadProps(__spreadValues({}, b2), { bem_id: String((_a = b2.bem_id) != null ? _a : ""), patrimonio: String((_b = b2.patrimonio) != null ? _b : ""), nome: String((_c = b2.nome) != null ? _c : ""), estado: String((_d = b2.estado) != null ? _d : "bom") });
+  });
+}
+function pendenciasDeBens(emprestimos, ocorrencias, hoje) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+  const out = [];
+  const abertas = ocorrencias.filter((o2) => !o2.excluido && o2.situacao !== "resolvida");
+  const porId = new Map(emprestimos.map((e) => [e.id, e]));
+  for (const o2 of abertas) {
+    if (!ehPerda(o2.tipo) || !o2.usuario_id) continue;
+    const e = porId.get(String((_a = o2.emprestimo_id) != null ? _a : ""));
+    const desde = dia((_b = o2.criado_no_aparelho_em) != null ? _b : o2.registrado_em);
+    out.push({
+      tipo: "perdido",
+      usuario_id: String(o2.usuario_id),
+      usuario_nome: String((_c = o2.usuario_nome) != null ? _c : ""),
+      bem_id: String((_d = o2.bem_id) != null ? _d : ""),
+      patrimonio: String((_e = o2.patrimonio) != null ? _e : ""),
+      nome: String((_f = o2.bem_nome) != null ? _f : ""),
+      foto: e && ((_g = bensDoEmprestimo(e).find((b2) => b2.bem_id === o2.bem_id)) == null ? void 0 : _g.foto),
+      emprestimo_id: String((_h = o2.emprestimo_id) != null ? _h : ""),
+      emprestimo_codigo: String((_i = e == null ? void 0 : e.codigo) != null ? _i : ""),
+      ocorrencia_id: o2.id,
+      ocorrencia_codigo: String((_j = o2.codigo) != null ? _j : ""),
+      desde,
+      dias: diasEntre(desde, hoje),
+      texto: `${String((_k = o2.bem_nome) != null ? _k : "")} (Pat. ${String((_l = o2.patrimonio) != null ? _l : "")}): ${o2.tipo === "furtado" ? "furto ou roubo" : "perda"} sem a libera\xE7\xE3o do almoxarifado.`
+    });
+  }
+  for (const e of emprestimos) {
+    if (e.excluido || e.situacao !== "ativo") continue;
+    for (const b2 of bensDoEmprestimo(e)) {
+      if (b2.devolvido_em) continue;
+      const dele = abertas.filter((o2) => o2.bem_id === b2.bem_id && o2.emprestimo_id === e.id);
+      if (dele.some((o2) => ehPerda(o2.tipo))) continue;
+      const base = { usuario_id: String((_m = e.comodatario_usuario_id) != null ? _m : ""), usuario_nome: String((_n = e.comodatario_nome) != null ? _n : ""), bem_id: b2.bem_id, patrimonio: b2.patrimonio, nome: b2.nome, foto: b2.foto, emprestimo_id: e.id, emprestimo_codigo: String((_o = e.codigo) != null ? _o : "") };
+      const oc = dele[0];
+      const prazo = dia(e.devolver_ate);
+      if (oc) {
+        const desde = dia((_p = oc.criado_no_aparelho_em) != null ? _p : oc.registrado_em);
+        out.push(__spreadProps(__spreadValues({}, base), { tipo: "quebrado", ocorrencia_id: oc.id, ocorrencia_codigo: String((_q = oc.codigo) != null ? _q : ""), desde, dias: diasEntre(desde, hoje), texto: `${b2.nome} (Pat. ${b2.patrimonio}): ${oc.tipo === "defeito" ? "com defeito" : "quebrado"} e ainda n\xE3o devolvido.` }));
+      } else if (prazo && prazo < hoje) {
+        out.push(__spreadProps(__spreadValues({}, base), { tipo: "atrasado", desde: prazo, dias: diasEntre(prazo, hoje), texto: `${b2.nome} (Pat. ${b2.patrimonio}): era para devolver at\xE9 ${diaBR(prazo)}.` }));
+      }
+    }
+  }
+  return out.sort((a, b2) => a.desde.localeCompare(b2.desde));
+}
+var nomePessoa = (v) => normalizarBusca(String(v != null ? v : "")).trim();
+function pendenciasDaPessoa(pendencias, quem) {
+  const n2 = nomePessoa(quem.nome);
+  return pendencias.filter((p) => quem.id && p.usuario_id === quem.id || !!n2 && nomePessoa(p.usuario_nome) === n2);
+}
+function mensagemBloqueio(pendencias) {
+  if (!pendencias.length) return "";
+  return `Sa\xEDda bloqueada para ${pendencias[0].usuario_nome || "esta pessoa"}. ${pendencias.map((p) => p.texto).join(" ")}`;
+}
 
 // ../dominio/src/termo.ts
 var TERMO_COMPROMISSO_PADRAO = `TERMO DE COMPROMISSO E DECLARA\xC7\xC3O
@@ -713,7 +802,11 @@ var COLECOES = [
       t("entregue_por_nome"),
       t("entregue_em"),
       t("recebedor"),
-      t("cancelado_em")
+      t("cancelado_em"),
+      // saída liberada pelo administrador apesar da pendência de patrimônio (vale só para este pedido)
+      t("liberacao_motivo"),
+      t("liberado_por_nome"),
+      t("liberado_em")
     ],
     indices: ["codigo", "situacao", "solicitante_usuario_id"],
     leitura: VEEM_ALMOX,
@@ -765,6 +858,124 @@ var COLECOES = [
     leitura: VEEM_ALMOX,
     escrita: ["almoxarife"]
   },
+  {
+    // Bem com plaqueta de patrimônio. Onde está, com quem e a situação só mudam no servidor.
+    nome: "almox_bem",
+    natureza: "cadastro",
+    porViveiro: false,
+    campos: [
+      // o número como está na plaqueta; a chave (sem zeros à esquerda) não se repete
+      t("patrimonio", true),
+      t("patrimonio_chave", true),
+      t("nome", true),
+      t("nome_busca"),
+      t("descricao"),
+      o("categoria", CATEGORIAS_ALMOX),
+      o("estado", ESTADOS_BEM),
+      o("situacao", SITUACOES_BEM, true),
+      t("local"),
+      r("responsavel_usuario_id", "users"),
+      t("responsavel_nome"),
+      t("emprestimo_id"),
+      arq("foto"),
+      arq("miniatura"),
+      o("origem", ["foto", "lista"]),
+      t("cadastrado_por_nome"),
+      t("baixa_motivo"),
+      t("baixado_em")
+    ],
+    indices: ["patrimonio_chave", "nome_busca", "situacao"],
+    leitura: ["gestor", "almoxarife"],
+    escrita: ["almoxarife"]
+  },
+  {
+    // Linha do tempo do bem (só o servidor escreve; nunca muda).
+    nome: "almox_bem_evento",
+    natureza: "evento",
+    porViveiro: false,
+    campos: [r("bem_id", "almox_bem", true), o("tipo", TIPOS_EVENTO_BEM, true), t("texto"), t("usuario_nome"), t("emprestimo_id"), t("ocorrencia_id"), t("codigo_ref"), t("feito_por_nome")],
+    indices: ["bem_id"],
+    leitura: ["gestor", "almoxarife"],
+    escrita: []
+  },
+  {
+    // Empréstimo (termo de comodato). Só o servidor grava.
+    nome: "almox_emprestimo",
+    natureza: "cadastro",
+    porViveiro: false,
+    prefixoCodigo: "CO",
+    campoDono: "comodatario_usuario_id",
+    campos: [
+      t("codigo"),
+      r("comodatario_usuario_id", "users", true),
+      t("comodatario_nome"),
+      t("local_uso"),
+      t("finalidade"),
+      // [{ bem_id, patrimonio, nome, estado, foto, devolvido_em, estado_devolucao, observacao, foto_devolucao, recebido_por_nome }]
+      j("bens"),
+      t("entregue_em"),
+      t("devolver_ate"),
+      // [{ de, ate, motivo, por, em }]
+      j("prorrogacoes"),
+      o("situacao", ["ativo", "encerrado"], true),
+      t("encerrado_em"),
+      r("almoxarife_usuario_id", "users"),
+      t("almoxarife_nome"),
+      t("verificacao"),
+      // saída liberada pelo administrador apesar da pendência
+      t("liberacao_motivo"),
+      t("liberado_por_nome"),
+      // avisos do prazo já mandados (AAAA-MM-DD do prazo a que se referem)
+      t("lembrete_de"),
+      t("atraso_de")
+    ],
+    indices: ["codigo", "situacao", "comodatario_usuario_id"],
+    leitura: VEEM_ALMOX,
+    escrita: []
+  },
+  {
+    // CPF, contato e assinatura do termo: só o almoxarife, o administrador e a própria pessoa (LGPD).
+    nome: "almox_comodatario",
+    natureza: "cadastro",
+    porViveiro: false,
+    campoDono: "usuario_id",
+    campos: [r("usuario_id", "users", true), r("emprestimo_id", "almox_emprestimo", true), t("nome"), t("cpf"), t("telefone"), t("email"), t("funcao"), t("lotacao"), j("assinatura")],
+    indices: ["emprestimo_id", "usuario_id"],
+    leitura: ["almoxarife"],
+    escrita: []
+  },
+  {
+    // Problema com um bem: quem está com ele avisa (também sem internet).
+    nome: "almox_ocorrencia",
+    natureza: "cadastro",
+    porViveiro: false,
+    prefixoCodigo: "OC",
+    campoDono: "usuario_id",
+    campos: [
+      t("codigo"),
+      r("bem_id", "almox_bem", true),
+      t("patrimonio"),
+      t("bem_nome"),
+      t("emprestimo_id"),
+      // com quem o bem estava (vazio: no almoxarifado)
+      r("usuario_id", "users"),
+      t("usuario_nome"),
+      o("tipo", TIPOS_OCORRENCIA, true),
+      t("relato", true),
+      t("local"),
+      t("registrado_por_nome"),
+      arq("foto"),
+      arq("miniatura"),
+      arq("boletim"),
+      o("situacao", ["aberta", "resolvida"], true),
+      t("resolvido_em"),
+      t("resolvido_por_nome"),
+      t("resolucao")
+    ],
+    indices: ["codigo", "bem_id", "emprestimo_id", "situacao"],
+    leitura: VEEM_ALMOX,
+    escrita: ["almoxarife"]
+  },
   // ---- módulo 7 e controle -----------------------------------------------
   { nome: "publicacao", natureza: "cadastro", porViveiro: false, campos: [t("titulo", true), d("data"), j("conteudo"), b("publicada")], leitura: SO_GESTOR, escrita: SO_GESTOR },
   {
@@ -811,7 +1022,7 @@ var PARAMETROS_PADRAO = {
 };
 
 // ../dominio/src/codigos.ts
-var TIPOS_COM_ANO = /* @__PURE__ */ new Set(["LS", "DO", "MA", "PA", "PC"]);
+var TIPOS_COM_ANO = /* @__PURE__ */ new Set(["LS", "DO", "MA", "PA", "PC", "CO", "OC"]);
 var pad = (n2, tam) => String(n2).padStart(tam, "0");
 function codigoMatriz(numero) {
   return `MT-${pad(numero, 4)}`;
@@ -827,7 +1038,7 @@ function codigoAlmox(tipo, ano, numero) {
 }
 function formatarCodigo(tipo, ano, numero) {
   if (tipo === "MT") return codigoMatriz(numero);
-  if (tipo === "AL" || tipo === "MA" || tipo === "PA" || tipo === "PC") return codigoAlmox(tipo, ano, numero);
+  if (tipo === "AL" || tipo === "MA" || tipo === "PA" || tipo === "PC" || tipo === "CO" || tipo === "OC") return codigoAlmox(tipo, ano, numero);
   if (tipo === "LS") return codigoLoteSementes(ano, numero);
   return codigoDoacao(ano, numero);
 }
@@ -876,7 +1087,7 @@ function lerCodigo(codigo) {
   const s = codigo.trim().toUpperCase();
   let m = /^(MT|AL)-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1], ano: 0, numero: Number(m[2]), provisorio: false };
-  m = /^(MA|PA|PC)-(\d{4})-(\d{4,})$/.exec(s);
+  m = /^(MA|PA|PC|CO|OC)-(\d{4})-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1], ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
   m = /^(LS|DO)-(\d{4})-(\d{3,})$/.exec(s);
   if (m) return { tipo: m[1], ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
@@ -884,7 +1095,7 @@ function lerCodigo(codigo) {
   if (m) return { tipo: "LM", ano: Number(m[1]), numero: Number(m[2]), provisorio: false, inicial: true };
   m = /^LM-(\d{4})-(\d{3,})-([A-Z]+)$/.exec(s);
   if (m) return { tipo: "LM", ano: Number(m[1]), numero: Number(m[2]), letra: m[3], provisorio: false };
-  m = /^(MT|LS|DO|LM|AL|MA|PA|PC)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
+  m = /^(MT|LS|DO|LM|AL|MA|PA|PC|CO|OC)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
   if (m) return { tipo: m[1], ano: 0, numero: Number(m[3]), provisorio: true };
   return null;
 }
@@ -917,6 +1128,7 @@ var FUNCIONALIDADES = [
   { chave: "almox_comprar_aprovar", grupo: "Almoxarifado", rotulo: "Editar e aprovar pedidos de compra", padrao: [], soAdministrador: true },
   { chave: "almox_cadastrar", grupo: "Almoxarifado", rotulo: "Cadastrar itens, entradas e sa\xEDdas do almoxarifado", padrao: ["almoxarife"], escrita: ["almox_item", "almox_mov", "almox_edicao"] },
   { chave: "almox_entregar", grupo: "Almoxarifado", rotulo: "Entregar o material dos pedidos aprovados", padrao: ["almoxarife"] },
+  { chave: "almox_patrimonio", grupo: "Almoxarifado", rotulo: "Cadastrar patrim\xF4nio, emprestar e receber de volta", padrao: ["almoxarife"], escrita: ["almox_bem"] },
   { chave: "almox_ver_tudo", grupo: "Almoxarifado", rotulo: "Ver todo o almoxarifado e os relat\xF3rios (s\xF3 olhar)", padrao: ["gestor", "almoxarife"] },
   { chave: "almox_aprovar", grupo: "Almoxarifado", rotulo: "Autorizar pedidos de material (dado por pessoa, em Pessoas do almoxarifado)", padrao: [], soAdministrador: true },
   { chave: "almox_acesso", grupo: "Almoxarifado", rotulo: "Dar acesso ao almoxarifado e ligar a IA", padrao: [], soAdministrador: true },
@@ -1013,6 +1225,7 @@ function viaDono(col, perfis, permitidos) {
   return !!col.campoDono && [...perfis].some((p) => soOsSeus(col, p) && permitidos.includes(p));
 }
 var ehColecaoAlmox = (nome) => nome.startsWith("almox_");
+var ehDono = (ctx, col, reg) => !!col.campoDono && reg[col.campoDono] === ctx.id;
 function perfisDaColecao(ctx, col, reg) {
   const s = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : void 0);
   if (!ehColecaoAlmox(col.nome)) {
@@ -1024,6 +1237,7 @@ function perfisDaColecao(ctx, col, reg) {
   return s;
 }
 function podeLer(ctx, col, reg) {
+  if (ehColecaoAlmox(col.nome) && (ctx.gestorGeral || ehDono(ctx, col, reg))) return true;
   const perfis = perfisDaColecao(ctx, col, reg);
   if (col.leitura === "todos") {
     if (col.campoDono && perfis.size === 1 && perfis.has("solicitante")) return reg[col.campoDono] === ctx.id;
@@ -1037,6 +1251,7 @@ function podeLer(ctx, col, reg) {
 }
 function podeEscrever(ctx, col, reg) {
   if (ctx.gestorGeral) return true;
+  if (col.nome === "almox_ocorrencia" && ehDono(ctx, col, reg)) return true;
   const escrita = escritaEfetiva(col, ctx.permissoes);
   const perfis = perfisDaColecao(ctx, col, reg);
   if (viaDono(col, perfis, escrita)) return reg[col.campoDono] === ctx.id;
@@ -1106,12 +1321,12 @@ function violacaoCompra(antes, depois, ctx) {
 
 // ../dominio/src/doacao.ts
 var ativos = (rs) => rs.filter((r2) => !r2.excluido);
-var dia = (s) => String(s != null ? s : "").slice(0, 10);
+var dia2 = (s) => String(s != null ? s : "").slice(0, 10);
 var SITUACOES_EM_ANALISE = ["enviada", "em_analise"];
 var SITUACOES_APROVADAS = ["aprovada", "aprovada_parcial"];
 var SITUACOES_CANCELAVEIS = ["rascunho", "enviada", "em_analise", "aprovada", "aprovada_parcial", "aguardando_retirada"];
 function reservaAtiva(r2, hoje) {
-  return !r2.excluido && r2.situacao === "ativa" && (!r2.valida_ate || dia(r2.valida_ate) >= dia(hoje));
+  return !r2.excluido && r2.situacao === "ativa" && (!r2.valida_ate || dia2(r2.valida_ate) >= dia2(hoje));
 }
 function bloqueiosPedido(itens, disponivelPorEspecie, nomes) {
   var _a, _b;
@@ -1152,7 +1367,7 @@ function situacaoAposAnalise(itens) {
   return itens.every((i) => i.qtd_aprovada >= i.qtd_pedida) ? "aprovada" : "aprovada_parcial";
 }
 function prazoRetirada(aprovadoEm, dias) {
-  const d2 = /* @__PURE__ */ new Date(`${dia(aprovadoEm)}T12:00:00Z`);
+  const d2 = /* @__PURE__ */ new Date(`${dia2(aprovadoEm)}T12:00:00Z`);
   d2.setUTCDate(d2.getUTCDate() + dias);
   return d2.toISOString().slice(0, 10);
 }
@@ -1254,9 +1469,10 @@ function violacaoRegra(col, antes, depois, ctx) {
 }
 var SITUACOES_ALMOX_SO_SERVIDOR = ["aprovado", "aprovado_parcial", "recusado", "entregue"];
 var SITUACOES_ALMOX_CANCELAVEIS = ["enviado", "aprovado", "aprovado_parcial"];
-var CAMPOS_ANALISE_ALMOX = ["analisado_por", "analisado_por_nome", "analisado_em", "entregue_por", "entregue_por_nome", "entregue_em", "recebedor"];
+var CAMPOS_ANALISE_ALMOX = ["analisado_por", "analisado_por_nome", "analisado_em", "entregue_por", "entregue_por_nome", "entregue_em", "recebedor", "liberacao_motivo", "liberado_por_nome", "liberado_em"];
+var CAMPOS_BEM_SO_SERVIDOR = ["patrimonio", "patrimonio_chave", "situacao", "estado", "local", "responsavel_usuario_id", "responsavel_nome", "emprestimo_id", "baixa_motivo", "baixado_em"];
 function violacaoAlmox(col, antes, depois, ctx) {
-  var _a, _b, _c, _d;
+  var _a, _b, _c, _d, _e;
   if (col.nome === "almox_mov") {
     const q = Number(depois.quantidade);
     if (!Number.isFinite(q) || q === 0) return "Informe a quantidade.";
@@ -1267,6 +1483,22 @@ function violacaoAlmox(col, antes, depois, ctx) {
   }
   if (col.nome === "almox_item") {
     if (depois.minimo !== void 0 && depois.minimo !== null && Number(depois.minimo) < 0) return "O m\xEDnimo n\xE3o pode ser negativo.";
+    return null;
+  }
+  if (["almox_emprestimo", "almox_comodatario", "almox_bem_evento"].includes(col.nome)) return "O empr\xE9stimo \xE9 registrado com internet.";
+  if (col.nome === "almox_bem") {
+    if (!antes) {
+      if (!depois.patrimonio_chave || chavePatrimonio(depois.patrimonio) !== depois.patrimonio_chave) return "Escreva o n\xFAmero da plaqueta.";
+      if (depois.situacao !== "disponivel" && depois.situacao !== "manutencao") return "O bem novo entra no almoxarifado ou em conserto.";
+      if (depois.responsavel_usuario_id || depois.emprestimo_id) return "O empr\xE9stimo \xE9 registrado com internet.";
+      return null;
+    }
+    return CAMPOS_BEM_SO_SERVIDOR.some((c) => mudou(antes, depois, c)) ? "Esta mudan\xE7a do bem \xE9 registrada com internet." : null;
+  }
+  if (col.nome === "almox_ocorrencia") {
+    if (antes) return "A ocorr\xEAncia n\xE3o muda: o almoxarifado resolve.";
+    if (depois.situacao !== "aberta") return "A ocorr\xEAncia come\xE7a em aberto.";
+    if (!String((_c = depois.relato) != null ? _c : "").trim()) return "Conte o que aconteceu.";
     return null;
   }
   if (col.nome === "almox_compra") return violacaoCompra(antes, depois, ctx);
@@ -1286,7 +1518,7 @@ function violacaoAlmox(col, antes, depois, ctx) {
   }
   if (mudou(antes, depois, "situacao") && !["cancelado"].includes(String(depois.situacao))) return "Mudan\xE7a de situa\xE7\xE3o n\xE3o permitida.";
   if (CAMPOS_ANALISE_ALMOX.some((c) => mudou(antes, depois, c)) || mudou(antes, depois, "solicitante_usuario_id")) return "A an\xE1lise e a entrega s\xE3o registradas pelo almoxarifado.";
-  if (JSON.stringify((_c = antes.itens) != null ? _c : null) !== JSON.stringify((_d = depois.itens) != null ? _d : null) && antes.situacao !== "enviado") return "O pedido j\xE1 foi analisado: os itens n\xE3o mudam mais.";
+  if (JSON.stringify((_d = antes.itens) != null ? _d : null) !== JSON.stringify((_e = depois.itens) != null ? _e : null) && antes.situacao !== "enviado") return "O pedido j\xE1 foi analisado: os itens n\xE3o mudam mais.";
   if (!ctx.gestorGeral && antes.solicitante_usuario_id !== ctx.id) return "S\xF3 quem fez o pedido pode mud\xE1-lo ou cancel\xE1-lo.";
   return null;
 }
@@ -1769,7 +2001,7 @@ function pontoDoPlantio(geometria) {
 
 // ../dominio/src/relatorios.ts
 var ativos4 = (rs) => rs.filter((r2) => !r2.excluido);
-var dia2 = (v) => String(v != null ? v : "").slice(0, 10);
+var dia3 = (v) => String(v != null ? v : "").slice(0, 10);
 function doacoesDoPrograma(historico, programaId) {
   const ids = new Set(ativos4(historico).filter((h) => h.programa_id === programaId).map((h) => String(h.doacao_id)));
   return new Set([...ids].filter((d2) => marcadaNoPrograma(historico, d2, programaId)));
@@ -1792,7 +2024,7 @@ function montarTransparencia(d2, programaId = "plantandoagua01") {
   const programa = doacoesDoPrograma(d2.historicoProgramas, programaId);
   const ano = (r2) => {
     var _a2, _b2;
-    return dia2((_b2 = (_a2 = r2.data) != null ? _a2 : r2.criado_no_aparelho_em) != null ? _b2 : r2.created).slice(0, 4) || "sem data";
+    return dia3((_b2 = (_a2 = r2.data) != null ? _a2 : r2.criado_no_aparelho_em) != null ? _b2 : r2.created).slice(0, 4) || "sem data";
   };
   const porAno = /* @__PURE__ */ new Map();
   for (const x of retiradas) {
@@ -1880,8 +2112,8 @@ var UF_POR_CODIGO = Object.fromEntries(Object.entries(UF_CODIGO).map(([uf, c]) =
 
 // ../dominio/src/estoque-inicial.ts
 function lotesParaLiberar(lotes, hoje) {
-  const dia4 = hoje.slice(0, 10);
-  return lotes.filter((l) => !l.excluido && l.situacao !== "encerrado" && l.fase_atual !== "pronta" && typeof l.pronta_em === "string" && l.pronta_em !== "" && l.pronta_em.slice(0, 10) <= dia4);
+  const dia5 = hoje.slice(0, 10);
+  return lotes.filter((l) => !l.excluido && l.situacao !== "encerrado" && l.fase_atual !== "pronta" && typeof l.pronta_em === "string" && l.pronta_em !== "" && l.pronta_em.slice(0, 10) <= dia5);
 }
 
 // ../dominio/src/lixeira.ts
@@ -1907,7 +2139,7 @@ function referenciasPara(nomeColecao) {
 }
 function rotuloRegistro(colecao2, r2) {
   var _a, _b, _c, _d, _e;
-  const dia4 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
+  const dia5 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
   switch (colecao2) {
     case "especie":
       return String((_a = r2.nome_cientifico) != null ? _a : r2.id);
@@ -1915,12 +2147,12 @@ function rotuloRegistro(colecao2, r2) {
     case "viveiro":
       return String((_b = r2.nome) != null ? _b : r2.id);
     case "retirada":
-      return `Retirada de ${dia4((_c = r2.data) != null ? _c : r2.criado_no_aparelho_em)}`;
+      return `Retirada de ${dia5((_c = r2.data) != null ? _c : r2.criado_no_aparelho_em)}`;
     case "coleta":
     case "fenologia":
     case "plantio":
     case "monitoramento":
-      return `${colecao2 === "monitoramento" ? "Acompanhamento" : colecao2 === "plantio" ? "Plantio" : colecao2 === "fenologia" ? "Flor e fruto" : "Coleta"} de ${dia4((_d = r2.data) != null ? _d : r2.criado_no_aparelho_em)}`;
+      return `${colecao2 === "monitoramento" ? "Acompanhamento" : colecao2 === "plantio" ? "Plantio" : colecao2 === "fenologia" ? "Flor e fruto" : "Coleta"} de ${dia5((_d = r2.data) != null ? _d : r2.criado_no_aparelho_em)}`;
     default:
       return String((_e = r2.codigo) != null ? _e : r2.id);
   }
@@ -2127,10 +2359,10 @@ function descreverQuantidade(t2) {
 // ../dominio/src/notificacoes.ts
 var EM_ANALISE = ["enviada", "em_analise"];
 var APROVADA = ["aprovada", "aprovada_parcial"];
-var dia3 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
+var dia4 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
 var mudou2 = (antes, depois, campo) => (antes ? antes[campo] : void 0) !== depois[campo];
 function notificacaoPara(colecao2, antes, depois, ctx) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
   if (depois.excluido && colecao2 !== "matriz") return null;
   if (depois.atualizado_por === ctx.id || !antes && depois.criado_por === ctx.id) return null;
   const id = String((_a = depois.id) != null ? _a : "");
@@ -2149,7 +2381,7 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
       return { titulo: "Seu pedido de mudas n\xE3o foi aprovado", texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota, tipo: "atencao" };
     }
     if (meu && depois.retirada_combinada && mudou2(antes, depois, "retirada_combinada")) {
-      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia3(depois.retirada_combinada)}.`, rota, tipo: "bom" };
+      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia4(depois.retirada_combinada)}.`, rota, tipo: "bom" };
     }
     if (antes && mudou2(antes, depois, "situacao")) {
       if (meu && depois.situacao === "retirada") return { titulo: "Mudas entregues", texto: `Pedido ${codigo}: depois de plantar as mudas em APP, registre o plantio com fotos em P\xF3s-plantio (pedidos do Plantando \xC1gua n\xE3o precisam).`, rota, tipo: "bom" };
@@ -2189,6 +2421,31 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     if (sit === "comprado" && meu) return { titulo: "O item chegou", texto: `${nome} j\xE1 est\xE1 no almoxarifado.`, rota, tipo: "bom" };
     return null;
   }
+  if (colecao2 === "almox_emprestimo") {
+    const meu = depois.comodatario_usuario_id === ctx.id;
+    const rota = `/almoxarifado/emprestimos/${id}`;
+    const bens = bensDoEmprestimo(depois);
+    const nomes = bens.filter((b2) => !b2.devolvido_em).map((b2) => b2.nome).join(", ") || bens.map((b2) => b2.nome).join(", ");
+    const prazo = diaBR(depois.devolver_ate);
+    if (!antes) return meu ? { titulo: "Bem emprestado a voc\xEA", texto: `${nomes}. Devolva at\xE9 ${prazo}.`, rota, tipo: "bom" } : null;
+    if (mudou2(antes, depois, "atraso_de") && depois.atraso_de) {
+      if (meu) return { titulo: "Prazo vencido", texto: `Devolva ${nomes} ao almoxarifado. Era at\xE9 ${prazo}.`, rota, tipo: "atencao" };
+      if (temPermissao(ctx, "almox_patrimonio")) return { titulo: "Devolu\xE7\xE3o atrasada", texto: `${String((_m = depois.comodatario_nome) != null ? _m : "")} n\xE3o devolveu ${nomes}.`, rota, tipo: "atencao" };
+      return null;
+    }
+    if (!meu) return null;
+    if (mudou2(antes, depois, "devolver_ate")) return { titulo: "Prazo novo", texto: `${nomes}: devolva at\xE9 ${prazo}.`, rota, tipo: "bom" };
+    if (mudou2(antes, depois, "lembrete_de") && depois.lembrete_de) return { titulo: "Est\xE1 perto de devolver", texto: `${nomes}: devolva at\xE9 ${prazo}.`, rota, tipo: "atencao" };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "encerrado") return { titulo: "Empr\xE9stimo encerrado", texto: `O termo ${codigo} foi encerrado.`, rota, tipo: "bom" };
+    return null;
+  }
+  if (colecao2 === "almox_ocorrencia") {
+    const rota = `/almoxarifado/ocorrencias/${id}`;
+    const bem = `${String((_n = depois.bem_nome) != null ? _n : "")} (Pat. ${String((_o = depois.patrimonio) != null ? _o : "")})`;
+    if (!antes) return depois.criado_por !== ctx.id && temPermissao(ctx, "almox_patrimonio") ? { titulo: `${(_p = ROTULO_OCORRENCIA[String(depois.tipo)]) != null ? _p : "Problema"}: ${bem}`, texto: String(depois.usuario_nome ? `Estava com ${String(depois.usuario_nome)}.` : "Estava no almoxarifado."), rota, tipo: "atencao" } : null;
+    if (depois.usuario_id === ctx.id && mudou2(antes, depois, "situacao") && depois.situacao === "resolvida") return { titulo: "Ocorr\xEAncia resolvida", texto: bem, rota, tipo: "bom" };
+    return null;
+  }
   if (colecao2 === "plantio" && !antes && temPermissao(ctx, "vistoria", depois.viveiro_id)) {
     return { titulo: "Plantio registrado", texto: "Quem recebeu as mudas registrou o plantio. Confira as fotos.", rota: `/pos-plantio/${id}`, tipo: "bom" };
   }
@@ -2197,13 +2454,13 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
   }
   if (colecao2 === "transferencia") {
     const perm = depois.tipo === "mudas" ? "producao" : "lotes_sementes";
-    const oque = `${descreverQuantidade(depois)} de ${String((_m = depois.especie_nome) != null ? _m : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
+    const oque = `${descreverQuantidade(depois)} de ${String((_q = depois.especie_nome) != null ? _q : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
     const rota = `/transferencias/${id}`;
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_n = depois.viveiro_origem_nome) != null ? _n : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_o = depois.lote_destino_codigo) != null ? _o : "novo")} deste viveiro.`, rota, tipo: "bom" };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_r = depois.viveiro_origem_nome) != null ? _r : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_s = depois.lote_destino_codigo) != null ? _s : "novo")} deste viveiro.`, rota, tipo: "bom" };
     return null;
   }
   if (colecao2 === "pedido_acesso" && !antes && depois.situacao === "pendente" && temPermissao(ctx, "equipe", depois.viveiro_id)) {
-    return { titulo: "Novo pedido de acesso", texto: `${String((_p = depois.nome) != null ? _p : "Algu\xE9m")} quer entrar na equipe como ${String((_q = depois.perfil) != null ? _q : "")}.`, rota: "/equipe", tipo: "atencao" };
+    return { titulo: "Novo pedido de acesso", texto: `${String((_t = depois.nome) != null ? _t : "Algu\xE9m")} quer entrar na equipe como ${String((_u = depois.perfil) != null ? _u : "")}.`, rota: "/equipe", tipo: "atencao" };
   }
   return null;
 }
@@ -2309,6 +2566,19 @@ ${assinaturaTexto(assinatura)}`
   };
 }
 var emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e != null ? e : "").trim());
+
+// ../dominio/src/pedido-campos.ts
+var digitos = (s) => s.replace(/\D/g, "");
+function cpfValido(cpf) {
+  const d2 = digitos(cpf);
+  if (d2.length !== 11 || /^(\d)\1{10}$/.test(d2)) return false;
+  for (const t2 of [9, 10]) {
+    let soma = 0;
+    for (let i = 0; i < t2; i++) soma += Number(d2[i]) * (t2 + 1 - i);
+    if (soma * 10 % 11 % 10 !== Number(d2[t2])) return false;
+  }
+  return true;
+}
 
 // ../dominio/src/almox.ts
 var ativos6 = (rs) => rs.filter((r2) => !r2.excluido);
@@ -2511,7 +2781,7 @@ function enviar(app, auth, corpo) {
     let res = null;
     try {
       app.runInTransaction((tx) => {
-        var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j;
+        var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
         try {
           const feita = tx.findFirstRecordByFilter("sync_op", "op_id = {:o}", {
             o: op.op_id
@@ -2571,7 +2841,7 @@ function enviar(app, auth, corpo) {
         });
         const d2 = resolverOperacao(opSegura, atual, ctx, porta(tx, dispositivo));
         if (col && d2.gravar && op.tipo === "criar" && !atual) {
-          const motivo = (_j = paiAusente(tx, op.colecao, (_h = op.dados) != null ? _h : {})) != null ? _j : saidaAcimaDoSaldo(tx, op.colecao, (_i = op.dados) != null ? _i : {});
+          const motivo = (_l = (_j = paiAusente(tx, op.colecao, (_h = op.dados) != null ? _h : {})) != null ? _j : saidaAcimaDoSaldo(tx, op.colecao, (_i = op.dados) != null ? _i : {})) != null ? _l : recusaPatrimonio(tx, op.colecao, op.registro_id, (_k = op.dados) != null ? _k : {}, ctx);
           if (motivo) {
             res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: "rejeitada", motivo };
             return;
@@ -2580,6 +2850,10 @@ function enviar(app, auth, corpo) {
         if (col && d2.gravar) {
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
+          if (d2.resultado.status === "aplicada" || d2.resultado.status === "conflito") {
+            const certo = aposPatrimonio(tx, op.colecao, atual, d2.resultado.registro, ctx, auth.getString("name"));
+            if (certo) d2.resultado.registro = paraObjeto(col, buscar(tx, op.colecao, op.registro_id));
+          }
           if (op.colecao === "retirada" && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
           if (op.colecao === "doacao" && d2.resultado.status === "aplicada" && ["cancelada", "negada"].includes(String(d2.resultado.registro.situacao))) {
             liberarReservasDoPedido(tx, op.registro_id, ctx.id, String(d2.resultado.registro.situacao));
@@ -3348,9 +3622,9 @@ function expirarPrazos(app, hoje = hojeISO()) {
   let reservas = 0;
   let pedidos = 0;
   app.runInTransaction((tx) => {
-    const dia4 = hoje.slice(0, 10);
+    const dia5 = hoje.slice(0, 10);
     for (const r2 of todos(tx, "reserva")) {
-      if (r2.situacao === "ativa" && r2.valida_ate && String(r2.valida_ate).slice(0, 10) < dia4) {
+      if (r2.situacao === "ativa" && r2.valida_ate && String(r2.valida_ate).slice(0, 10) < dia5) {
         gravar(tx, colecao("reserva"), __spreadProps(__spreadValues({}, r2), {
           situacao: "expirada",
           versao: Number(r2.versao) + 1
@@ -3359,7 +3633,7 @@ function expirarPrazos(app, hoje = hojeISO()) {
       }
     }
     for (const d2 of todos(tx, "doacao")) {
-      if (SITUACOES_APROVADAS.includes(String(d2.situacao)) && d2.retirar_ate && String(d2.retirar_ate).slice(0, 10) < dia4) {
+      if (SITUACOES_APROVADAS.includes(String(d2.situacao)) && d2.retirar_ate && String(d2.retirar_ate).slice(0, 10) < dia5) {
         gravar(tx, colecao("doacao"), __spreadProps(__spreadValues({}, d2), {
           situacao: "expirada",
           versao: Number(d2.versao) + 1,
@@ -3377,14 +3651,19 @@ function expirarPrazos(app, hoje = hojeISO()) {
       }
     }
   });
+  try {
+    almoxAvisarPrazos(app, hoje.slice(0, 10));
+  } catch (err) {
+    console.log("prazos do patrim\xF4nio: " + String(err));
+  }
   return { reservas, pedidos, lotes: liberarLotesProntos(app, hoje) };
 }
 function liberarLotesProntos(app, hoje = hojeISO()) {
   let n2 = 0;
   app.runInTransaction((tx) => {
-    const dia4 = hoje.slice(0, 10);
+    const dia5 = hoje.slice(0, 10);
     const agora = hojeISO();
-    for (const l of lotesParaLiberar(todos(tx, "lote_mudas"), dia4)) {
+    for (const l of lotesParaLiberar(todos(tx, "lote_mudas"), dia5)) {
       gravar(tx, colecao("lote_mudas"), __spreadProps(__spreadValues({}, l), {
         fase_atual: "pronta",
         versao: Number(l.versao) + 1,
@@ -3400,7 +3679,7 @@ function liberarLotesProntos(app, hoje = hojeISO()) {
         viveiro_id: l.viveiro_id,
         lote_mudas_id: l.id,
         tipo: "mudanca_fase",
-        data: dia4,
+        data: dia5,
         fase_nova: "pronta",
         observacao: "Pronta para ir ao campo na data indicada no registro (liberada automaticamente)."
       });
@@ -4789,6 +5068,7 @@ Responda s\xF3 em JSON, em portugu\xEAs do Brasil, com:
 - descricao: 1 a 3 frases com detalhes \xFAteis (material, cor, marca, uso)
 - categoria: uma de ${CATEGORIAS_ALMOX.join(", ")}
 - unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, gal\xE3o, frasco, jogo
+- patrimonio: s\xF3 os n\xFAmeros da plaqueta de patrim\xF4nio colada no bem (vazio se n\xE3o houver plaqueta ou se n\xE3o der para ler)
 - certeza: alta, media ou baixa
 Na d\xFAvida, d\xEA o nome comum do objeto com certeza baixa. S\xF3 use nome vazio se a foto estiver ileg\xEDvel ou sem objeto. N\xE3o invente marca nem medida que n\xE3o aparecem.`;
 function pedirGemini(chave, modelo, parts, timeout, pensarPouco = true) {
@@ -4927,7 +5207,7 @@ function almoxIdentificar(app, auth, corpo) {
     const categoria = CATEGORIAS_ALMOX.includes(String(d2.categoria)) ? String(d2.categoria) : "outro";
     const nome = String((_b = d2.nome) != null ? _b : "").trim().slice(0, 120);
     if (!nome) return { ok: false, motivo: "foto", mensagem: "A IA n\xE3o reconheceu o item nesta foto." };
-    return { ok: true, modelo, nome, descricao: String((_c = d2.descricao) != null ? _c : "").trim().slice(0, 600), categoria, unidade: String((_d = d2.unidade) != null ? _d : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" };
+    return { ok: true, modelo, nome, patrimonio: numeroPatrimonio(d2.patrimonio), descricao: String((_c = d2.descricao) != null ? _c : "").trim().slice(0, 600), categoria, unidade: String((_d = d2.unidade) != null ? _d : "unidade").trim().toLowerCase().slice(0, 20) || "unidade", certeza: ["alta", "media", "baixa"].includes(String(d2.certeza)) ? String(d2.certeza) : "media" };
   } catch (err) {
     console.log("IA do almoxarifado: " + String(err));
     return { ok: false, motivo: "erro", mensagem: "A IA n\xE3o respondeu agora." };
@@ -5159,6 +5439,9 @@ function almoxEntregar(app, auth, id, corpo) {
     if (p.situacao !== "aprovado" && p.situacao !== "aprovado_parcial") throw new Error("S\xF3 pedidos aprovados podem ser entregues.");
     const itens = itensDoPedido(p);
     const entregar = (_a2 = corpo.entregar) != null ? _a2 : {};
+    const saem = itens.filter((i) => Number(entregar[i.item_id]) > 0).map((i) => i.item_id);
+    if (!p.liberado_em) exigirSemPendencia(tx, { id: String(p.solicitante_usuario_id) }, saem);
+    if (!p.liberado_em) exigirSemPendencia(tx, { nome: recebedor }, saem);
     const ids = itens.map((i) => i.item_id);
     const movs = todos(tx, "almox_mov").filter((m) => ids.includes(String(m.item_id)));
     const faltas = faltasNaEntrega(itens, entregar, saldosAlmox(movs));
@@ -5212,6 +5495,10 @@ function almoxConfirmarSaidas(app, auth, corpo) {
   if (!ids.length) throw new Error("Escolha a sa\xEDda.");
   app.runInTransaction((tx) => {
     var _a2, _b;
+    exigirSemPendencia(tx, { nome: recebedor }, ids.map((id) => {
+      var _a3, _b2;
+      return (_b2 = (_a3 = buscar(tx, "almox_mov", id)) == null ? void 0 : _a3.getString("item_id")) != null ? _b2 : "";
+    }));
     for (const id of ids) {
       const rec = buscar(tx, "almox_mov", id);
       const antes = rec && paraObjeto(colecao("almox_mov"), rec);
@@ -5223,4 +5510,340 @@ function almoxConfirmarSaidas(app, auth, corpo) {
     }
   });
   return { ok: true, confirmadas: ids.length };
+}
+function exigirPatrimonio(app, auth) {
+  const ctx = contextoDe(app, auth);
+  if (!temPermissao(ctx, "almox_patrimonio")) throw new Error("S\xF3 o almoxarife cuida do patrim\xF4nio.");
+  return ctx;
+}
+function lerAlmox(tx, col, id, oque) {
+  const rec = buscar(tx, col, id);
+  if (!rec || rec.getBool("excluido")) throw new Error(`${oque}: n\xE3o encontrado. Sincronize e tente de novo.`);
+  return paraObjeto(colecao(col), rec);
+}
+function mudarAlmox(tx, col, antes, mudancas, acao, usuarioId) {
+  const depois = __spreadProps(__spreadValues(__spreadValues({}, antes), mudancas), { versao: Number(antes.versao) + 1, atualizado_por: usuarioId });
+  gravar(tx, colecao(col), depois);
+  auditar(tx, { colecao: col, registro_id: String(antes.id), acao, antes: semImagens(antes), depois: semImagens(depois), usuario_id: usuarioId });
+  return depois;
+}
+function criarAlmox(tx, col, dados, acao, usuarioId) {
+  var _a;
+  const c = colecao(col);
+  const agora = hojeISO();
+  const reg = __spreadProps(__spreadValues({}, dados), { id: String((_a = dados.id) != null ? _a : novoId()), versao: 1, excluido: false, criado_por: usuarioId, atualizado_por: usuarioId, criado_no_aparelho_em: agora });
+  if (c.prefixoCodigo) {
+    const tipo = c.prefixoCodigo;
+    const ano = Number(diaNoTocantins().slice(0, 4));
+    reg.codigo = formatarCodigo(tipo, ano, reservarNumeros(tx, tipo, ano, 1).inicio);
+  }
+  gravar(tx, c, reg);
+  auditar(tx, { colecao: col, registro_id: reg.id, acao, antes: null, depois: semImagens(reg), usuario_id: usuarioId });
+  return reg;
+}
+function semImagens(r2) {
+  const o2 = __spreadValues({}, r2);
+  if ("assinatura" in o2) o2.assinatura = "(assinada)";
+  for (const c of ["cpf", "telefone", "email"]) if (o2[c]) o2[c] = "(protegido)";
+  if (Array.isArray(o2.bens)) o2.bens = o2.bens.map((b2) => __spreadProps(__spreadValues({}, b2), { foto: b2.foto ? "(foto)" : void 0, foto_devolucao: b2.foto_devolucao ? "(foto)" : void 0 }));
+  return o2;
+}
+function eventoDoBem(tx, ctx, nome, e) {
+  criarAlmox(tx, "almox_bem_evento", __spreadProps(__spreadValues({}, e), { feito_por_nome: nome }), "criar", ctx.id);
+}
+function pendenciasAgora(app) {
+  return pendenciasDeBens(todos(app, "almox_emprestimo"), todos(app, "almox_ocorrencia"), diaNoTocantins());
+}
+var FOTO_PEQUENA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+function fotoPequena(v, obrigatoria) {
+  const s = String(v != null ? v : "");
+  if (!s) {
+    if (obrigatoria) throw new Error(obrigatoria);
+    return "";
+  }
+  if (s.length > 12e4 || !FOTO_PEQUENA.test(s)) throw new Error("A foto n\xE3o chegou inteira. Tire de novo.");
+  return s;
+}
+var DATA_OK = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+function recusaPatrimonio(tx, col, id, dados, ctx) {
+  var _a, _b;
+  if (col === "almox_bem") {
+    const iguais2 = tx.findRecordsByFilter("almox_bem", "patrimonio_chave = {:c} && id != {:i} && excluido = false", "", 1, 0, { c: String((_a = dados.patrimonio_chave) != null ? _a : ""), i: id });
+    if (iguais2.length) return `O patrim\xF4nio ${String(dados.patrimonio)} j\xE1 est\xE1 cadastrado: ${iguais2[0].getString("nome")}.`;
+  }
+  if (col === "almox_ocorrencia") {
+    const bem = buscar(tx, "almox_bem", String((_b = dados.bem_id) != null ? _b : ""));
+    if (!bem) return "Este bem n\xE3o est\xE1 no servidor.";
+    if (bem.getString("situacao") === "baixado") return "Este bem j\xE1 foi baixado do patrim\xF4nio.";
+    if (!temPermissao(ctx, "almox_patrimonio") && bem.getString("responsavel_usuario_id") !== ctx.id) return "S\xF3 quem est\xE1 com o bem, ou o almoxarife, avisa o problema.";
+  }
+  return null;
+}
+function aposPatrimonio(tx, col, antes, reg, ctx, nome) {
+  var _a, _b, _c, _d, _e, _f;
+  if (col === "almox_bem") {
+    if (!antes) eventoDoBem(tx, ctx, nome, { bem_id: reg.id, tipo: "entrada", texto: reg.origem === "lista" ? "Entrou pela lista oficial." : "Entrou no almoxarifado." });
+    else {
+      const mudou3 = ["nome", "descricao", "categoria"].filter((c) => {
+        var _a2, _b2;
+        return String((_a2 = antes[c]) != null ? _a2 : "") !== String((_b2 = reg[c]) != null ? _b2 : "");
+      });
+      if (mudou3.length) eventoDoBem(tx, ctx, nome, { bem_id: reg.id, tipo: "edicao", texto: mudou3.map((c) => `${{ nome: "Nome", descricao: "Descri\xE7\xE3o", categoria: "Categoria" }[c]}: ${String(antes[c] || "\u2014")} \u2192 ${String(reg[c] || "\u2014")}`).join("; ").slice(0, 900) });
+    }
+    return null;
+  }
+  if (col === "almox_ocorrencia" && !antes) {
+    const bem = lerAlmox(tx, "almox_bem", String(reg.bem_id), "Bem");
+    const certo = __spreadProps(__spreadValues({}, reg), { patrimonio: bem.patrimonio, bem_nome: bem.nome, emprestimo_id: (_a = bem.emprestimo_id) != null ? _a : "", usuario_id: (_b = bem.responsavel_usuario_id) != null ? _b : "", usuario_nome: (_c = bem.responsavel_nome) != null ? _c : "", registrado_por_nome: nome });
+    gravar(tx, colecao(col), certo);
+    const tipo = String(reg.tipo);
+    mudarAlmox(tx, "almox_bem", bem, ehPerda(tipo) ? { situacao: tipo } : __spreadValues({ estado: tipo === "quebrou" ? "quebrado" : "defeito" }, bem.situacao === "disponivel" ? { situacao: "manutencao" } : {}), "ocorrencia", ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: bem.id, tipo: "ocorrencia", texto: `${ROTULO_OCORRENCIA[tipo]}: ${String(reg.relato)}`.slice(0, 900), usuario_nome: String((_d = certo.usuario_nome) != null ? _d : ""), emprestimo_id: String((_e = certo.emprestimo_id) != null ? _e : ""), ocorrencia_id: reg.id, codigo_ref: String((_f = reg.codigo) != null ? _f : "") });
+    return certo;
+  }
+  return null;
+}
+function almoxComodatarios(app, auth) {
+  var _a, _b;
+  const ctx = exigirPatrimonio(app, auth);
+  const viveiros = new Map(todos(app, "viveiro").map((v) => [v.id, String(v.nome)]));
+  const equipe2 = /* @__PURE__ */ new Map();
+  for (const v of app.findRecordsByFilter("usuario_viveiro", "excluido = false", "", 0, 0)) {
+    if (!equipe2.has(v.getString("usuario_id"))) equipe2.set(v.getString("usuario_id"), `${(_a = NOME_PERFIL[v.getString("perfil")]) != null ? _a : ""}|${(_b = viveiros.get(v.getString("viveiro_id"))) != null ? _b : ""}`);
+  }
+  const ultimos = /* @__PURE__ */ new Map();
+  for (const c of todos(app, "almox_comodatario")) {
+    const u = String(c.usuario_id);
+    if (!ultimos.has(u) || String(c.criado_no_aparelho_em) > String(ultimos.get(u).criado_no_aparelho_em)) ultimos.set(u, c);
+  }
+  const pend = pendenciasAgora(app);
+  const pessoas = app.findRecordsByFilter("users", "id != ''", "name", 0, 0).filter((u) => u.id !== ctx.id && (equipe2.has(u.id) || u.getBool("gestor_geral") || !!perfilAlmoxDe(u.getString("almox")) || u.getBool("almox_autoriza"))).map((u) => {
+    var _a2, _b2, _c;
+    const [funcao, lotacao] = ((_a2 = equipe2.get(u.id)) != null ? _a2 : "|").split("|");
+    const x = ultimos.get(u.id);
+    return { usuario_id: u.id, nome: u.getString("name"), email: String((x == null ? void 0 : x.email) || u.getString("email")), cpf: String((_b2 = x == null ? void 0 : x.cpf) != null ? _b2 : ""), telefone: String((_c = x == null ? void 0 : x.telefone) != null ? _c : ""), funcao: String((x == null ? void 0 : x.funcao) || funcao), lotacao: String((x == null ? void 0 : x.lotacao) || lotacao || "SEMARH"), bloqueio: mensagemBloqueio(pendenciasDaPessoa(pend, { id: u.id })) };
+  });
+  return { pessoas };
+}
+function almoxEmprestar(app, auth, corpo) {
+  var _a, _b, _c, _d;
+  const ctx = exigirPatrimonio(app, auth);
+  const txt = (v, max = 160) => String(v != null ? v : "").trim().slice(0, max);
+  const pessoa = buscar(app, "users", String((_a = corpo.usuario_id) != null ? _a : ""));
+  if (!pessoa) throw new Error("Escolha quem vai levar.");
+  if (pessoa.id === ctx.id) throw new Error("Quem leva n\xE3o registra o pr\xF3prio empr\xE9stimo. Outra pessoa precisa registrar.");
+  if (!almoxComodatarios(app, auth).pessoas.some((x) => x.usuario_id === pessoa.id)) throw new Error("O empr\xE9stimo \xE9 s\xF3 para a SEMARH e a equipe dos viveiros.");
+  const cpf = String((_b = corpo.cpf) != null ? _b : "").replace(/\D/g, "");
+  if (!cpfValido(cpf)) throw new Error("Confira o CPF.");
+  for (const [v, m] of [[corpo.telefone, "Escreva o telefone."], [corpo.funcao, "Escreva a fun\xE7\xE3o."], [corpo.lotacao, "Escreva a lota\xE7\xE3o."], [corpo.local_uso, "Diga onde o bem vai ser usado."], [corpo.finalidade, "Diga para que vai ser usado."]]) if (!txt(v)) throw new Error(m);
+  const hoje = diaNoTocantins();
+  const ate = String((_c = corpo.devolver_ate) != null ? _c : "");
+  if (!DATA_OK(ate) || ate < hoje) throw new Error("Escolha a data de devolu\xE7\xE3o (de hoje em diante).");
+  const assinatura = String((_d = corpo.assinatura) != null ? _d : "");
+  if (!/^data:image\/png;base64,/.test(assinatura) || !FOTO_PEQUENA.test(assinatura) || assinatura.length > 6e5) throw new Error("Falta a assinatura de quem leva.");
+  const pedidos = Array.isArray(corpo.bens) ? corpo.bens : [];
+  if (!pedidos.length) throw new Error("Escolha o bem.");
+  if (pedidos.length > 10) throw new Error("No m\xE1ximo 10 bens em cada termo.");
+  if (new Set(pedidos.map((b2) => b2.id)).size !== pedidos.length) throw new Error("O mesmo bem est\xE1 duas vezes.");
+  const motivo = txt(corpo.liberacao_motivo, 500);
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    const bloqueio = mensagemBloqueio(pendenciasDaPessoa(pendenciasAgora(tx), { id: pessoa.id }));
+    if (bloqueio && !(ctx.gestorGeral && motivo)) throw new Error(`${bloqueio}${ctx.gestorGeral ? " Para liberar, escreva o motivo." : ""}`);
+    const nomePessoa2 = pessoa.getString("name");
+    const bens = pedidos.map((b2) => {
+      var _a2, _b2, _c2;
+      const reg = lerAlmox(tx, "almox_bem", String((_a2 = b2.id) != null ? _a2 : ""), "Bem");
+      if (reg.situacao !== "disponivel") throw new Error(`${String(reg.nome)} (Pat. ${String(reg.patrimonio)}) n\xE3o est\xE1 no almoxarifado: ${(_b2 = ROTULO_SITUACAO_BEM[String(reg.situacao)]) != null ? _b2 : ""}${reg.responsavel_nome ? `, com ${String(reg.responsavel_nome)}` : ""}.`);
+      const estado = String((_c2 = b2.estado) != null ? _c2 : "bom");
+      if (!ESTADOS_BEM.includes(estado) || estado === "quebrado") throw new Error("Bem quebrado n\xE3o pode ser emprestado.");
+      return { reg, estado, foto: fotoPequena(b2.foto, `Tire a foto de hoje: ${String(reg.nome)}.`) };
+    });
+    const codigoCurto = () => novoId().slice(0, 4).toUpperCase();
+    const emp = criarAlmox(
+      tx,
+      "almox_emprestimo",
+      __spreadValues({
+        comodatario_usuario_id: pessoa.id,
+        comodatario_nome: nomePessoa2,
+        local_uso: txt(corpo.local_uso),
+        finalidade: txt(corpo.finalidade, 300),
+        bens: bens.map((b2) => {
+          var _a2;
+          return { bem_id: b2.reg.id, patrimonio: b2.reg.patrimonio, nome: b2.reg.nome, descricao: String((_a2 = b2.reg.descricao) != null ? _a2 : "").slice(0, 300), estado: b2.estado, foto: b2.foto };
+        }),
+        entregue_em: hojeISO(),
+        devolver_ate: ate,
+        prorrogacoes: [],
+        situacao: "ativo",
+        almoxarife_usuario_id: ctx.id,
+        almoxarife_nome: auth.getString("name"),
+        verificacao: `${codigoCurto()}-${codigoCurto()}`
+      }, bloqueio ? { liberacao_motivo: motivo, liberado_por_nome: auth.getString("name") } : {}),
+      "emprestar",
+      ctx.id
+    );
+    criarAlmox(tx, "almox_comodatario", { usuario_id: pessoa.id, emprestimo_id: emp.id, nome: nomePessoa2, cpf, telefone: txt(corpo.telefone, 40), email: txt(corpo.email) || pessoa.getString("email"), funcao: txt(corpo.funcao), lotacao: txt(corpo.lotacao), assinatura: { imagem: assinatura } }, "emprestar", ctx.id);
+    for (const b2 of bens) {
+      mudarAlmox(tx, "almox_bem", b2.reg, { situacao: "emprestado", estado: b2.estado, local: emp.local_uso, responsavel_usuario_id: pessoa.id, responsavel_nome: nomePessoa2, emprestimo_id: emp.id }, "emprestar", ctx.id);
+      eventoDoBem(tx, ctx, auth.getString("name"), { bem_id: b2.reg.id, tipo: "emprestimo", texto: `Para ${nomePessoa2}, em ${String(emp.local_uso)}. Devolver at\xE9 ${diaBR(ate)}. Estado: ${ROTULO_ESTADO_BEM[b2.estado]}.`, usuario_nome: nomePessoa2, emprestimo_id: emp.id, codigo_ref: String(emp.codigo) });
+    }
+    resultado2 = emp;
+  });
+  return resultado2;
+}
+function resolverOcorrencias(tx, bemId, resolucao, usuarioId, nome) {
+  for (const o2 of todos(tx, "almox_ocorrencia")) {
+    if (o2.bem_id === bemId && o2.situacao !== "resolvida") mudarAlmox(tx, "almox_ocorrencia", o2, { situacao: "resolvida", resolvido_em: hojeISO(), resolvido_por_nome: nome, resolucao }, "resolver", usuarioId);
+  }
+}
+function fecharBemNoTermo(tx, emp, bemId, mudancas, acao, usuarioId) {
+  const bens = bensDoEmprestimo(emp).map((b2) => b2.bem_id === bemId && !b2.devolvido_em ? __spreadValues(__spreadProps(__spreadValues({}, b2), { devolvido_em: hojeISO() }), mudancas) : b2);
+  const acabou = bens.every((b2) => b2.devolvido_em);
+  return mudarAlmox(tx, "almox_emprestimo", emp, __spreadValues({ bens }, acabou ? { situacao: "encerrado", encerrado_em: hojeISO() } : {}), acao, usuarioId);
+}
+function almoxDevolver(app, auth, id, corpo) {
+  var _a, _b;
+  const ctx = exigirPatrimonio(app, auth);
+  const estado = String((_a = corpo.estado) != null ? _a : "");
+  if (!ESTADOS_BEM.includes(estado)) throw new Error("Diga como o bem voltou.");
+  const observacao = String((_b = corpo.observacao) != null ? _b : "").trim().slice(0, 500);
+  if (estado !== "bom" && !observacao) throw new Error("Escreva o que est\xE1 errado no bem.");
+  const foto = fotoPequena(corpo.foto, estado === "bom" ? "" : "Tire a foto do bem.");
+  const nome = auth.getString("name");
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    var _a2;
+    const emp = lerAlmox(tx, "almox_emprestimo", id, "Empr\xE9stimo");
+    if (emp.comodatario_usuario_id === ctx.id) throw new Error("Quem est\xE1 com o bem n\xE3o registra a pr\xF3pria devolu\xE7\xE3o. Outra pessoa precisa receber.");
+    const b2 = bensDoEmprestimo(emp).find((x) => x.bem_id === corpo.bem_id);
+    if (!b2) throw new Error("Este bem n\xE3o est\xE1 neste termo.");
+    if (b2.devolvido_em) throw new Error("Este bem j\xE1 foi devolvido.");
+    resultado2 = fecharBemNoTermo(tx, emp, b2.bem_id, { estado_devolucao: estado, observacao, foto_devolucao: foto || void 0, recebido_por_nome: nome }, "devolver", ctx.id);
+    const bem = lerAlmox(tx, "almox_bem", b2.bem_id, "Bem");
+    mudarAlmox(tx, "almox_bem", bem, { situacao: estado === "bom" ? "disponivel" : "manutencao", estado, local: String((_a2 = corpo.local) != null ? _a2 : "").trim().slice(0, 160) || "Almoxarifado Central", responsavel_usuario_id: "", responsavel_nome: "", emprestimo_id: "" }, "devolver", ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: b2.bem_id, tipo: "devolucao", texto: `Voltou de ${String(emp.comodatario_nome)}. Estado: ${ROTULO_ESTADO_BEM[estado]}.${observacao ? ` ${observacao}` : ""}`, usuario_nome: String(emp.comodatario_nome), emprestimo_id: id, codigo_ref: String(emp.codigo) });
+    resolverOcorrencias(tx, b2.bem_id, `Devolvido (${ROTULO_ESTADO_BEM[estado].toLowerCase()}).`, ctx.id, nome);
+  });
+  return resultado2;
+}
+function almoxProrrogar(app, auth, id, corpo) {
+  var _a, _b;
+  const ctx = exigirPatrimonio(app, auth);
+  const ate = String((_a = corpo.ate) != null ? _a : "");
+  const motivo = String((_b = corpo.motivo) != null ? _b : "").trim().slice(0, 300);
+  if (!motivo) throw new Error("Escreva o motivo do prazo novo.");
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    const emp = lerAlmox(tx, "almox_emprestimo", id, "Empr\xE9stimo");
+    if (emp.situacao !== "ativo") throw new Error("Este empr\xE9stimo j\xE1 foi encerrado.");
+    if (emp.comodatario_usuario_id === ctx.id) throw new Error("Quem est\xE1 com o bem n\xE3o muda o pr\xF3prio prazo. Outra pessoa precisa registrar.");
+    if (!DATA_OK(ate) || ate < diaNoTocantins() || ate <= String(emp.devolver_ate)) throw new Error("O prazo novo precisa ser depois do atual.");
+    const lista = Array.isArray(emp.prorrogacoes) ? emp.prorrogacoes : [];
+    resultado2 = mudarAlmox(tx, "almox_emprestimo", emp, { devolver_ate: ate, prorrogacoes: [...lista, { de: emp.devolver_ate, ate, motivo, por: auth.getString("name"), em: hojeISO() }], lembrete_de: "", atraso_de: "" }, "prorrogar", ctx.id);
+    for (const b2 of bensDoEmprestimo(emp)) if (!b2.devolvido_em) eventoDoBem(tx, ctx, auth.getString("name"), { bem_id: b2.bem_id, tipo: "prorrogacao", texto: `Devolver at\xE9 ${diaBR(ate)} (era ${diaBR(emp.devolver_ate)}). ${motivo}`, usuario_nome: String(emp.comodatario_nome), emprestimo_id: id, codigo_ref: String(emp.codigo) });
+  });
+  return resultado2;
+}
+function almoxLiberarOcorrencia(app, auth, id, corpo) {
+  var _a;
+  const ctx = exigirPatrimonio(app, auth);
+  const motivo = String((_a = corpo.motivo) != null ? _a : "").trim().slice(0, 500);
+  if (!motivo) throw new Error("Escreva o motivo da libera\xE7\xE3o.");
+  const nome = auth.getString("name");
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    var _a2, _b;
+    const o2 = lerAlmox(tx, "almox_ocorrencia", id, "Ocorr\xEAncia");
+    if (o2.situacao === "resolvida") throw new Error("Esta ocorr\xEAncia j\xE1 foi resolvida.");
+    if (!ehPerda(o2.tipo)) throw new Error("Bem quebrado ou com defeito: a pessoa \xE9 liberada quando devolve o bem.");
+    if (o2.usuario_id === ctx.id) throw new Error("Ningu\xE9m libera a si mesmo. Outra pessoa precisa liberar.");
+    if (o2.tipo === "furtado" && !o2.boletim) throw new Error("Falta anexar o boletim de ocorr\xEAncia.");
+    resultado2 = mudarAlmox(tx, "almox_ocorrencia", o2, { situacao: "resolvida", resolvido_em: hojeISO(), resolvido_por_nome: nome, resolucao: motivo }, "liberar", ctx.id);
+    const bem = lerAlmox(tx, "almox_bem", String(o2.bem_id), "Bem");
+    if (o2.emprestimo_id && bem.emprestimo_id === o2.emprestimo_id) {
+      const emp = lerAlmox(tx, "almox_emprestimo", String(o2.emprestimo_id), "Empr\xE9stimo");
+      fecharBemNoTermo(tx, emp, bem.id, { estado_devolucao: o2.tipo, observacao: `Ocorr\xEAncia ${String(o2.codigo)}. ${motivo}`, recebido_por_nome: nome }, "liberar", ctx.id);
+      mudarAlmox(tx, "almox_bem", bem, { responsavel_usuario_id: "", responsavel_nome: "", emprestimo_id: "" }, "liberar", ctx.id);
+    }
+    eventoDoBem(tx, ctx, nome, { bem_id: bem.id, tipo: "liberacao", texto: o2.usuario_nome ? `${String(o2.usuario_nome)} pode pegar material de novo. ${motivo}` : `Ocorr\xEAncia encerrada. ${motivo}`, usuario_nome: String((_a2 = o2.usuario_nome) != null ? _a2 : ""), emprestimo_id: String((_b = o2.emprestimo_id) != null ? _b : ""), ocorrencia_id: id, codigo_ref: String(o2.codigo) });
+  });
+  return resultado2;
+}
+function almoxMudarBem(app, auth, id, corpo) {
+  var _a, _b;
+  const ctx = exigirPatrimonio(app, auth);
+  const texto = String((_a = corpo.texto) != null ? _a : "").trim().slice(0, 500);
+  const acao = String((_b = corpo.acao) != null ? _b : "");
+  const nome = auth.getString("name");
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    const bem = lerAlmox(tx, "almox_bem", id, "Bem");
+    const s = String(bem.situacao);
+    if (s === "baixado") throw new Error("Este bem j\xE1 foi baixado.");
+    if (bem.emprestimo_id) throw new Error(`O bem est\xE1 com ${String(bem.responsavel_nome)}. Registre a devolu\xE7\xE3o primeiro.`);
+    let m;
+    let evento;
+    if (acao === "local") {
+      if (!texto) throw new Error("Escreva o lugar novo.");
+      [m, evento] = [{ local: texto.slice(0, 160) }, `De ${String(bem.local || "sem local")} para ${texto}.`];
+    } else if (acao === "manutencao") {
+      if (s !== "disponivel") throw new Error("S\xF3 o bem que est\xE1 no almoxarifado vai para conserto.");
+      if (!texto) throw new Error("Escreva o que precisa consertar.");
+      [m, evento] = [{ situacao: "manutencao", estado: "defeito" }, texto];
+    } else if (acao === "conserto") {
+      if (s !== "manutencao") throw new Error("Este bem n\xE3o est\xE1 em conserto.");
+      [m, evento] = [{ situacao: "disponivel", estado: "bom" }, texto || "Consertado."];
+      resolverOcorrencias(tx, id, "Consertado.", ctx.id, nome);
+    } else if (acao === "achado") {
+      if (!ehPerda(s)) throw new Error("Este bem n\xE3o est\xE1 perdido.");
+      if (!texto) throw new Error("Escreva onde foi achado.");
+      [m, evento] = [{ situacao: "disponivel", local: "Almoxarifado Central" }, texto];
+      resolverOcorrencias(tx, id, "Foi achado.", ctx.id, nome);
+    } else if (acao === "baixa") {
+      if (!ctx.gestorGeral) throw new Error("S\xF3 o administrador d\xE1 baixa no patrim\xF4nio.");
+      if (!texto) throw new Error("Escreva o motivo da baixa.");
+      [m, evento] = [{ situacao: "baixado", baixa_motivo: texto, baixado_em: hojeISO() }, texto];
+      resolverOcorrencias(tx, id, "Bem baixado.", ctx.id, nome);
+    } else throw new Error("Mudan\xE7a desconhecida.");
+    resultado2 = mudarAlmox(tx, "almox_bem", bem, m, acao, ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: id, tipo: acao, texto: evento });
+  });
+  return resultado2;
+}
+function almoxLiberarPedido(app, auth, id, corpo) {
+  var _a;
+  const ctx = soAdministrador(app, auth);
+  const motivo = String((_a = corpo.motivo) != null ? _a : "").trim().slice(0, 500);
+  if (!motivo) throw new Error("Escreva o motivo da libera\xE7\xE3o.");
+  let resultado2 = null;
+  app.runInTransaction((tx) => {
+    const p = lerPedidoAlmox(tx, id);
+    if (p.solicitante_usuario_id === ctx.id) throw new Error("Ningu\xE9m libera a si mesmo. Outra pessoa precisa liberar.");
+    if (["entregue", "recusado", "cancelado"].includes(String(p.situacao))) throw new Error("Este pedido j\xE1 foi conclu\xEDdo.");
+    resultado2 = mudarAlmox(tx, "almox_pedido", p, { liberacao_motivo: motivo, liberado_por_nome: auth.getString("name"), liberado_em: hojeISO() }, "liberar", ctx.id);
+  });
+  return resultado2;
+}
+function exigirSemPendencia(tx, quem, itemIds) {
+  const pend = pendenciasDaPessoa(pendenciasAgora(tx), quem);
+  if (!pend.length || itemIds.every((i) => {
+    var _a;
+    return ((_a = buscar(tx, "almox_item", i)) == null ? void 0 : _a.getString("categoria")) === "epi";
+  })) return;
+  throw new Error(`${mensagemBloqueio(pend)} S\xF3 EPI pode sair.`);
+}
+function almoxAvisarPrazos(app, hoje = diaNoTocantins()) {
+  var _a;
+  let n2 = 0;
+  const em2 = new Date(Date.parse(`${hoje}T00:00:00Z`) + 2 * 864e5).toISOString().slice(0, 10);
+  for (const e of todos(app, "almox_emprestimo")) {
+    if (e.situacao !== "ativo") continue;
+    const prazo = String((_a = e.devolver_ate) != null ? _a : "").slice(0, 10);
+    const campo = prazo < hoje ? "atraso_de" : prazo <= em2 ? "lembrete_de" : "";
+    if (!campo || e[campo] === prazo) continue;
+    mudarAlmox(app, "almox_emprestimo", e, { [campo]: prazo }, "avisar_prazo", "sistema");
+    n2++;
+  }
+  return n2;
 }

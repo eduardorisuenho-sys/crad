@@ -856,7 +856,7 @@ escolhido:
 - **Pós-plantio:** pedidos retirados, plantios registrados e mudas plantadas.
 - **Árvores, metas e espécies:** quantas árvores e espécies.
 
-## Almoxarifado (etapa 1)
+## Almoxarifado
 
 Botão **Almoxarifado** na tela inicial (a Ajuda continua como está). Serve para saber **o que tem, o que comprar e o que saiu e para onde**, tudo pelo celular.
 
@@ -1213,3 +1213,18 @@ Aprovado, entra em *Comprar* e no relatório *Lista de compras*, com o link. O b
 Testes de ponta a ponta em partes ao mesmo tempo: `CRADS_PORTA_E2E=4181 npx playwright test --shard=1/3 --output=/tmp/e2e-1` (uma porta e uma pasta para cada parte).
 
 **Não comprar mais:** na ficha do item, o almoxarife ou o administrador tira da lista de compras um item que não vai mais ser comprado (*Voltar a comprar* desfaz). O estoque não muda e a troca fica no histórico do item.
+
+### Patrimônio (bens com plaqueta)
+
+Em *Almoxarifado → Patrimônio*. Só os bens com **plaqueta** são emprestados, sempre com **termo de comodato**; material de consumo continua saindo por entrega.
+
+- **Cadastrar bem:** a foto mostra o bem com a plaqueta; a IA lê o número e o nome, e a pessoa confere (sem internet ou sem IA, escreve). A mesma plaqueta não entra duas vezes, com ou sem os zeros da frente. A **lista oficial** (.xlsx ou .csv, com as colunas de número e descrição) entra de uma vez; o filtro *Sem foto* mostra os que faltam fotografar.
+- **Emprestar** (precisa de internet): bem, foto de hoje, pessoa, CPF, contato, uso, prazo e **assinatura na tela**. Gera o termo `CO-ano-número` em PDF preto (`pdfComodato.ts`), montado no aparelho com o que foi registrado, com o quadro de devolução. O texto das cláusulas ainda espera a **revisão jurídica**.
+- **Avisar problema** (funciona sem internet): quem está com o bem, ou o almoxarife, registra *quebrou, com defeito, perdido* ou *furtado* (`OC-ano-número`). Quebra e defeito exigem foto; furto exige o boletim de ocorrência antes da liberação (pode ser anexado depois).
+- **Bloqueio:** bem atrasado, quebrado sem devolver, perdido ou furtado bloqueia **toda saída** para a pessoa, menos **EPI**. Devolver libera sozinho; perda e furto, só quando o almoxarifado libera, com motivo. Em urgência, o **administrador** libera um pedido ou empréstimo, com motivo registrado. Na saída sem pedido, a pessoa é reconhecida pelo nome igual ao do termo.
+- **Prazo:** aviso dois dias antes e no vencimento (para a pessoa e para o almoxarife), uma vez por prazo. O almoxarife pode dar prazo novo, com motivo.
+- **Ninguém** empresta, recebe, prorroga ou libera para si mesmo. **Baixa** do bem: só o administrador.
+- **Quem vê:** almoxarife e administrador, tudo; grupo gestor vê tudo, menos CPF, telefone e assinatura, e não muda nada; quem está com o bem vê só o que é seu, em *Comigo*.
+- **Relatórios:** *Patrimônio*, *Empréstimos e pendências* e *Ocorrências*, com totais, em PDF e planilha, sem CPF nem telefone.
+
+No código: regras em `dominio/src/patrimonio.ts`; coleções `almox_bem`, `almox_bem_evento` (linha do tempo), `almox_emprestimo`, `almox_comodatario` (dados pessoais, separados do empréstimo) e `almox_ocorrencia`. Empréstimo, devolução, prazo e situação do bem só mudam no servidor (`/api/crads/almox/...`).

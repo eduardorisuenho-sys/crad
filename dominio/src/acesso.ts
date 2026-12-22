@@ -51,6 +51,8 @@ function viaDono(col: Colecao, perfis: Set<Perfil>, permitidos: Perfil[]): boole
 /** Os perfis do almoxarifado só contam nas coleções do almoxarifado (e os outros, só fora dele). */
 export const ehColecaoAlmox = (nome: string) => nome.startsWith('almox_');
 
+const ehDono = (ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>) => !!col.campoDono && reg[col.campoDono] === ctx.id;
+
 function perfisDaColecao(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): Set<Perfil> {
   const s = perfisPara(ctx, col.porViveiro ? reg.viveiro_id : undefined);
   if (!ehColecaoAlmox(col.nome)) {
@@ -64,6 +66,8 @@ function perfisDaColecao(ctx: ContextoUsuario, col: Colecao, reg: Record<string,
 }
 
 export function podeLer(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): boolean {
+  // almoxarifado: o administrador vê tudo; cada pessoa sempre vê o que é dela
+  if (ehColecaoAlmox(col.nome) && (ctx.gestorGeral || ehDono(ctx, col, reg))) return true;
   const perfis = perfisDaColecao(ctx, col, reg);
   if (col.leitura === 'todos') {
     // Solicitante só vê os registros dele nas coleções que têm dono.
@@ -80,6 +84,8 @@ export function podeLer(ctx: ContextoUsuario, col: Colecao, reg: Record<string, 
 
 export function podeEscrever(ctx: ContextoUsuario, col: Colecao, reg: Record<string, unknown>): boolean {
   if (ctx.gestorGeral) return true;
+  // quem está com o bem avisa o problema, qualquer que seja o perfil
+  if (col.nome === 'almox_ocorrencia' && ehDono(ctx, col, reg)) return true;
   const escrita = escritaEfetiva(col, ctx.permissoes);
   const perfis = perfisDaColecao(ctx, col, reg);
   if (viaDono(col, perfis, escrita)) return reg[col.campoDono!] === ctx.id;

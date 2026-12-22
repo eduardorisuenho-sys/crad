@@ -7,7 +7,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { itensPendentes, pedidosQueEsperam, pendenciasAlmox, type Pendencias, type Rota, parametro } from '@crads/dominio';
+import { diaNoTocantins, itensPendentes, pendenciasPatrimonio, pedidosQueEsperam, pendenciasAlmox, type Pendencias, type Rota, parametro } from '@crads/dominio';
 import { useApp } from '../contexto';
 import type { BancoCrads } from './db';
 
@@ -47,6 +47,7 @@ export function usePendencias(): EstadoPendencias {
         { usuarioId: sessao.id, pode, viveiroId: viveiroId ?? undefined },
       );
       const almox = pendenciasAlmox(await ler('almox_pedido'), { autoriza: pode('almox_aprovar', ''), almoxarife: !!sessao.gestorGeral || pode('almox_entregar', ''), admin: !!sessao.gestorGeral, usuarioId: sessao.id }, await ler('almox_compra'));
+      almox.push(...pendenciasPatrimonio(await ler('almox_emprestimo'), await ler('almox_ocorrencia'), { patrimonio: !!sessao.gestorGeral || pode('almox_patrimonio', ''), usuarioId: sessao.id }, diaNoTocantins()));
       if (almox.length) itensPorModulo['/almoxarifado'] = almox;
       const avisos = (await db._avisos.filter((a) => !a.resolvido).toArray()).map((a) => `aviso:${String(a.id)}`);
       publicar([...Object.values(itensPorModulo).flat(), ...avisos]);

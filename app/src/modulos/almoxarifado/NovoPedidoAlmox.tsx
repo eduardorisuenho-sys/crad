@@ -8,12 +8,14 @@ import { useApp } from '../../contexto';
 import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
 import { useAlmox, usePapelAlmox } from './dados';
 import { useAlmoxViveiros } from './DetalheItem';
+import { usePatrimonio } from './dadosPatrimonio';
 import { FotoItem } from './FotoItem';
 
 export function NovoPedidoAlmox() {
   const { repo, viveiroId } = useApp();
   const dados = useAlmox();
   const papel = usePapelAlmox();
+  const pend = (usePatrimonio()?.pendencias ?? []).filter((p) => p.usuario_id === papel.id);
   const viveiros = useAlmoxViveiros();
   const navegar = useNavigate();
   const [busca, setBusca] = useState('');
@@ -59,6 +61,15 @@ export function NovoPedidoAlmox() {
 
   return (
     <Tela titulo="Pedir material">
+      {pend.length > 0 && (
+        <div className="bloqueio" data-testid="bloqueio">
+          <b>Saída bloqueada: só EPI</b>
+          {pend.map((p) => (
+            <p key={`${p.bem_id}${p.tipo}`}>{p.texto}</p>
+          ))}
+          <Link to="/almoxarifado/comigo">Ver o que está com você</Link>
+        </div>
+      )}
       <form className="formulario" onSubmit={enviar} data-testid="form-pedido-almox">
         <p className="dica explica">Escolha os itens e escreva quanto precisa. Depois da autorização, o almoxarifado entrega.</p>
         <label className="busca-almox">

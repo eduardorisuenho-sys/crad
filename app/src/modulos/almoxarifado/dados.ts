@@ -30,12 +30,14 @@ export function usePapelAlmox() {
   const almoxarife = admin || pode('almox_cadastrar', '');
   const entrega = admin || pode('almox_entregar', '');
   const autoriza = admin || pode('almox_aprovar', '');
+  /** cadastra bens, empresta e recebe de volta */
+  const patrimonio = admin || pode('almox_patrimonio', '');
   const pede = admin || pode('almox_pedir', '');
   /** pede a compra de item que o almoxarifado não tem (aprovar e editar: só o administrador) */
   const pedeCompra = admin || pode('almox_comprar', '');
   /** vê o almoxarifado inteiro (estoque, compras, saídas, todos os pedidos e relatórios) */
-  const veTudo = admin || almoxarife || entrega || pode('almox_ver_tudo', '');
-  return { admin, almoxarife, entrega, autoriza, pede, pedeCompra, veTudo, id: sessao?.id ?? '', nome: sessao?.nome ?? '' };
+  const veTudo = admin || almoxarife || patrimonio || entrega || pode('almox_ver_tudo', '');
+  return { admin, almoxarife, patrimonio, entrega, autoriza, pede, pedeCompra, veTudo, id: sessao?.id ?? '', nome: sessao?.nome ?? '' };
 }
 
 export const dataHoraBR = (v: unknown) => {

@@ -20,6 +20,7 @@ const ESTATICAS = [
   '/municipios', '/permissoes', '/pos-plantio', '/relatorios', '/relatorios/rastreio', '/relatorios/pedidos', '/relatorios/estoque', '/transparencia', '/viveiro', '/viveiro-atual', '/viveiro/estoque-inicial',
   '/viveiro/inventario', '/viveiro/semeadura', '/viveiros', '/transferencias', '/transferencias?tipo=mudas', '/transferencias/comparar', '/ler-qr',
   '/almoxarifado', '/almoxarifado?aba=comprar', '/almoxarifado?aba=saiu', '/almoxarifado?aba=pedidos', '/almoxarifado?aba=novos', '/almoxarifado/compras/nova', '/almoxarifado/novo', '/almoxarifado/lista', '/almoxarifado/pedir', '/almoxarifado/relatorios', '/almoxarifado/pessoas', '/almoxarifado/ia', '/almoxarifado/saida-foto',
+  '/almoxarifado/patrimonio', '/almoxarifado/bens/novo', '/almoxarifado/bens/lista', '/almoxarifado/emprestar', '/almoxarifado/pendencias', '/almoxarifado/comigo',
 ];
 
 // as rotas do app (App.tsx); um link para fora delas cai no início
@@ -29,16 +30,17 @@ const ROTAS = [
   /^\/viveiro(\/semeadura|\/lotes\/[^/]+|\/estoque-inicial|\/inventario)?$/, /^\/manuais$/, /^\/doacao(\/novo|\/[^/]+|\/[^/]+\/retirada)?$/,
   /^\/pos-plantio(\/novo\/[^/]+|\/[^/]+|\/[^/]+\/acompanhamento)?$/, /^\/municipios$/, /^\/equipe$/, /^\/permissoes$/, /^\/lixeira$/,
   /^\/relatorios(\/rastreio|\/pedidos|\/estoque)?$/, /^\/transferencias(\/nova|\/comparar|\/[^/]+)?$/, /^\/avisos$/, /^\/configuracoes$/,
-  /^\/almoxarifado(\/novo|\/compras\/[^/]+|\/lista|\/pedir|\/relatorios|\/pessoas|\/ia|\/saida-foto|\/itens\/[^/]+|\/pedidos\/[^/]+)?$/,
+  /^\/almoxarifado(\/novo|\/compras\/[^/]+|\/lista|\/pedir|\/relatorios|\/pessoas|\/ia|\/saida-foto|\/patrimonio|\/emprestar|\/pendencias|\/comigo|\/problema|\/bens\/[^/]+|\/emprestimos\/[^/]+|\/ocorrencias\/[^/]+|\/historico\/[^/]+|\/itens\/[^/]+|\/pedidos\/[^/]+)?$/,
 ];
 
 async function comIds(): Promise<string[]> {
   const um = async (col: string) => (await lerDoServidor(col)).find((r) => !r.excluido) as { id: string; codigo?: string } | undefined;
-  const [m, ls, lm, d, e, p, c, t] = await Promise.all(['matriz', 'lote_sementes', 'lote_mudas', 'doacao', 'especie', 'plantio', 'coleta', 'transferencia'].map(um));
+  const [m, ls, lm, d, e, p, c, t, bem, emp, oc] = await Promise.all(['matriz', 'lote_sementes', 'lote_mudas', 'doacao', 'especie', 'plantio', 'coleta', 'transferencia', 'almox_bem', 'almox_emprestimo', 'almox_ocorrencia'].map(um));
   return [
     m && `/matrizes/${m.id}`, ls && `/coleta/lotes/${ls.id}`, c && `/coleta/${c.id}`, lm && `/viveiro/lotes/${lm.id}`, lm && `/rastreio/${lm.codigo}`,
     d && `/doacao/${d.id}`, d && `/doacao/${d.id}/retirada`, d && `/pos-plantio/novo/${d.id}`, e && `/especies/${e.id}`, e && `/catalogo/${e.id}`,
     p && `/pos-plantio/${p.id}`, p && `/pos-plantio/${p.id}/acompanhamento`, t && `/transferencias/${t.id}`,
+    bem && `/almoxarifado/bens/${bem.id}`, emp && `/almoxarifado/emprestimos/${emp.id}`, emp && `/almoxarifado/historico/${(emp as unknown as { comodatario_usuario_id: string }).comodatario_usuario_id}`, oc && `/almoxarifado/ocorrencias/${oc.id}`, bem && `/almoxarifado/problema?bem=${bem.id}`,
     ls && `/transferencias/nova?tipo=sementes&lote=${ls.id}`,
   ].filter(Boolean) as string[];
 }

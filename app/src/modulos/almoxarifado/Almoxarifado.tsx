@@ -5,13 +5,14 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { buscaItemAlmox, comprasAprovadas, contar, faltaConfirmarEntrega, listaCompras, quantidadeAlmox, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, semDesfeitos, somaPorUnidade, itensDoPedido, type ItemAlmox, type Registro } from '@crads/dominio';
+import { bensDoEmprestimo, buscaItemAlmox, comprasAprovadas, contar, faltaConfirmarEntrega, listaCompras, quantidadeAlmox, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, semDesfeitos, somaPorUnidade, itensDoPedido, type ItemAlmox, type Registro } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { TotalDaLista } from '../../componentes/TotalDaLista';
 import { useApp } from '../../contexto';
 import { chamarAlmox } from './api';
 import { CLASSE_SITUACAO, dataHoraBR, useAlmox, usePapelAlmox } from './dados';
+import { usePatrimonio } from './dadosPatrimonio';
 import { FotoItem } from './FotoItem';
 import { LinhaCompra } from './Compras';
 
@@ -94,12 +95,17 @@ export function Almoxarifado() {
   const dados = useAlmox();
   const papel = usePapelAlmox();
   const { online } = useApp();
+  const patrimonio = usePatrimonio();
   const [params, setParams] = useSearchParams();
   const aba = (params.get('aba') as Aba) || (papel.veTudo || papel.pede ? 'tem' : 'novos');
   const [busca, setBusca] = useState('');
   if (!dados) return <Tela titulo="Almoxarifado"><p className="vazio">Carregando…</p></Tela>;
 
   const itens = dados.itens.filter((i) => buscaItemAlmox(i, busca));
+  const comigo = (patrimonio?.emprestimos ?? []).filter((e) => e.comodatario_usuario_id === papel.id);
+  const bensComigo = comigo.filter((e) => e.situacao === 'ativo').flatMap((e) => bensDoEmprestimo(e).filter((b) => !b.devolvido_em)).length;
+  const bloqueado = (patrimonio?.pendencias ?? []).some((p) => p.usuario_id === papel.id);
+  const problemas = papel.patrimonio ? new Set([...(patrimonio?.ocorrencias ?? []).filter((o) => o.situacao !== 'resolvida').map((o) => o.id), ...(patrimonio?.pendencias ?? []).filter((p) => p.tipo === 'atrasado').map((p) => `${p.emprestimo_id}${p.bem_id}`)]).size : 0;
   const compras = listaCompras(itens);
   const novos = [...dados.compras].filter((c) => papel.veTudo || c.solicitante_usuario_id === papel.id).sort((a, b) => Number(b.situacao === 'enviado') - Number(a.situacao === 'enviado') || String(b.enviado_em ?? '').localeCompare(String(a.enviado_em ?? '')));
   const novosAprovados = comprasAprovadas(dados.compras).filter((c) => buscaItemAlmox({ nome: String(c.nome ?? ''), codigo: String(c.codigo ?? ''), descricao: String(c.descricao ?? '') }, busca));
@@ -153,7 +159,24 @@ export function Almoxarifado() {
             <Icone nome="doacao" tamanho={30} /> Pedir
           </Link>
         )}
+        {papel.veTudo && (
+          <Link to="/almoxarifado/patrimonio" data-testid="patrimonio">
+            <Icone nome="cadeado" tamanho={30} /> Patrimônio
+          </Link>
+        )}
       </div>
+
+      {comigo.length > 0 && (
+        <Link className={`fazer-almox${bloqueado ? ' atencao' : ''}`} to="/almoxarifado/comigo" data-testid="comigo">
+          {bensComigo ? `${contar(bensComigo, 'bem', 'bens')} com você` : 'Bens que você já devolveu'}
+          {bloqueado ? ' · saída bloqueada' : ''} <b aria-hidden="true">›</b>
+        </Link>
+      )}
+      {problemas > 0 && (
+        <Link className="fazer-almox atencao" to="/almoxarifado/pendencias" data-testid="almox-problemas">
+          {contar(problemas, 'bem com pendência', 'bens com pendência')} <b aria-hidden="true">›</b>
+        </Link>
+      )}
 
       {papel.autoriza && paraAutorizar > 0 && (
         <Link className="fazer-almox" to="/almoxarifado?aba=pedidos" data-testid="almox-esperando">

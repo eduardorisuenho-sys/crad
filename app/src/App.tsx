@@ -69,6 +69,10 @@ import { PessoasAlmox } from './modulos/almoxarifado/PessoasAlmox';
 import { ConfigIA } from './modulos/almoxarifado/ConfigIA';
 import { RelatoriosAlmox } from './modulos/almoxarifado/RelatoriosAlmox';
 import { SaidaPelaFoto } from './modulos/almoxarifado/SaidaPelaFoto';
+import { DetalheBem, Patrimonio } from './modulos/almoxarifado/Patrimonio';
+import { ListaOficial, NovoBem } from './modulos/almoxarifado/NovoBem';
+import { BensDaPessoa, DetalheEmprestimo, Emprestar } from './modulos/almoxarifado/Emprestimos';
+import { AvisarProblema, DetalheOcorrencia, PendenciasBens } from './modulos/almoxarifado/Ocorrencias';
 import { SomDasMensagens } from './componentes/SomDasMensagens';
 
 function Rotas() {
@@ -159,6 +163,17 @@ function Rotas() {
       <Route path="/almoxarifado/ia" element={<ConfigIA />} />
       <Route path="/almoxarifado/relatorios" element={<RelatoriosAlmox />} />
       <Route path="/almoxarifado/saida-foto" element={<SaidaPelaFoto />} />
+      <Route path="/almoxarifado/patrimonio" element={<Patrimonio />} />
+      <Route path="/almoxarifado/bens/novo" element={<NovoBem />} />
+      <Route path="/almoxarifado/bens/lista" element={<ListaOficial />} />
+      <Route path="/almoxarifado/bens/:id" element={<DetalheBem />} />
+      <Route path="/almoxarifado/emprestar" element={<Emprestar />} />
+      <Route path="/almoxarifado/emprestimos/:id" element={<DetalheEmprestimo />} />
+      <Route path="/almoxarifado/problema" element={<AvisarProblema />} />
+      <Route path="/almoxarifado/ocorrencias/:id" element={<DetalheOcorrencia />} />
+      <Route path="/almoxarifado/pendencias" element={<PendenciasBens />} />
+      <Route path="/almoxarifado/comigo" element={<BensDaPessoa />} />
+      <Route path="/almoxarifado/historico/:id" element={<BensDaPessoa />} />
       <Route path="/lixeira" element={<Lixeira />} />
       <Route path="/relatorios" element={<PainelRelatorios />} />
       <Route path="/relatorios/rastreio" element={<RastreioInterno />} />

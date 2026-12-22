@@ -29,7 +29,7 @@ export const BLOCOS: Bloco[] = [
   { rota: '/doacao', rotulo: 'Mudas', icone: 'doacao', perfis: ['viveirista', 'gestor', 'solicitante'], permissoes: ['pedir_mudas', 'aprovar_doacao', 'retirada'] },
   { rota: '/pos-plantio', rotulo: 'Pós-plantio', icone: 'plantio', perfis: ['viveirista', 'gestor', 'solicitante'], permissoes: ['registrar_plantio', 'vistoria'] },
   { rota: '/relatorios', rotulo: 'Relatórios', icone: 'relatorio', perfis: [], permissoes: ['relatorios'] },
-  { rota: '/almoxarifado', rotulo: 'Almoxarifado', icone: 'caixa', perfis: ['almoxarife', 'pede_almox'], permissoes: ['almox_pedir', 'almox_comprar', 'almox_cadastrar', 'almox_entregar', 'almox_ver_tudo'] },
+  { rota: '/almoxarifado', rotulo: 'Almoxarifado', icone: 'caixa', perfis: ['almoxarife', 'pede_almox'], permissoes: ['almox_pedir', 'almox_comprar', 'almox_cadastrar', 'almox_entregar', 'almox_patrimonio', 'almox_ver_tudo'] },
   { rota: '/identificar', rotulo: 'Identificar', icone: 'lupa', perfis: ['coletor', 'viveirista', 'gestor'] },
   { rota: '/especies', rotulo: 'Espécies', icone: 'folha', perfis: ['coletor', 'viveirista', 'gestor'] },
   { rota: '/viveiros', rotulo: 'Viveiros', icone: 'viveiro', perfis: [], permissoes: ['viveiros'] },

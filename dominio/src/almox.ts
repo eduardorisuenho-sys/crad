@@ -5,6 +5,7 @@
  * por destino). A conta usa só o que entrou e o que foi entregue de verdade.
  */
 import { normalizarBusca } from './especies/nomes';
+import { relatorioPatrimonio } from './patrimonio';
 import { pl } from './plural';
 import { numBR } from './transferencia';
 import { comprasAprovadas } from './almox-compra';
@@ -244,6 +245,10 @@ export interface DadosAlmox {
   pedidos: Reg[];
   /** pedidos de compra de itens que o almoxarifado não tem */
   compras?: Reg[];
+  /** patrimônio */
+  bens?: Reg[];
+  emprestimos?: Reg[];
+  ocorrencias?: Reg[];
   hoje: string;
 }
 
@@ -273,7 +278,7 @@ export interface CartaoRel {
   destaque?: boolean;
 }
 export interface RelatorioAlmox {
-  chave: 'gestao' | 'estoque' | 'compras' | 'saidas' | 'entradas' | 'pedidos' | 'consumo';
+  chave: 'gestao' | 'estoque' | 'compras' | 'saidas' | 'entradas' | 'pedidos' | 'consumo' | 'patrimonio' | 'emprestimos' | 'ocorrencias';
   titulo: string;
   descricao: string;
   /** usa o período escolhido? (estoque e compras são a situação de hoje) */
@@ -291,6 +296,9 @@ export const RELATORIOS_ALMOX: { chave: RelatorioAlmox['chave']; titulo: string 
   { chave: 'entradas', titulo: 'Entradas' },
   { chave: 'pedidos', titulo: 'Pedidos ao almoxarifado' },
   { chave: 'consumo', titulo: 'Consumo por destino' },
+  { chave: 'patrimonio', titulo: 'Patrimônio' },
+  { chave: 'emprestimos', titulo: 'Empréstimos e pendências' },
+  { chave: 'ocorrencias', titulo: 'Ocorrências' },
 ];
 
 const dataMov = (m: Reg) => dia(m.criado_no_aparelho_em ?? m.created);
@@ -307,6 +315,7 @@ function contarPor<T>(lista: T[], chave: (x: T) => string, valor: (x: T) => numb
 
 /** Um dos seis relatórios, já filtrado. */
 export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox, f: FiltrosAlmox = {}): RelatorioAlmox {
+  if (chave === 'patrimonio' || chave === 'emprestimos' || chave === 'ocorrencias') return relatorioPatrimonio(chave, { bens: dados.bens ?? [], emprestimos: dados.emprestimos ?? [], ocorrencias: dados.ocorrencias ?? [], hoje: dados.hoje }, f);
   const todosItens = itensComSaldo(dados.itens, dados.movs);
   const porId = new Map(todosItens.map((i) => [i.id, i]));
   const itemOk = (id: unknown) => {

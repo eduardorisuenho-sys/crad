@@ -79,6 +79,19 @@ import {
   quantidadeAlmox,
   CATEGORIAS_ALMOX,
   type PerfilAlmox,
+  bensDoEmprestimo,
+  cpfValido,
+  diaBR,
+  diaNoTocantins,
+  ehPerda,
+  ESTADOS_BEM,
+  mensagemBloqueio,
+  numeroPatrimonio,
+  pendenciasDaPessoa,
+  pendenciasDeBens,
+  ROTULO_ESTADO_BEM,
+  ROTULO_OCORRENCIA,
+  ROTULO_SITUACAO_BEM,
 } from '../../dominio/src/index';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -343,7 +356,7 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         // servidor (dois aparelhos sem internet usaram o mesmo lote): a segunda é recusada, o estoque
         // nunca fica negativo, e quem registrou vê o motivo em Avisos.
         if (col && d.gravar && op.tipo === 'criar' && !atual) {
-          const motivo = paiAusente(tx, op.colecao, (op.dados ?? {}) as Registro) ?? saidaAcimaDoSaldo(tx, op.colecao, (op.dados ?? {}) as Registro);
+          const motivo = paiAusente(tx, op.colecao, (op.dados ?? {}) as Registro) ?? saidaAcimaDoSaldo(tx, op.colecao, (op.dados ?? {}) as Registro) ?? recusaPatrimonio(tx, op.colecao, op.registro_id, (op.dados ?? {}) as Registro, ctx);
           if (motivo) {
             res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada', motivo };
             return;
@@ -353,6 +366,10 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         if (col && d.gravar) {
           const salvo = gravar(tx, col, d.gravar);
           d.resultado.registro = paraObjeto(col, salvo);
+          if (d.resultado.status === 'aplicada' || d.resultado.status === 'conflito') {
+            const certo = aposPatrimonio(tx, op.colecao, atual, d.resultado.registro as Registro, ctx, auth.getString('name'));
+            if (certo) d.resultado.registro = paraObjeto(col, buscar(tx, op.colecao, op.registro_id)!);
+          }
           // retirada registrada: o e-mail para quem pediu entra na fila (sai quando o termo em PDF chegar)
           // (também quando a retirada é completada ou refeita: o registro já existia)
           if (op.colecao === 'retirada' && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
@@ -1318,6 +1335,11 @@ export function expirarPrazos(app: App, hoje = hojeISO()) {
       }
     }
   });
+  try {
+    almoxAvisarPrazos(app, hoje.slice(0, 10));
+  } catch (err) {
+    console.log('prazos do patrimônio: ' + String(err));
+  }
   return { reservas, pedidos, lotes: liberarLotesProntos(app, hoje) };
 }
 
@@ -2919,6 +2941,7 @@ Responda só em JSON, em português do Brasil, com:
 - descricao: 1 a 3 frases com detalhes úteis (material, cor, marca, uso)
 - categoria: uma de ${CATEGORIAS_ALMOX.join(', ')}
 - unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, galão, frasco, jogo
+- patrimonio: só os números da plaqueta de patrimônio colada no bem (vazio se não houver plaqueta ou se não der para ler)
 - certeza: alta, media ou baixa
 Na dúvida, dê o nome comum do objeto com certeza baixa. Só use nome vazio se a foto estiver ilegível ou sem objeto. Não invente marca nem medida que não aparecem.`;
 
@@ -3059,7 +3082,7 @@ export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: str
     const categoria = (CATEGORIAS_ALMOX as readonly string[]).includes(String(d.categoria)) ? String(d.categoria) : 'outro';
     const nome = String(d.nome ?? '').trim().slice(0, 120);
     if (!nome) return { ok: false, motivo: 'foto', mensagem: 'A IA não reconheceu o item nesta foto.' };
-    return { ok: true, modelo, nome, descricao: String(d.descricao ?? '').trim().slice(0, 600), categoria, unidade: String(d.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', certeza: ['alta', 'media', 'baixa'].includes(String(d.certeza)) ? String(d.certeza) : 'media' };
+    return { ok: true, modelo, nome, patrimonio: numeroPatrimonio(d.patrimonio), descricao: String(d.descricao ?? '').trim().slice(0, 600), categoria, unidade: String(d.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', certeza: ['alta', 'media', 'baixa'].includes(String(d.certeza)) ? String(d.certeza) : 'media' };
   } catch (err) {
     console.log('IA do almoxarifado: ' + String(err));
     return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.' };
@@ -3311,6 +3334,10 @@ export function almoxEntregar(app: App, auth: RecordPB, id: string, corpo: { ent
     if (p.situacao !== 'aprovado' && p.situacao !== 'aprovado_parcial') throw new Error('Só pedidos aprovados podem ser entregues.');
     const itens = itensDoPedido(p);
     const entregar = corpo.entregar ?? {};
+    const saem = itens.filter((i) => Number(entregar[i.item_id]) > 0).map((i) => i.item_id);
+    if (!p.liberado_em) exigirSemPendencia(tx, { id: String(p.solicitante_usuario_id) }, saem);
+    // quem recebe no lugar também não pode ter pendência
+    if (!p.liberado_em) exigirSemPendencia(tx, { nome: recebedor }, saem);
     const ids = itens.map((i) => i.item_id);
     const movs = todos(tx, 'almox_mov').filter((m) => ids.includes(String(m.item_id)));
     const faltas = faltasNaEntrega(itens, entregar, saldosAlmox(movs as never));
@@ -3364,6 +3391,7 @@ export function almoxConfirmarSaidas(app: App, auth: RecordPB, corpo: { ids?: st
   const ids = Array.isArray(corpo.ids) ? [...new Set(corpo.ids.map(String))].slice(0, 200) : [];
   if (!ids.length) throw new Error('Escolha a saída.');
   app.runInTransaction((tx: App) => {
+    exigirSemPendencia(tx, { nome: recebedor }, ids.map((id) => buscar(tx, 'almox_mov', id)?.getString('item_id') ?? ''));
     for (const id of ids) {
       const rec = buscar(tx, 'almox_mov', id);
       const antes = rec && paraObjeto(colecao('almox_mov'), rec);
@@ -3375,4 +3403,366 @@ export function almoxConfirmarSaidas(app: App, auth: RecordPB, corpo: { ids?: st
     }
   });
   return { ok: true, confirmadas: ids.length };
+}
+
+// ---------------------------------------------------------------------------
+// patrimônio: bens com plaqueta, empréstimo com termo de comodato, ocorrências
+
+function exigirPatrimonio(app: App, auth: RecordPB): ContextoUsuario {
+  const ctx = contextoDe(app, auth);
+  if (!temPermissao(ctx, 'almox_patrimonio')) throw new Error('Só o almoxarife cuida do patrimônio.');
+  return ctx;
+}
+
+function lerAlmox(tx: App, col: string, id: string, oque: string): Registro {
+  const rec = buscar(tx, col, id);
+  if (!rec || rec.getBool('excluido')) throw new Error(`${oque}: não encontrado. Sincronize e tente de novo.`);
+  return paraObjeto(colecao(col), rec);
+}
+
+/** Grava a mudança de um registro que já existe, com a versão nova e a auditoria. */
+function mudarAlmox(tx: App, col: string, antes: Registro, mudancas: Record<string, unknown>, acao: string, usuarioId: string): Registro {
+  const depois = { ...antes, ...mudancas, versao: Number(antes.versao) + 1, atualizado_por: usuarioId } as Registro;
+  gravar(tx, colecao(col), depois);
+  auditar(tx, { colecao: col, registro_id: String(antes.id), acao, antes: semImagens(antes), depois: semImagens(depois), usuario_id: usuarioId });
+  return depois;
+}
+
+function criarAlmox(tx: App, col: string, dados: Record<string, unknown>, acao: string, usuarioId: string): Registro {
+  const c = colecao(col);
+  const agora = hojeISO();
+  const reg = { ...dados, id: String(dados.id ?? novoId()), versao: 1, excluido: false, criado_por: usuarioId, atualizado_por: usuarioId, criado_no_aparelho_em: agora } as unknown as Registro;
+  if (c.prefixoCodigo) {
+    const tipo = c.prefixoCodigo as FaixaCodigo['tipo'];
+    const ano = Number(diaNoTocantins().slice(0, 4));
+    reg.codigo = formatarCodigo(tipo, ano, reservarNumeros(tx, tipo, ano, 1).inicio);
+  }
+  gravar(tx, c, reg);
+  auditar(tx, { colecao: col, registro_id: reg.id, acao, antes: null, depois: semImagens(reg), usuario_id: usuarioId });
+  return reg;
+}
+
+/** A auditoria não guarda fotos, assinatura nem CPF de novo (já estão no registro protegido). */
+function semImagens(r: Record<string, unknown>): Record<string, unknown> {
+  const o: Record<string, unknown> = { ...r };
+  if ('assinatura' in o) o.assinatura = '(assinada)';
+  for (const c of ['cpf', 'telefone', 'email']) if (o[c]) o[c] = '(protegido)';
+  if (Array.isArray(o.bens)) o.bens = (o.bens as Record<string, unknown>[]).map((b) => ({ ...b, foto: b.foto ? '(foto)' : undefined, foto_devolucao: b.foto_devolucao ? '(foto)' : undefined }));
+  return o;
+}
+
+function eventoDoBem(tx: App, ctx: { id: string }, nome: string, e: { bem_id: string; tipo: string; texto: string; usuario_nome?: string; emprestimo_id?: string; ocorrencia_id?: string; codigo_ref?: string }) {
+  criarAlmox(tx, 'almox_bem_evento', { ...e, feito_por_nome: nome }, 'criar', ctx.id);
+}
+
+function pendenciasAgora(app: App) {
+  return pendenciasDeBens(todos(app, 'almox_emprestimo') as never, todos(app, 'almox_ocorrencia') as never, diaNoTocantins());
+}
+
+const FOTO_PEQUENA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+function fotoPequena(v: unknown, obrigatoria: string): string {
+  const s = String(v ?? '');
+  if (!s) {
+    if (obrigatoria) throw new Error(obrigatoria);
+    return '';
+  }
+  if (s.length > 120_000 || !FOTO_PEQUENA.test(s)) throw new Error('A foto não chegou inteira. Tire de novo.');
+  return s;
+}
+
+const DATA_OK = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
+
+/** Registro de patrimônio vindo do aparelho que o servidor não pode aceitar? Devolve o motivo. */
+function recusaPatrimonio(tx: App, col: string, id: string, dados: Registro, ctx: ContextoUsuario): string | null {
+  if (col === 'almox_bem') {
+    const iguais = tx.findRecordsByFilter('almox_bem', 'patrimonio_chave = {:c} && id != {:i} && excluido = false', '', 1, 0, { c: String(dados.patrimonio_chave ?? ''), i: id });
+    if (iguais.length) return `O patrimônio ${String(dados.patrimonio)} já está cadastrado: ${iguais[0].getString('nome')}.`;
+  }
+  if (col === 'almox_ocorrencia') {
+    const bem = buscar(tx, 'almox_bem', String(dados.bem_id ?? ''));
+    if (!bem) return 'Este bem não está no servidor.';
+    if (bem.getString('situacao') === 'baixado') return 'Este bem já foi baixado do patrimônio.';
+    // quem não cuida do patrimônio só avisa do bem que está com ele
+    if (!temPermissao(ctx, 'almox_patrimonio') && bem.getString('responsavel_usuario_id') !== ctx.id) return 'Só quem está com o bem, ou o almoxarife, avisa o problema.';
+  }
+  return null;
+}
+
+/** Depois de gravar o que veio do aparelho: acerta a ocorrência e o bem, e escreve a linha do tempo. */
+function aposPatrimonio(tx: App, col: string, antes: Registro | null, reg: Registro, ctx: ContextoUsuario, nome: string): Registro | null {
+  if (col === 'almox_bem') {
+    if (!antes) eventoDoBem(tx, ctx, nome, { bem_id: reg.id, tipo: 'entrada', texto: reg.origem === 'lista' ? 'Entrou pela lista oficial.' : 'Entrou no almoxarifado.' });
+    else {
+      const mudou = ['nome', 'descricao', 'categoria'].filter((c) => String(antes[c] ?? '') !== String(reg[c] ?? ''));
+      if (mudou.length) eventoDoBem(tx, ctx, nome, { bem_id: reg.id, tipo: 'edicao', texto: mudou.map((c) => `${{ nome: 'Nome', descricao: 'Descrição', categoria: 'Categoria' }[c]}: ${String(antes[c] || '—')} → ${String(reg[c] || '—')}`).join('; ').slice(0, 900) });
+    }
+    return null;
+  }
+  if (col === 'almox_ocorrencia' && !antes) {
+    const bem = lerAlmox(tx, 'almox_bem', String(reg.bem_id), 'Bem');
+    // com quem está, o termo, o nome e o número vêm do cadastro, não do aparelho
+    const certo = { ...reg, patrimonio: bem.patrimonio, bem_nome: bem.nome, emprestimo_id: bem.emprestimo_id ?? '', usuario_id: bem.responsavel_usuario_id ?? '', usuario_nome: bem.responsavel_nome ?? '', registrado_por_nome: nome } as Registro;
+    gravar(tx, colecao(col), certo);
+    const tipo = String(reg.tipo);
+    mudarAlmox(tx, 'almox_bem', bem, ehPerda(tipo) ? { situacao: tipo } : { estado: tipo === 'quebrou' ? 'quebrado' : 'defeito', ...(bem.situacao === 'disponivel' ? { situacao: 'manutencao' } : {}) }, 'ocorrencia', ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: bem.id, tipo: 'ocorrencia', texto: `${ROTULO_OCORRENCIA[tipo]}: ${String(reg.relato)}`.slice(0, 900), usuario_nome: String(certo.usuario_nome ?? ''), emprestimo_id: String(certo.emprestimo_id ?? ''), ocorrencia_id: reg.id, codigo_ref: String(reg.codigo ?? '') });
+    return certo;
+  }
+  return null;
+}
+
+/** GET /api/crads/almox/comodatarios — quem pode levar um bem (equipe e SEMARH), com os dados do último termo. */
+export function almoxComodatarios(app: App, auth: RecordPB) {
+  const ctx = exigirPatrimonio(app, auth);
+  const viveiros = new Map(todos(app, 'viveiro').map((v) => [v.id, String(v.nome)]));
+  const equipe = new Map<string, string>();
+  for (const v of app.findRecordsByFilter('usuario_viveiro', 'excluido = false', '', 0, 0) as RecordPB[]) {
+    if (!equipe.has(v.getString('usuario_id'))) equipe.set(v.getString('usuario_id'), `${NOME_PERFIL[v.getString('perfil')] ?? ''}|${viveiros.get(v.getString('viveiro_id')) ?? ''}`);
+  }
+  const ultimos = new Map<string, Registro>();
+  for (const c of todos(app, 'almox_comodatario')) {
+    const u = String(c.usuario_id);
+    if (!ultimos.has(u) || String(c.criado_no_aparelho_em) > String(ultimos.get(u)!.criado_no_aparelho_em)) ultimos.set(u, c);
+  }
+  const pend = pendenciasAgora(app);
+  const pessoas = (app.findRecordsByFilter('users', "id != ''", 'name', 0, 0) as RecordPB[])
+    .filter((u) => u.id !== ctx.id && (equipe.has(u.id) || u.getBool('gestor_geral') || !!perfilAlmoxDe(u.getString('almox')) || u.getBool('almox_autoriza')))
+    .map((u) => {
+      const [funcao, lotacao] = (equipe.get(u.id) ?? '|').split('|');
+      const x = ultimos.get(u.id);
+      return { usuario_id: u.id, nome: u.getString('name'), email: String(x?.email || u.getString('email')), cpf: String(x?.cpf ?? ''), telefone: String(x?.telefone ?? ''), funcao: String(x?.funcao || funcao), lotacao: String(x?.lotacao || lotacao || 'SEMARH'), bloqueio: mensagemBloqueio(pendenciasDaPessoa(pend, { id: u.id })) };
+    });
+  return { pessoas };
+}
+
+/** POST /api/crads/almox/emprestar — registra o empréstimo com o termo de comodato assinado na tela. */
+export function almoxEmprestar(
+  app: App,
+  auth: RecordPB,
+  corpo: { usuario_id?: string; cpf?: string; telefone?: string; email?: string; funcao?: string; lotacao?: string; local_uso?: string; finalidade?: string; devolver_ate?: string; assinatura?: string; liberacao_motivo?: string; bens?: { id?: string; estado?: string; foto?: string }[] },
+) {
+  const ctx = exigirPatrimonio(app, auth);
+  const txt = (v: unknown, max = 160) => String(v ?? '').trim().slice(0, max);
+  const pessoa = buscar(app, 'users', String(corpo.usuario_id ?? ''));
+  if (!pessoa) throw new Error('Escolha quem vai levar.');
+  if (pessoa.id === ctx.id) throw new Error('Quem leva não registra o próprio empréstimo. Outra pessoa precisa registrar.');
+  if (!almoxComodatarios(app, auth).pessoas.some((x) => x.usuario_id === pessoa.id)) throw new Error('O empréstimo é só para a SEMARH e a equipe dos viveiros.');
+  const cpf = String(corpo.cpf ?? '').replace(/\D/g, '');
+  if (!cpfValido(cpf)) throw new Error('Confira o CPF.');
+  for (const [v, m] of [[corpo.telefone, 'Escreva o telefone.'], [corpo.funcao, 'Escreva a função.'], [corpo.lotacao, 'Escreva a lotação.'], [corpo.local_uso, 'Diga onde o bem vai ser usado.'], [corpo.finalidade, 'Diga para que vai ser usado.']] as [unknown, string][]) if (!txt(v)) throw new Error(m);
+  const hoje = diaNoTocantins();
+  const ate = String(corpo.devolver_ate ?? '');
+  if (!DATA_OK(ate) || ate < hoje) throw new Error('Escolha a data de devolução (de hoje em diante).');
+  const assinatura = String(corpo.assinatura ?? '');
+  if (!/^data:image\/png;base64,/.test(assinatura) || !FOTO_PEQUENA.test(assinatura) || assinatura.length > 600_000) throw new Error('Falta a assinatura de quem leva.');
+  const pedidos = Array.isArray(corpo.bens) ? corpo.bens : [];
+  if (!pedidos.length) throw new Error('Escolha o bem.');
+  if (pedidos.length > 10) throw new Error('No máximo 10 bens em cada termo.');
+  if (new Set(pedidos.map((b) => b.id)).size !== pedidos.length) throw new Error('O mesmo bem está duas vezes.');
+  const motivo = txt(corpo.liberacao_motivo, 500);
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const bloqueio = mensagemBloqueio(pendenciasDaPessoa(pendenciasAgora(tx), { id: pessoa.id }));
+    if (bloqueio && !(ctx.gestorGeral && motivo)) throw new Error(`${bloqueio}${ctx.gestorGeral ? ' Para liberar, escreva o motivo.' : ''}`);
+    const nomePessoa = pessoa.getString('name');
+    const bens = pedidos.map((b) => {
+      const reg = lerAlmox(tx, 'almox_bem', String(b.id ?? ''), 'Bem');
+      if (reg.situacao !== 'disponivel') throw new Error(`${String(reg.nome)} (Pat. ${String(reg.patrimonio)}) não está no almoxarifado: ${ROTULO_SITUACAO_BEM[String(reg.situacao)] ?? ''}${reg.responsavel_nome ? `, com ${String(reg.responsavel_nome)}` : ''}.`);
+      const estado = String(b.estado ?? 'bom');
+      if (!(ESTADOS_BEM as readonly string[]).includes(estado) || estado === 'quebrado') throw new Error('Bem quebrado não pode ser emprestado.');
+      return { reg, estado, foto: fotoPequena(b.foto, `Tire a foto de hoje: ${String(reg.nome)}.`) };
+    });
+    const codigoCurto = () => novoId().slice(0, 4).toUpperCase();
+    const emp = criarAlmox(
+      tx,
+      'almox_emprestimo',
+      {
+        comodatario_usuario_id: pessoa.id,
+        comodatario_nome: nomePessoa,
+        local_uso: txt(corpo.local_uso),
+        finalidade: txt(corpo.finalidade, 300),
+        bens: bens.map((b) => ({ bem_id: b.reg.id, patrimonio: b.reg.patrimonio, nome: b.reg.nome, descricao: String(b.reg.descricao ?? '').slice(0, 300), estado: b.estado, foto: b.foto })),
+        entregue_em: hojeISO(),
+        devolver_ate: ate,
+        prorrogacoes: [],
+        situacao: 'ativo',
+        almoxarife_usuario_id: ctx.id,
+        almoxarife_nome: auth.getString('name'),
+        verificacao: `${codigoCurto()}-${codigoCurto()}`,
+        ...(bloqueio ? { liberacao_motivo: motivo, liberado_por_nome: auth.getString('name') } : {}),
+      },
+      'emprestar',
+      ctx.id,
+    );
+    criarAlmox(tx, 'almox_comodatario', { usuario_id: pessoa.id, emprestimo_id: emp.id, nome: nomePessoa, cpf, telefone: txt(corpo.telefone, 40), email: txt(corpo.email) || pessoa.getString('email'), funcao: txt(corpo.funcao), lotacao: txt(corpo.lotacao), assinatura: { imagem: assinatura } }, 'emprestar', ctx.id);
+    for (const b of bens) {
+      mudarAlmox(tx, 'almox_bem', b.reg, { situacao: 'emprestado', estado: b.estado, local: emp.local_uso, responsavel_usuario_id: pessoa.id, responsavel_nome: nomePessoa, emprestimo_id: emp.id }, 'emprestar', ctx.id);
+      eventoDoBem(tx, ctx, auth.getString('name'), { bem_id: b.reg.id, tipo: 'emprestimo', texto: `Para ${nomePessoa}, em ${String(emp.local_uso)}. Devolver até ${diaBR(ate)}. Estado: ${ROTULO_ESTADO_BEM[b.estado]}.`, usuario_nome: nomePessoa, emprestimo_id: emp.id, codigo_ref: String(emp.codigo) });
+    }
+    resultado = emp;
+  });
+  return resultado;
+}
+
+/** Fecha as ocorrências abertas de um bem. */
+function resolverOcorrencias(tx: App, bemId: string, resolucao: string, usuarioId: string, nome: string) {
+  for (const o of todos(tx, 'almox_ocorrencia')) {
+    if (o.bem_id === bemId && o.situacao !== 'resolvida') mudarAlmox(tx, 'almox_ocorrencia', o, { situacao: 'resolvida', resolvido_em: hojeISO(), resolvido_por_nome: nome, resolucao }, 'resolver', usuarioId);
+  }
+}
+
+/** Marca um bem do termo como devolvido (ou perdido); quando não falta nenhum, o termo é encerrado. */
+function fecharBemNoTermo(tx: App, emp: Registro, bemId: string, mudancas: Record<string, unknown>, acao: string, usuarioId: string): Registro {
+  const bens = bensDoEmprestimo(emp).map((b) => (b.bem_id === bemId && !b.devolvido_em ? { ...b, devolvido_em: hojeISO(), ...mudancas } : b));
+  const acabou = bens.every((b) => b.devolvido_em);
+  return mudarAlmox(tx, 'almox_emprestimo', emp, { bens, ...(acabou ? { situacao: 'encerrado', encerrado_em: hojeISO() } : {}) }, acao, usuarioId);
+}
+
+/** POST /api/crads/almox/emprestimo/{id}/devolver — o almoxarife recebe o bem de volta, no estado em que veio. */
+export function almoxDevolver(app: App, auth: RecordPB, id: string, corpo: { bem_id?: string; estado?: string; observacao?: string; foto?: string; local?: string }) {
+  const ctx = exigirPatrimonio(app, auth);
+  const estado = String(corpo.estado ?? '');
+  if (!(ESTADOS_BEM as readonly string[]).includes(estado)) throw new Error('Diga como o bem voltou.');
+  const observacao = String(corpo.observacao ?? '').trim().slice(0, 500);
+  if (estado !== 'bom' && !observacao) throw new Error('Escreva o que está errado no bem.');
+  const foto = fotoPequena(corpo.foto, estado === 'bom' ? '' : 'Tire a foto do bem.');
+  const nome = auth.getString('name');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const emp = lerAlmox(tx, 'almox_emprestimo', id, 'Empréstimo');
+    if (emp.comodatario_usuario_id === ctx.id) throw new Error('Quem está com o bem não registra a própria devolução. Outra pessoa precisa receber.');
+    const b = bensDoEmprestimo(emp).find((x) => x.bem_id === corpo.bem_id);
+    if (!b) throw new Error('Este bem não está neste termo.');
+    if (b.devolvido_em) throw new Error('Este bem já foi devolvido.');
+    resultado = fecharBemNoTermo(tx, emp, b.bem_id, { estado_devolucao: estado, observacao, foto_devolucao: foto || undefined, recebido_por_nome: nome }, 'devolver', ctx.id);
+    const bem = lerAlmox(tx, 'almox_bem', b.bem_id, 'Bem');
+    mudarAlmox(tx, 'almox_bem', bem, { situacao: estado === 'bom' ? 'disponivel' : 'manutencao', estado, local: String(corpo.local ?? '').trim().slice(0, 160) || 'Almoxarifado Central', responsavel_usuario_id: '', responsavel_nome: '', emprestimo_id: '' }, 'devolver', ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: b.bem_id, tipo: 'devolucao', texto: `Voltou de ${String(emp.comodatario_nome)}. Estado: ${ROTULO_ESTADO_BEM[estado]}.${observacao ? ` ${observacao}` : ''}`, usuario_nome: String(emp.comodatario_nome), emprestimo_id: id, codigo_ref: String(emp.codigo) });
+    resolverOcorrencias(tx, b.bem_id, `Devolvido (${ROTULO_ESTADO_BEM[estado].toLowerCase()}).`, ctx.id, nome);
+  });
+  return resultado;
+}
+
+/** POST /api/crads/almox/emprestimo/{id}/prorrogar — o almoxarife dá um prazo novo, com o motivo. */
+export function almoxProrrogar(app: App, auth: RecordPB, id: string, corpo: { ate?: string; motivo?: string }) {
+  const ctx = exigirPatrimonio(app, auth);
+  const ate = String(corpo.ate ?? '');
+  const motivo = String(corpo.motivo ?? '').trim().slice(0, 300);
+  if (!motivo) throw new Error('Escreva o motivo do prazo novo.');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const emp = lerAlmox(tx, 'almox_emprestimo', id, 'Empréstimo');
+    if (emp.situacao !== 'ativo') throw new Error('Este empréstimo já foi encerrado.');
+    if (emp.comodatario_usuario_id === ctx.id) throw new Error('Quem está com o bem não muda o próprio prazo. Outra pessoa precisa registrar.');
+    if (!DATA_OK(ate) || ate < diaNoTocantins() || ate <= String(emp.devolver_ate)) throw new Error('O prazo novo precisa ser depois do atual.');
+    const lista = Array.isArray(emp.prorrogacoes) ? (emp.prorrogacoes as unknown[]) : [];
+    resultado = mudarAlmox(tx, 'almox_emprestimo', emp, { devolver_ate: ate, prorrogacoes: [...lista, { de: emp.devolver_ate, ate, motivo, por: auth.getString('name'), em: hojeISO() }], lembrete_de: '', atraso_de: '' }, 'prorrogar', ctx.id);
+    for (const b of bensDoEmprestimo(emp)) if (!b.devolvido_em) eventoDoBem(tx, ctx, auth.getString('name'), { bem_id: b.bem_id, tipo: 'prorrogacao', texto: `Devolver até ${diaBR(ate)} (era ${diaBR(emp.devolver_ate)}). ${motivo}`, usuario_nome: String(emp.comodatario_nome), emprestimo_id: id, codigo_ref: String(emp.codigo) });
+  });
+  return resultado;
+}
+
+/** POST /api/crads/almox/ocorrencia/{id}/liberar — perda ou furto: o almoxarifado libera a pessoa, com o motivo. */
+export function almoxLiberarOcorrencia(app: App, auth: RecordPB, id: string, corpo: { motivo?: string }) {
+  const ctx = exigirPatrimonio(app, auth);
+  const motivo = String(corpo.motivo ?? '').trim().slice(0, 500);
+  if (!motivo) throw new Error('Escreva o motivo da liberação.');
+  const nome = auth.getString('name');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const o = lerAlmox(tx, 'almox_ocorrencia', id, 'Ocorrência');
+    if (o.situacao === 'resolvida') throw new Error('Esta ocorrência já foi resolvida.');
+    if (!ehPerda(o.tipo)) throw new Error('Bem quebrado ou com defeito: a pessoa é liberada quando devolve o bem.');
+    if (o.usuario_id === ctx.id) throw new Error('Ninguém libera a si mesmo. Outra pessoa precisa liberar.');
+    if (o.tipo === 'furtado' && !o.boletim) throw new Error('Falta anexar o boletim de ocorrência.');
+    resultado = mudarAlmox(tx, 'almox_ocorrencia', o, { situacao: 'resolvida', resolvido_em: hojeISO(), resolvido_por_nome: nome, resolucao: motivo }, 'liberar', ctx.id);
+    const bem = lerAlmox(tx, 'almox_bem', String(o.bem_id), 'Bem');
+    // o bem continua perdido, mas sai do nome da pessoa e do termo
+    if (o.emprestimo_id && bem.emprestimo_id === o.emprestimo_id) {
+      const emp = lerAlmox(tx, 'almox_emprestimo', String(o.emprestimo_id), 'Empréstimo');
+      fecharBemNoTermo(tx, emp, bem.id, { estado_devolucao: o.tipo, observacao: `Ocorrência ${String(o.codigo)}. ${motivo}`, recebido_por_nome: nome }, 'liberar', ctx.id);
+      mudarAlmox(tx, 'almox_bem', bem, { responsavel_usuario_id: '', responsavel_nome: '', emprestimo_id: '' }, 'liberar', ctx.id);
+    }
+    eventoDoBem(tx, ctx, nome, { bem_id: bem.id, tipo: 'liberacao', texto: o.usuario_nome ? `${String(o.usuario_nome)} pode pegar material de novo. ${motivo}` : `Ocorrência encerrada. ${motivo}`, usuario_nome: String(o.usuario_nome ?? ''), emprestimo_id: String(o.emprestimo_id ?? ''), ocorrencia_id: id, codigo_ref: String(o.codigo) });
+  });
+  return resultado;
+}
+
+/** POST /api/crads/almox/bem/{id}/mudar — outro lugar, conserto, voltou do conserto, foi achado ou baixa (só o administrador). */
+export function almoxMudarBem(app: App, auth: RecordPB, id: string, corpo: { acao?: string; texto?: string }) {
+  const ctx = exigirPatrimonio(app, auth);
+  const texto = String(corpo.texto ?? '').trim().slice(0, 500);
+  const acao = String(corpo.acao ?? '');
+  const nome = auth.getString('name');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const bem = lerAlmox(tx, 'almox_bem', id, 'Bem');
+    const s = String(bem.situacao);
+    if (s === 'baixado') throw new Error('Este bem já foi baixado.');
+    if (bem.emprestimo_id) throw new Error(`O bem está com ${String(bem.responsavel_nome)}. Registre a devolução primeiro.`);
+    let m: Record<string, unknown>;
+    let evento: string;
+    if (acao === 'local') {
+      if (!texto) throw new Error('Escreva o lugar novo.');
+      [m, evento] = [{ local: texto.slice(0, 160) }, `De ${String(bem.local || 'sem local')} para ${texto}.`];
+    } else if (acao === 'manutencao') {
+      if (s !== 'disponivel') throw new Error('Só o bem que está no almoxarifado vai para conserto.');
+      if (!texto) throw new Error('Escreva o que precisa consertar.');
+      [m, evento] = [{ situacao: 'manutencao', estado: 'defeito' }, texto];
+    } else if (acao === 'conserto') {
+      if (s !== 'manutencao') throw new Error('Este bem não está em conserto.');
+      [m, evento] = [{ situacao: 'disponivel', estado: 'bom' }, texto || 'Consertado.'];
+      resolverOcorrencias(tx, id, 'Consertado.', ctx.id, nome);
+    } else if (acao === 'achado') {
+      if (!ehPerda(s)) throw new Error('Este bem não está perdido.');
+      if (!texto) throw new Error('Escreva onde foi achado.');
+      [m, evento] = [{ situacao: 'disponivel', local: 'Almoxarifado Central' }, texto];
+      resolverOcorrencias(tx, id, 'Foi achado.', ctx.id, nome);
+    } else if (acao === 'baixa') {
+      if (!ctx.gestorGeral) throw new Error('Só o administrador dá baixa no patrimônio.');
+      if (!texto) throw new Error('Escreva o motivo da baixa.');
+      [m, evento] = [{ situacao: 'baixado', baixa_motivo: texto, baixado_em: hojeISO() }, texto];
+      resolverOcorrencias(tx, id, 'Bem baixado.', ctx.id, nome);
+    } else throw new Error('Mudança desconhecida.');
+    resultado = mudarAlmox(tx, 'almox_bem', bem, m, acao, ctx.id);
+    eventoDoBem(tx, ctx, nome, { bem_id: id, tipo: acao, texto: evento });
+  });
+  return resultado;
+}
+
+/** POST /api/crads/almox/pedido/{id}/liberar — urgência: o administrador libera a saída deste pedido, com o motivo. A pendência continua. */
+export function almoxLiberarPedido(app: App, auth: RecordPB, id: string, corpo: { motivo?: string }) {
+  const ctx = soAdministrador(app, auth);
+  const motivo = String(corpo.motivo ?? '').trim().slice(0, 500);
+  if (!motivo) throw new Error('Escreva o motivo da liberação.');
+  let resultado: Registro | null = null;
+  app.runInTransaction((tx: App) => {
+    const p = lerPedidoAlmox(tx, id);
+    if (p.solicitante_usuario_id === ctx.id) throw new Error('Ninguém libera a si mesmo. Outra pessoa precisa liberar.');
+    if (['entregue', 'recusado', 'cancelado'].includes(String(p.situacao))) throw new Error('Este pedido já foi concluído.');
+    resultado = mudarAlmox(tx, 'almox_pedido', p, { liberacao_motivo: motivo, liberado_por_nome: auth.getString('name'), liberado_em: hojeISO() }, 'liberar', ctx.id);
+  });
+  return resultado;
+}
+
+/** Quem tem pendência de patrimônio não leva material (só EPI). */
+function exigirSemPendencia(tx: App, quem: { id?: string; nome?: string }, itemIds: string[]) {
+  const pend = pendenciasDaPessoa(pendenciasAgora(tx), quem);
+  if (!pend.length || itemIds.every((i) => buscar(tx, 'almox_item', i)?.getString('categoria') === 'epi')) return;
+  throw new Error(`${mensagemBloqueio(pend)} Só EPI pode sair.`);
+}
+
+/** Todo dia: lembra 2 dias antes do prazo e avisa quando vence (uma vez por prazo). */
+export function almoxAvisarPrazos(app: App, hoje = diaNoTocantins()): number {
+  let n = 0;
+  const em2 = new Date(Date.parse(`${hoje}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
+  for (const e of todos(app, 'almox_emprestimo')) {
+    if (e.situacao !== 'ativo') continue;
+    const prazo = String(e.devolver_ate ?? '').slice(0, 10);
+    const campo = prazo < hoje ? 'atraso_de' : prazo <= em2 ? 'lembrete_de' : '';
+    if (!campo || e[campo] === prazo) continue;
+    mudarAlmox(app, 'almox_emprestimo', e, { [campo]: prazo }, 'avisar_prazo', 'sistema');
+    n++;
+  }
+  return n;
 }

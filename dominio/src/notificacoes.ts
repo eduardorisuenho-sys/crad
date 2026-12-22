@@ -5,6 +5,7 @@
  * sementes de outro viveiro, pedido de acesso), o app toca um som, vibra e
  * mostra um aviso. Aqui só a regra de quem é avisado do quê.
  */
+import { bensDoEmprestimo, diaBR, ROTULO_OCORRENCIA } from './patrimonio';
 import { descreverQuantidade } from './transferencia';
 import type { ContextoUsuario } from './acesso';
 import { temPermissao } from './permissoes';
@@ -87,6 +88,33 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
     if (sit === 'aprovado' && meu) return { titulo: 'Compra aprovada', texto: `${nome} entrou na lista de compras.`, rota, tipo: 'bom' };
     if (sit === 'recusado' && meu) return { titulo: 'Compra recusada', texto: `${nome}. ${String(depois.motivo ?? '')}`.trim(), rota, tipo: 'atencao' };
     if (sit === 'comprado' && meu) return { titulo: 'O item chegou', texto: `${nome} já está no almoxarifado.`, rota, tipo: 'bom' };
+    return null;
+  }
+
+  if (colecao === 'almox_emprestimo') {
+    const meu = depois.comodatario_usuario_id === ctx.id;
+    const rota = `/almoxarifado/emprestimos/${id}`;
+    const bens = bensDoEmprestimo(depois);
+    const nomes = bens.filter((b) => !b.devolvido_em).map((b) => b.nome).join(', ') || bens.map((b) => b.nome).join(', ');
+    const prazo = diaBR(depois.devolver_ate);
+    if (!antes) return meu ? { titulo: 'Bem emprestado a você', texto: `${nomes}. Devolva até ${prazo}.`, rota, tipo: 'bom' } : null;
+    if (mudou(antes, depois, 'atraso_de') && depois.atraso_de) {
+      if (meu) return { titulo: 'Prazo vencido', texto: `Devolva ${nomes} ao almoxarifado. Era até ${prazo}.`, rota, tipo: 'atencao' };
+      if (temPermissao(ctx, 'almox_patrimonio')) return { titulo: 'Devolução atrasada', texto: `${String(depois.comodatario_nome ?? '')} não devolveu ${nomes}.`, rota, tipo: 'atencao' };
+      return null;
+    }
+    if (!meu) return null;
+    if (mudou(antes, depois, 'devolver_ate')) return { titulo: 'Prazo novo', texto: `${nomes}: devolva até ${prazo}.`, rota, tipo: 'bom' };
+    if (mudou(antes, depois, 'lembrete_de') && depois.lembrete_de) return { titulo: 'Está perto de devolver', texto: `${nomes}: devolva até ${prazo}.`, rota, tipo: 'atencao' };
+    if (mudou(antes, depois, 'situacao') && depois.situacao === 'encerrado') return { titulo: 'Empréstimo encerrado', texto: `O termo ${codigo} foi encerrado.`, rota, tipo: 'bom' };
+    return null;
+  }
+
+  if (colecao === 'almox_ocorrencia') {
+    const rota = `/almoxarifado/ocorrencias/${id}`;
+    const bem = `${String(depois.bem_nome ?? '')} (Pat. ${String(depois.patrimonio ?? '')})`;
+    if (!antes) return depois.criado_por !== ctx.id && temPermissao(ctx, 'almox_patrimonio') ? { titulo: `${ROTULO_OCORRENCIA[String(depois.tipo)] ?? 'Problema'}: ${bem}`, texto: String(depois.usuario_nome ? `Estava com ${String(depois.usuario_nome)}.` : 'Estava no almoxarifado.'), rota, tipo: 'atencao' } : null;
+    if (depois.usuario_id === ctx.id && mudou(antes, depois, 'situacao') && depois.situacao === 'resolvida') return { titulo: 'Ocorrência resolvida', texto: bem, rota, tipo: 'bom' };
     return null;
   }
 

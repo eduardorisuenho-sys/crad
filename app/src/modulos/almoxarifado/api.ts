@@ -29,6 +29,8 @@ export interface RespostaIA {
   categoria?: string;
   unidade?: string;
   certeza?: string;
+  /** número lido na plaqueta (vazio: sem plaqueta) */
+  patrimonio?: string;
 }
 
 /** Foto em base64 (já reduzida) para a IA. O servidor tenta mais de um modelo; aqui desiste em 55 s. */

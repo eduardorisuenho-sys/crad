@@ -389,12 +389,12 @@ routerAdd("POST", "/api/crads/push/testar", (e) => {
 onRecordAfterCreateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, null, e.record);
-}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra", "almox_emprestimo", "almox_ocorrencia");
 
 onRecordAfterUpdateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, e.record.original(), e.record);
-}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra", "almox_emprestimo", "almox_ocorrencia");
 
 // Lote de sementes automático: cada coleta vira um lote (rastreável até a matriz), sem ninguém precisar formar.
 onRecordAfterCreateSuccess((e) => {
@@ -579,3 +579,66 @@ routerAdd("POST", "/api/crads/almox/pedido/{id}/entregar", (e) => {
   }
 }, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
 
+// Patrimônio: empréstimo com termo de comodato, devolução, prazo novo, liberação e mudanças do bem.
+routerAdd("GET", "/api/crads/almox/comodatarios", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxComodatarios($app, e.auth));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/emprestar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxEmprestar($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/emprestimo/{id}/devolver", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxDevolver($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/emprestimo/{id}/prorrogar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxProrrogar($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/ocorrencia/{id}/liberar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxLiberarOcorrencia($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/bem/{id}/mudar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxMudarBem($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
+
+routerAdd("POST", "/api/crads/almox/pedido/{id}/liberar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxLiberarPedido($app, e.auth, e.request.pathValue("id"), e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));

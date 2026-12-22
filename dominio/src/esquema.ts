@@ -5,6 +5,7 @@
  * coleções a partir daqui e o aparelho (Dexie) cria as tabelas locais a partir
  * daqui. Ver docs/02-modelo-de-dados.md.
  */
+import { ESTADOS_BEM, SITUACOES_BEM, TIPOS_EVENTO_BEM, TIPOS_OCORRENCIA } from './patrimonio';
 import { TERMO_COMPROMISSO_PADRAO } from './termo';
 
 /**
@@ -68,7 +69,7 @@ export interface Colecao {
   prefixoCodigo?: PrefixoCodigo;
 }
 
-export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO' | 'AL' | 'MA' | 'PA' | 'PC';
+export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO' | 'AL' | 'MA' | 'PA' | 'PC' | 'CO' | 'OC';
 
 /** Campos de controle presentes em todo registro sincronizado. */
 export const CAMPOS_CONTROLE = [
@@ -661,6 +662,10 @@ export const COLECOES: Colecao[] = [
       t('entregue_em'),
       t('recebedor'),
       t('cancelado_em'),
+      // saída liberada pelo administrador apesar da pendência de patrimônio (vale só para este pedido)
+      t('liberacao_motivo'),
+      t('liberado_por_nome'),
+      t('liberado_em'),
     ],
     indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
     leitura: VEEM_ALMOX,
@@ -709,6 +714,124 @@ export const COLECOES: Colecao[] = [
     porViveiro: false,
     campos: [r('item_id', 'almox_item', true), j('mudancas'), t('feito_por_nome')],
     indices: ['item_id'],
+    leitura: VEEM_ALMOX,
+    escrita: ['almoxarife'],
+  },
+  {
+    // Bem com plaqueta de patrimônio. Onde está, com quem e a situação só mudam no servidor.
+    nome: 'almox_bem',
+    natureza: 'cadastro',
+    porViveiro: false,
+    campos: [
+      // o número como está na plaqueta; a chave (sem zeros à esquerda) não se repete
+      t('patrimonio', true),
+      t('patrimonio_chave', true),
+      t('nome', true),
+      t('nome_busca'),
+      t('descricao'),
+      o('categoria', CATEGORIAS_ALMOX),
+      o('estado', ESTADOS_BEM),
+      o('situacao', SITUACOES_BEM, true),
+      t('local'),
+      r('responsavel_usuario_id', 'users'),
+      t('responsavel_nome'),
+      t('emprestimo_id'),
+      arq('foto'),
+      arq('miniatura'),
+      o('origem', ['foto', 'lista']),
+      t('cadastrado_por_nome'),
+      t('baixa_motivo'),
+      t('baixado_em'),
+    ],
+    indices: ['patrimonio_chave', 'nome_busca', 'situacao'],
+    leitura: ['gestor', 'almoxarife'],
+    escrita: ['almoxarife'],
+  },
+  {
+    // Linha do tempo do bem (só o servidor escreve; nunca muda).
+    nome: 'almox_bem_evento',
+    natureza: 'evento',
+    porViveiro: false,
+    campos: [r('bem_id', 'almox_bem', true), o('tipo', TIPOS_EVENTO_BEM, true), t('texto'), t('usuario_nome'), t('emprestimo_id'), t('ocorrencia_id'), t('codigo_ref'), t('feito_por_nome')],
+    indices: ['bem_id'],
+    leitura: ['gestor', 'almoxarife'],
+    escrita: [],
+  },
+  {
+    // Empréstimo (termo de comodato). Só o servidor grava.
+    nome: 'almox_emprestimo',
+    natureza: 'cadastro',
+    porViveiro: false,
+    prefixoCodigo: 'CO',
+    campoDono: 'comodatario_usuario_id',
+    campos: [
+      t('codigo'),
+      r('comodatario_usuario_id', 'users', true),
+      t('comodatario_nome'),
+      t('local_uso'),
+      t('finalidade'),
+      // [{ bem_id, patrimonio, nome, estado, foto, devolvido_em, estado_devolucao, observacao, foto_devolucao, recebido_por_nome }]
+      j('bens'),
+      t('entregue_em'),
+      t('devolver_ate'),
+      // [{ de, ate, motivo, por, em }]
+      j('prorrogacoes'),
+      o('situacao', ['ativo', 'encerrado'], true),
+      t('encerrado_em'),
+      r('almoxarife_usuario_id', 'users'),
+      t('almoxarife_nome'),
+      t('verificacao'),
+      // saída liberada pelo administrador apesar da pendência
+      t('liberacao_motivo'),
+      t('liberado_por_nome'),
+      // avisos do prazo já mandados (AAAA-MM-DD do prazo a que se referem)
+      t('lembrete_de'),
+      t('atraso_de'),
+    ],
+    indices: ['codigo', 'situacao', 'comodatario_usuario_id'],
+    leitura: VEEM_ALMOX,
+    escrita: [],
+  },
+  {
+    // CPF, contato e assinatura do termo: só o almoxarife, o administrador e a própria pessoa (LGPD).
+    nome: 'almox_comodatario',
+    natureza: 'cadastro',
+    porViveiro: false,
+    campoDono: 'usuario_id',
+    campos: [r('usuario_id', 'users', true), r('emprestimo_id', 'almox_emprestimo', true), t('nome'), t('cpf'), t('telefone'), t('email'), t('funcao'), t('lotacao'), j('assinatura')],
+    indices: ['emprestimo_id', 'usuario_id'],
+    leitura: ['almoxarife'],
+    escrita: [],
+  },
+  {
+    // Problema com um bem: quem está com ele avisa (também sem internet).
+    nome: 'almox_ocorrencia',
+    natureza: 'cadastro',
+    porViveiro: false,
+    prefixoCodigo: 'OC',
+    campoDono: 'usuario_id',
+    campos: [
+      t('codigo'),
+      r('bem_id', 'almox_bem', true),
+      t('patrimonio'),
+      t('bem_nome'),
+      t('emprestimo_id'),
+      // com quem o bem estava (vazio: no almoxarifado)
+      r('usuario_id', 'users'),
+      t('usuario_nome'),
+      o('tipo', TIPOS_OCORRENCIA, true),
+      t('relato', true),
+      t('local'),
+      t('registrado_por_nome'),
+      arq('foto'),
+      arq('miniatura'),
+      arq('boletim'),
+      o('situacao', ['aberta', 'resolvida'], true),
+      t('resolvido_em'),
+      t('resolvido_por_nome'),
+      t('resolucao'),
+    ],
+    indices: ['codigo', 'bem_id', 'emprestimo_id', 'situacao'],
     leitura: VEEM_ALMOX,
     escrita: ['almoxarife'],
   },

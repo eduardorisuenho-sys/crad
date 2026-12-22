@@ -3,6 +3,7 @@
  * Vira o número pequeno no canto do botão do módulo, na tela inicial.
  * Cada pedido conta uma vez só, mesmo se tiver mais de um motivo.
  */
+import { pendenciasDeBens } from './patrimonio';
 import { SITUACOES_APROVADAS } from './doacao';
 import { saldoSementes, situacaoValidade } from './sementes';
 import { atrasado, dataPrevistaPronta, saldoMudas } from './viveiro';
@@ -89,6 +90,16 @@ export function pendenciasAlmox(pedidos: Reg[], papel: { autoriza: boolean; almo
     if (papel.almoxarife && (p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial')) out.push(`almox_pedido:${String(p.id)}:entregar`);
   }
   return out;
+}
+
+/** Patrimônio: o almoxarife resolve ocorrências e cobra atrasos; quem está com o bem devolve o atrasado ou o quebrado. */
+export function pendenciasPatrimonio(emprestimos: Reg[], ocorrencias: Reg[], papel: { patrimonio: boolean; usuarioId: string }, hoje: string): string[] {
+  const out = new Set<string>();
+  if (papel.patrimonio) for (const o of ocorrencias) if (!o.excluido && o.situacao !== 'resolvida') out.add(`almox_ocorrencia:${String(o.id)}:aberta`);
+  for (const p of pendenciasDeBens(emprestimos as never, ocorrencias as never, hoje)) {
+    if (p.tipo === 'atrasado' ? papel.patrimonio || p.usuario_id === papel.usuarioId : p.tipo === 'quebrado' && p.usuario_id === papel.usuarioId) out.add(`almox_emprestimo:${p.emprestimo_id}:${p.tipo}`);
+  }
+  return [...out];
 }
 
 /**

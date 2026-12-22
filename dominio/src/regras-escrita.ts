@@ -3,6 +3,7 @@
  * (além das permissões por perfil). Algumas mudanças só o servidor faz:
  * aprovar pedido, criar reserva, expirar prazo.
  */
+import { chavePatrimonio } from './patrimonio';
 import { violacaoCompra } from './almox-compra';
 import { perfisPara, type ContextoUsuario } from './acesso';
 import type { Colecao } from './esquema';
@@ -96,7 +97,9 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
 /** Situações do pedido ao almoxarifado que só o servidor grava (análise e entrega, com internet). */
 export const SITUACOES_ALMOX_SO_SERVIDOR = ['aprovado', 'aprovado_parcial', 'recusado', 'entregue'];
 export const SITUACOES_ALMOX_CANCELAVEIS = ['enviado', 'aprovado', 'aprovado_parcial'];
-const CAMPOS_ANALISE_ALMOX = ['analisado_por', 'analisado_por_nome', 'analisado_em', 'entregue_por', 'entregue_por_nome', 'entregue_em', 'recebedor'];
+const CAMPOS_ANALISE_ALMOX = ['analisado_por', 'analisado_por_nome', 'analisado_em', 'entregue_por', 'entregue_por_nome', 'entregue_em', 'recebedor', 'liberacao_motivo', 'liberado_por_nome', 'liberado_em'];
+/** Onde o bem está, com quem e em que situação: só o servidor muda (empréstimo, devolução, ocorrência, baixa). */
+const CAMPOS_BEM_SO_SERVIDOR = ['patrimonio', 'patrimonio_chave', 'situacao', 'estado', 'local', 'responsavel_usuario_id', 'responsavel_nome', 'emprestimo_id', 'baixa_motivo', 'baixado_em'];
 
 function violacaoAlmox(col: Colecao, antes: Reg | null, depois: Reg, ctx: ContextoUsuario): string | null {
   if (col.nome === 'almox_mov') {
@@ -109,6 +112,22 @@ function violacaoAlmox(col: Colecao, antes: Reg | null, depois: Reg, ctx: Contex
   }
   if (col.nome === 'almox_item') {
     if (depois.minimo !== undefined && depois.minimo !== null && Number(depois.minimo) < 0) return 'O mínimo não pode ser negativo.';
+    return null;
+  }
+  if (['almox_emprestimo', 'almox_comodatario', 'almox_bem_evento'].includes(col.nome)) return 'O empréstimo é registrado com internet.';
+  if (col.nome === 'almox_bem') {
+    if (!antes) {
+      if (!depois.patrimonio_chave || chavePatrimonio(depois.patrimonio) !== depois.patrimonio_chave) return 'Escreva o número da plaqueta.';
+      if (depois.situacao !== 'disponivel' && depois.situacao !== 'manutencao') return 'O bem novo entra no almoxarifado ou em conserto.';
+      if (depois.responsavel_usuario_id || depois.emprestimo_id) return 'O empréstimo é registrado com internet.';
+      return null;
+    }
+    return CAMPOS_BEM_SO_SERVIDOR.some((c) => mudou(antes, depois, c)) ? 'Esta mudança do bem é registrada com internet.' : null;
+  }
+  if (col.nome === 'almox_ocorrencia') {
+    if (antes) return 'A ocorrência não muda: o almoxarifado resolve.';
+    if (depois.situacao !== 'aberta') return 'A ocorrência começa em aberto.';
+    if (!String(depois.relato ?? '').trim()) return 'Conte o que aconteceu.';
     return null;
   }
   if (col.nome === 'almox_compra') return violacaoCompra(antes as never, depois as never, ctx);

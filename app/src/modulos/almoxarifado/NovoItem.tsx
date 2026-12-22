@@ -29,6 +29,7 @@ export function NovoItem() {
   const [foto, setFoto] = useState<{ foto: Blob; miniatura: Blob } | null>(null);
   const [estado, setEstado] = useState<Estado>('sem_foto');
   const [aviso, setAviso] = useState('');
+  const [plaqueta, setPlaqueta] = useState('');
   const [v, setV] = useState({ nome: '', descricao: '', categoria: '', unidade: 'unidade', quantidade: '', minimo: '', local: '' });
   // o que a pessoa já mexeu (a IA não troca) e o que veio da IA (fica azul até a pessoa editar)
   const tocados = useRef(new Set<string>());
@@ -94,6 +95,7 @@ export function NovoItem() {
       return n;
     });
     setDaIa(preenchidos);
+    setPlaqueta(String(r.patrimonio ?? ''));
     setEstado('ia_ok');
     setAviso(r.certeza === 'baixa' ? 'A IA não tem certeza: confira com atenção.' : 'A IA preencheu os campos em azul. Confira e corrija se precisar.');
   }
@@ -170,6 +172,11 @@ export function NovoItem() {
           <p className={estado === 'manual' ? 'mensagem alerta' : 'mensagem'} data-testid="aviso-ia">
             {aviso}
           </p>
+        )}
+        {foto && plaqueta && papel.patrimonio && (
+          <button type="button" className="fazer-almox" onClick={() => navegar('/almoxarifado/bens/novo', { state: { foto: foto.foto } })}>
+            Tem plaqueta {plaqueta}: cadastrar como patrimônio <b aria-hidden="true">›</b>
+          </button>
         )}
         {foto && estado === 'manual' && online && (
           <button type="button" className="botao-secundario" onClick={() => void identificar(foto.foto)} data-testid="ia-de-novo">

@@ -49,6 +49,7 @@ export const FUNCIONALIDADES: Funcionalidade[] = [
   { chave: 'almox_comprar_aprovar', grupo: 'Almoxarifado', rotulo: 'Editar e aprovar pedidos de compra', padrao: [], soAdministrador: true },
   { chave: 'almox_cadastrar', grupo: 'Almoxarifado', rotulo: 'Cadastrar itens, entradas e saídas do almoxarifado', padrao: ['almoxarife'], escrita: ['almox_item', 'almox_mov', 'almox_edicao'] },
   { chave: 'almox_entregar', grupo: 'Almoxarifado', rotulo: 'Entregar o material dos pedidos aprovados', padrao: ['almoxarife'] },
+  { chave: 'almox_patrimonio', grupo: 'Almoxarifado', rotulo: 'Cadastrar patrimônio, emprestar e receber de volta', padrao: ['almoxarife'], escrita: ['almox_bem'] },
   { chave: 'almox_ver_tudo', grupo: 'Almoxarifado', rotulo: 'Ver todo o almoxarifado e os relatórios (só olhar)', padrao: ['gestor', 'almoxarife'] },
   { chave: 'almox_aprovar', grupo: 'Almoxarifado', rotulo: 'Autorizar pedidos de material (dado por pessoa, em Pessoas do almoxarifado)', padrao: [], soAdministrador: true },
   { chave: 'almox_acesso', grupo: 'Almoxarifado', rotulo: 'Dar acesso ao almoxarifado e ligar a IA', padrao: [], soAdministrador: true },

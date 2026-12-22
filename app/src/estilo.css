@@ -688,3 +688,23 @@ input.campo-quantidade, .campo-quantidade input { background: var(--verde-10) !i
 .ranking .trilho i { display: block; height: 100%; border-radius: 4px; background: var(--azul); }
 .titulo-ranking { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .titulo-ranking h2 { margin: 0; }
+
+/* patrimônio */
+.botoes-almox:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.botoes-almox:has(> :nth-child(4)) a { min-height: 76px; }
+.fazer-almox.atencao { border-color: var(--erro); background: var(--branco); color: var(--erro); }
+button.fazer-almox { width: 100%; text-align: left; font: inherit; font-weight: 700; }
+.bloqueio { border: 2px solid var(--erro); border-radius: 14px; background: var(--branco); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.bloqueio > b { color: var(--erro); display: flex; align-items: center; gap: 8px; }
+.bloqueio p { margin: 0; }
+.ficha-bem, .bem-escolhido { display: flex; gap: 12px; align-items: flex-start; }
+.ficha-bem > div, .bem-escolhido > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.ficha-bem h2, .ficha-bem p { margin: 0; overflow-wrap: anywhere; }
+.bem-escolhido + .bem-escolhido { border-top: 1px solid var(--borda); padding-top: 12px; }
+.bem-escolhido .miniatura { border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.acoes-bem { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.acoes-bem > * { width: 100%; margin: 0; text-align: center; justify-content: center; }
+.grade-opcoes > .chip { text-align: center; justify-content: center; min-height: 48px; }
+.numero-plaqueta { font-size: 1.5rem; font-weight: 800; letter-spacing: 0.06em; }
+.indicadores.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.indicadores.tres li { align-items: center; text-align: center; }
