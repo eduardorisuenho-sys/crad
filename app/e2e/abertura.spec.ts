@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ contextOptions: { reducedMotion: 'no-preference' } });
 
-test('abertura em tela cheia: toca uma vez, para na logomarca oficial e dá lugar ao app', async ({ page }) => {
+test('abertura em tela cheia: toca ao abrir e ao atualizar, para na logomarca oficial e dá lugar ao app', async ({ page }) => {
   await page.goto('/');
   const abertura = page.getByTestId('abertura');
   await expect(abertura).toBeVisible();
@@ -15,9 +15,10 @@ test('abertura em tela cheia: toca uma vez, para na logomarca oficial e dá luga
   await expect(abertura.locator('[data-n="verde"]')).toHaveAttribute('opacity', '1', { timeout: 15_000 });
   await expect(abertura).toHaveCount(0);
   await expect(page.getByLabel('E-mail')).toBeVisible();
-  // recarregar não repete
+  // atualizar a tela toca de novo
   await page.reload();
-  await expect(page.getByLabel('E-mail')).toBeVisible();
+  await expect(abertura).toBeVisible();
+  await abertura.click();
   await expect(abertura).toHaveCount(0);
 });
 
@@ -31,6 +32,13 @@ test('abertura: um toque pula; link direto e "reduzir movimento" não mostram', 
   await outra.goto('/catalogo');
   await expect(outra.getByRole('heading').first()).toBeVisible();
   await expect(outra.getByTestId('abertura')).toHaveCount(0);
+
+  // ir a outra tela e voltar ao início, sem recarregar, não repete
+  await page.getByRole('button', { name: /Baixar o app/ }).click();
+  await expect(page).toHaveURL(/\/instalar$/);
+  await page.goBack();
+  await expect(page.getByLabel('E-mail')).toBeVisible();
+  await expect(page.getByTestId('abertura')).toHaveCount(0);
 
   const calma = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage();
   await calma.goto('/');

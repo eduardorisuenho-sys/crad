@@ -531,6 +531,7 @@ label.opcao, label.botao-grande { cursor: pointer; }
 
 /* logomarca em vetor: espaço reservado (nada pula); na abertura, a gota começa a cair acima do quadro */
 .logo-crad { aspect-ratio: 480 / 592; }
+.abertura .logo-crad, .marca-inicio .logo-crad { --fundo: var(--branco); } /* o tronco tem a cor do fundo */
 .logo-crad svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* abertura em tela cheia, por cima do app que carrega; um toque pula */
