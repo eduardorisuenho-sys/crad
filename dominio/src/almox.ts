@@ -130,6 +130,8 @@ export interface ItemAlmox {
   repor: number;
   /** quanto comprar: o que saiu e não foi reposto, ou o que falta para o mínimo (o maior dos dois) */
   comprar: number;
+  /** decidiram não comprar mais: não entra na lista de compras */
+  naoComprar: boolean;
   ultimo?: { data: string; codigo: string; tipo: string; quantidade: number; por: string; destino: string };
   reg: Reg;
 }
@@ -163,7 +165,8 @@ export function itensComSaldo(itens: Reg[], movs: Reg[]): ItemAlmox[] {
         saldo,
         situacao,
         repor: repor.get(i.id) ?? 0,
-        comprar: Math.max(repor.get(i.id) ?? 0, minimo - saldo, 0),
+        comprar: i.nao_comprar ? 0 : Math.max(repor.get(i.id) ?? 0, minimo - saldo, 0),
+        naoComprar: !!i.nao_comprar,
         ultimo: u
           ? { data: String(u.criado_no_aparelho_em ?? u.created ?? ''), codigo: String(u.codigo ?? ''), tipo: String(u.tipo ?? ''), quantidade: efeitoMov(u), por: String(u.feito_por_nome ?? ''), destino: String(u.destino ?? '') }
           : undefined,
@@ -176,7 +179,7 @@ export function itensComSaldo(itens: Reg[], movs: Reg[]): ItemAlmox[] {
 /** O que precisa comprar: tudo o que saiu e não foi reposto, o que acabou e o que está abaixo do mínimo. */
 export function listaCompras(itens: ItemAlmox[]): ItemAlmox[] {
   const ordem = { acabou: 0, abaixo: 1, perto: 2, tem: 3 };
-  return itens.filter((i) => i.comprar > 0 || i.situacao === 'acabou').sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return itens.filter((i) => !i.naoComprar && (i.comprar > 0 || i.situacao === 'acabou')).sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 /** Busca sem acento e sem diferença de maiúsculas (nome, código, descrição, local). */

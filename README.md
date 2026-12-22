@@ -876,7 +876,7 @@ O **grupo gestor** vê tudo e não muda nada. O **administrador** vê e muda tud
 **Tela simples:** três botões (*Cadastrar*, *Entregar*, *Pedir*), o que falta fazer em destaque e as abas. O resto fica em *Mais opções*. Tocar numa saída mostra hora, quem recebeu, quem entregou, pedido e código.
 
 **Pedido ou saída?** São dois caminhos para o mesmo lugar, e nunca se registra os dois:
-- **Com pedido:** alguém pede → é autorizado → o almoxarife toca em **Entregue** (já vem escrito quem pediu como quem recebeu). O app tira do estoque sozinho e o item aparece em *Saiu*. A ficha do pedido mostra os três passos.
+- **Com pedido:** alguém pede → é autorizado → o almoxarife toca em **Entregue** (já vem escrito quem pediu como quem recebeu). O app tira do estoque sozinho e o item aparece em *Saiu*. A ficha do pedido mostra os três passos. **Quem pede não autoriza** o próprio pedido, nem sendo administrador: outra pessoa autoriza (em *Mais opções → Pessoas*, o administrador escolhe quem).
 - **Sem pedido:** o almoxarife usa **Entregar** (que mostra antes os pedidos prontos, para não registrar duas vezes) ou o botão *Saída* na ficha do item. Se ainda não sabe quem recebeu, a remessa fica em *Saiu → Quem recebeu?*, até escrever o nome e tocar em **Entregue** (só completa o que está em branco; fica na auditoria).
 
 **Entregar sem pedido, pela foto:** o almoxarife junta o que vai sair e tira uma foto de tudo. A IA reconhece os itens **já cadastrados** e conta cada um; o app monta a lista (quantidades em azul) e mostra à parte o que está na foto sem cadastro. O almoxarife confere, corrige, põe outros itens se faltar, diz o destino e toca em **Entregar**: só então sai do estoque (uma saída por item, com código, data, hora e quem aprovou). A IA erra ao contar muitos objetos iguais (ex.: 200 tubetes), por isso a conferência é obrigatória. Sem IA ou sem internet, escolhe os itens na lista.
@@ -1211,3 +1211,5 @@ Em *Almoxarifado → Novos → Pedir compra* (ou *Não achou? Peça a compra*, d
 Aprovado, entra em *Comprar* e no relatório *Lista de compras*, com o link. O botão **Comprei** abre o cadastro do item já preenchido; ao salvar, o item entra no estoque e quem pediu é avisado. A quantidade pedida no início fica guardada ao lado da aprovada. Coleção `almox_compra`, códigos `PC-2026-0001`.
 
 Testes de ponta a ponta em partes ao mesmo tempo: `CRADS_PORTA_E2E=4181 npx playwright test --shard=1/3 --output=/tmp/e2e-1` (uma porta e uma pasta para cada parte).
+
+**Não comprar mais:** na ficha do item, o almoxarife ou o administrador tira da lista de compras um item que não vai mais ser comprado (*Voltar a comprar* desfaz). O estoque não muda e a troca fica no histórico do item.

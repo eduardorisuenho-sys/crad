@@ -36,6 +36,7 @@ export function DetalhePedidoAlmox() {
   const recebedor = quemRecebeu ?? String(p.solicitante_nome ?? '');
   const aEntregar = sit === 'aprovado' || sit === 'aprovado_parcial';
   const meu = p.solicitante_usuario_id === papel.id;
+  const autoriza = papel.autoriza && !meu; // quem pede não autoriza
   const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : mostrarNumero(padrao));
 
   async function acao(caminho: string, corpo: unknown, ok: string) {
@@ -116,7 +117,7 @@ export function DetalhePedidoAlmox() {
               <th>Pedido</th>
               <th>Aprovado</th>
               <th>Entregue</th>
-              {(sit === 'enviado' && papel.autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <th>{sit === 'enviado' ? 'Aprovar' : 'Entregar'}</th> : null}
+              {(sit === 'enviado' && autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <th>{sit === 'enviado' ? 'Aprovar' : 'Entregar'}</th> : null}
             </tr>
           </thead>
           <tbody>
@@ -129,7 +130,7 @@ export function DetalhePedidoAlmox() {
                 <td>{quantidadeAlmox(i.pedida, i.unidade)}</td>
                 <td>{i.aprovada === undefined ? '—' : quantidadeAlmox(i.aprovada, i.unidade)}</td>
                 <td>{i.entregue === undefined ? '—' : quantidadeAlmox(i.entregue, i.unidade)}</td>
-                {sit === 'enviado' && papel.autoriza && (
+                {sit === 'enviado' && autoriza && (
                   <td>
                     <input {...CAMPO_DECIMAL} className="qtd-tabela" aria-label={`Aprovar ${i.nome}`} value={valor(i.item_id, Math.min(i.pedida, Math.max(0, saldoDe(i.item_id))))} onChange={(e) => setQtd({ ...qtd, [i.item_id]: e.target.value })} />
                   </td>
@@ -148,14 +149,14 @@ export function DetalhePedidoAlmox() {
               <td>{itens.reduce((s, i) => s + i.pedida, 0).toLocaleString('pt-BR')}</td>
               <td>{sit === 'enviado' ? '—' : itens.reduce((s, i) => s + (i.aprovada ?? 0), 0).toLocaleString('pt-BR')}</td>
               <td>{itens.reduce((s, i) => s + (i.entregue ?? 0), 0).toLocaleString('pt-BR')}</td>
-              {(sit === 'enviado' && papel.autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <td /> : null}
+              {(sit === 'enviado' && autoriza) || ((sit === 'aprovado' || sit === 'aprovado_parcial') && papel.entrega) ? <td /> : null}
             </tr>
           </tfoot>
         </table>
         </div>
       </section>
 
-      {sit === 'enviado' && papel.autoriza && (
+      {sit === 'enviado' && autoriza && (
         <section className="cartao formulario" data-testid="analisar-pedido-almox">
           <h2>Aprovar o pedido</h2>
           <p className="dica explica">A quantidade já vem limitada ao que o almoxarifado tem. Aprovar em parte ou recusar pede o motivo.</p>
@@ -188,6 +189,7 @@ export function DetalhePedidoAlmox() {
         </section>
       )}
 
+      {sit === 'enviado' && meu && papel.autoriza && <p className="mensagem alerta" data-testid="outro-autoriza">Quem pede não autoriza. Outra pessoa precisa autorizar.</p>}
       {meu && SITUACOES_ALMOX_CANCELAVEIS.includes(sit) && (
         <button className="botao-secundario" onClick={() => void cancelar()}>
           Cancelar o pedido

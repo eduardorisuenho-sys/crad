@@ -117,6 +117,8 @@ export function Almoxarifado() {
   const ordemPedido = (p: Registro) => (['enviado', 'aprovado', 'aprovado_parcial'].includes(String(p.situacao)) ? 0 : 1);
   const pedidos = [...meus].sort((a, b) => ordemPedido(a) - ordemPedido(b) || String(b.enviado_em ?? b.criado_no_aparelho_em ?? '').localeCompare(String(a.enviado_em ?? a.criado_no_aparelho_em ?? '')));
   const esperando = dados.pedidos.filter((p) => p.situacao === 'enviado').length;
+  // quem pede não autoriza o próprio pedido
+  const paraAutorizar = dados.pedidos.filter((p) => p.situacao === 'enviado' && p.solicitante_usuario_id !== papel.id).length;
   const aEntregar = dados.pedidos.filter((p) => p.situacao === 'aprovado' || p.situacao === 'aprovado_parcial').length;
   // quem só pede vê o necessário: os itens (para escolher) e os próprios pedidos
   const abas: [Aba, string, number][] = papel.veTudo
@@ -153,9 +155,9 @@ export function Almoxarifado() {
         )}
       </div>
 
-      {papel.autoriza && esperando > 0 && (
+      {papel.autoriza && paraAutorizar > 0 && (
         <Link className="fazer-almox" to="/almoxarifado?aba=pedidos" data-testid="almox-esperando">
-          {contar(esperando, 'pedido', 'pedidos')} para autorizar <b aria-hidden="true">›</b>
+          {contar(paraAutorizar, 'pedido', 'pedidos')} para autorizar <b aria-hidden="true">›</b>
         </Link>
       )}
       {papel.entrega && aEntregar > 0 && (

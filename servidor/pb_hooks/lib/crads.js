@@ -653,6 +653,8 @@ var COLECOES = [
       // como os dados foram preenchidos: pela IA (e conferidos), à mão ou pela lista
       o("preenchido_por", ["ia", "manual", "lista"]),
       t("cadastrado_por_nome"),
+      // não vai mais ser comprado: fica fora da lista de compras (o estoque continua)
+      b("nao_comprar"),
       b("ativo")
     ],
     indices: ["codigo", "nome_busca", "categoria"],
@@ -5122,6 +5124,7 @@ function almoxAnalisar(app, auth, id, corpo) {
     var _a, _b, _c, _d;
     const p = lerPedidoAlmox(tx, id);
     if (p.situacao !== "enviado") throw new Error("Este pedido n\xE3o est\xE1 esperando aprova\xE7\xE3o.");
+    if (p.solicitante_usuario_id === ctx.id) throw new Error("Quem pede n\xE3o autoriza. Outra pessoa precisa autorizar este pedido.");
     const itens = itensDoPedido(p);
     const aprovar = (_a = corpo.aprovar) != null ? _a : {};
     for (const i of itens) {

@@ -129,6 +129,21 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   const compra = g.getByTestId('lista-comprar').getByRole('listitem').filter({ hasText: nome });
   await expect(compra).toContainText('7 pares');
   await cabeNoCelular(g);
+  // "não comprar mais" tira da lista; dá para voltar, e fica no histórico
+  await compra.getByTestId('item-almox').click();
+  g.once('dialog', (d) => void d.accept());
+  await g.getByRole('button', { name: 'Não comprar mais' }).click();
+  await expect(g.getByTestId('nao-comprar')).toBeVisible();
+  await expect(g.getByTestId('comprar-item')).toHaveCount(0);
+  await expect(g.getByTestId('linha-tempo-item')).toContainText('Não comprar mais');
+  await cabeNoCelular(g);
+  await g.goto('/almoxarifado?aba=comprar');
+  await expect(g.getByRole('tab', { name: /Comprar/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(compra).toHaveCount(0);
+  await g.goBack();
+  await g.getByRole('button', { name: 'Voltar a comprar' }).click();
+  await expect(g.getByTestId('comprar-item')).toBeVisible();
+  await g.goto('/almoxarifado?aba=comprar');
   await compra.getByRole('link', { name: /^Comprei/ }).click();
   await expect(g.getByTestId('form-entrada').getByLabel('Quantidade')).toHaveValue('7');
   await g.getByRole('button', { name: 'Registrar' }).click();
@@ -302,6 +317,9 @@ test('almoxarifado: quem o administrador escolhe também autoriza pedidos', asyn
   await g.getByLabel(/Para onde/).fill('Viveiro Teste');
   await g.getByRole('button', { name: 'Enviar pedido' }).click();
   await expect(g.getByTestId('situacao-pedido-almox')).toHaveText('Esperando aprovação');
+  // quem pede não autoriza, nem o administrador
+  await expect(g.getByTestId('outro-autoriza')).toBeVisible();
+  await expect(g.getByRole('button', { name: /^Aprovar/ })).toHaveCount(0);
   const rota = new URL(g.url()).pathname;
   await expect.poll(async () => (await lerDoServidor('almox_pedido')).filter((p) => JSON.stringify(p.itens).includes(nome)).length, { timeout: 20_000 }).toBe(1);
 

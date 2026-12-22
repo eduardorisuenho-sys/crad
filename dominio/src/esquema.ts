@@ -600,6 +600,8 @@ export const COLECOES: Colecao[] = [
       // como os dados foram preenchidos: pela IA (e conferidos), à mão ou pela lista
       o('preenchido_por', ['ia', 'manual', 'lista']),
       t('cadastrado_por_nome'),
+      // não vai mais ser comprado: fica fora da lista de compras (o estoque continua)
+      b('nao_comprar'),
       b('ativo'),
     ],
     indices: ['codigo', 'nome_busca', 'categoria'],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { podeEscrever, podeLer, type ContextoUsuario } from '../src/acesso';
-import { relatorioAlmox } from '../src/almox';
+import { itensComSaldo, listaCompras, relatorioAlmox } from '../src/almox';
 import { lerLinkColado, linkSeguro, nomeDoLink } from '../src/almox-compra';
 import { painelAlmox } from '../src/almox-gestao';
 import { colecao } from '../src/esquema';
@@ -90,6 +90,14 @@ describe('pedido de compra: quem pode o quê', () => {
   });
 });
 
+it('"não comprar mais" tira o item da lista de compras, sem mexer no estoque', () => {
+  const movs = [{ id: 'm1', item_id: 'i1', tipo: 'entrada', quantidade: 5 }, { id: 'm2', item_id: 'i1', tipo: 'saida', quantidade: 5, destino: 'x' }];
+  const lista = (nao: boolean) => itensComSaldo([{ id: 'i1', nome: 'Isqueiro', minimo: 2, nao_comprar: nao }], movs);
+  expect(listaCompras(lista(false))).toHaveLength(1);
+  expect(listaCompras(lista(true))).toHaveLength(0);
+  expect(lista(true)[0]).toMatchObject({ saldo: 0, comprar: 0, situacao: 'acabou' });
+});
+
 describe('pedido de compra: avisos e lista de compras', () => {
   it('avisa o administrador do pedido e quem pediu da resposta', () => {
     const p = pedido(coletor.id);
@@ -99,6 +107,9 @@ describe('pedido de compra: avisos e lista de compras', () => {
     expect(notificacaoPara('almox_compra', { ...p, situacao: 'aprovado' }, { ...p, situacao: 'comprado' }, coletor)?.titulo).toBe('O item chegou');
     expect(pendenciasAlmox([], { autoriza: true, almoxarife: true, admin: true }, [p])).toEqual(['almox_compra:c1:analisar']);
     expect(pendenciasAlmox([], { autoriza: true, almoxarife: true }, [p])).toEqual([]);
+    const material = [{ id: 'p1', situacao: 'enviado', solicitante_usuario_id: 'u1' }];
+    expect(pendenciasAlmox(material, { autoriza: true, almoxarife: false, usuarioId: 'u1' })).toEqual([]);
+    expect(pendenciasAlmox(material, { autoriza: true, almoxarife: false, usuarioId: 'u2' })).toEqual(['almox_pedido:p1:analisar']);
   });
   it('só o aprovado entra na lista de compras e no painel, com o link', () => {
     const base = { itens: [], movs: [], pedidos: [], hoje: '2026-12-22' };

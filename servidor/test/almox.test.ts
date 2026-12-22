@@ -214,6 +214,13 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     expect(String(p1.codigo)).toMatch(/^PA-\d{4}-0001$/);
     // o almoxarife não aprova; o administrador aprova em parte (com o motivo)
     expect((await chamar(s, almox.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 8 } })).status).toBe(400);
+    // quem pede não autoriza: nem com o acesso de autorizar, nem sendo administrador
+    await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'pede@almox.local', autoriza: true });
+    expect((await chamar(s, pede.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 8 } })).dados.message).toMatch(/Quem pede não autoriza/);
+    await chamar(s, admin.token, 'POST', '/api/crads/almox/pessoas', { email: 'pede@almox.local', autoriza: false });
+    const doAdmin = gerarId();
+    expect((await enviar(admin.token, [op({ colecao: 'almox_pedido', registro_id: doAdmin, tipo: 'criar', dados: { codigo: 'PA-P-ADMI-1', solicitante_usuario_id: admin.id, solicitante_nome: 'Admin', destino: 'CRAD Palmas', situacao: 'enviado', itens: [{ item_id: item, nome: 'Luva de raspa', unidade: 'par', pedida: 1 }] } })])).dados.resultados[0].status).toBe('aplicada');
+    expect((await chamar(s, admin.token, 'POST', `/api/crads/almox/pedido/${doAdmin}/analisar`, { aprovar: { [item]: 1 } })).dados.message).toMatch(/Quem pede não autoriza/);
     expect((await chamar(s, admin.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 6 } })).dados.message).toMatch(/em parte/);
     const ap = await chamar(s, admin.token, 'POST', `/api/crads/almox/pedido/${pedido}/analisar`, { aprovar: { [item]: 6 }, motivo: 'Estoque curto' });
     expect(ap.dados.situacao).toBe('aprovado_parcial');

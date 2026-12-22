@@ -3278,6 +3278,8 @@ export function almoxAnalisar(app: App, auth: RecordPB, id: string, corpo: { apr
   app.runInTransaction((tx: App) => {
     const p = lerPedidoAlmox(tx, id);
     if (p.situacao !== 'enviado') throw new Error('Este pedido não está esperando aprovação.');
+    // vale para todos, inclusive o administrador
+    if (p.solicitante_usuario_id === ctx.id) throw new Error('Quem pede não autoriza. Outra pessoa precisa autorizar este pedido.');
     const itens = itensDoPedido(p);
     const aprovar = corpo.aprovar ?? {};
     for (const i of itens) {

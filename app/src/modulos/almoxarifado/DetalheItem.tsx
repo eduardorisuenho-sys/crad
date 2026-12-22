@@ -19,7 +19,7 @@ import { CLASSE_SITUACAO, dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 import { FotoItem } from './FotoItem';
 
 type Acao = '' | 'entrada' | 'saida' | 'acerto' | 'editar';
-const ROTULO_CAMPO: Record<string, string> = { nome: 'Nome', descricao: 'Descrição', categoria: 'Categoria', unidade: 'Unidade', minimo: 'Mínimo', local: 'Local', foto: 'Foto' };
+const ROTULO_CAMPO: Record<string, string> = { nome: 'Nome', descricao: 'Descrição', categoria: 'Categoria', unidade: 'Unidade', minimo: 'Mínimo', local: 'Local', foto: 'Foto', nao_comprar: 'Não comprar mais' };
 
 export function DetalheItem() {
   const { id = '' } = useParams();
@@ -111,6 +111,18 @@ export function DetalheItem() {
     }
   }
 
+  async function mudarCompra(nao: boolean) {
+    if (nao && !confirm(`Tirar ${item!.nome} da lista de compras?`)) return;
+    setErro('');
+    try {
+      await repo.salvar('almox_item', { nao_comprar: nao }, id);
+      await repo.salvar('almox_edicao', { item_id: id, mudancas: { nao_comprar: [nao ? 'não' : 'sim', nao ? 'sim' : 'não'] }, feito_por_nome: papel.nome });
+      setMsg(nao ? 'Saiu da lista de compras.' : 'Voltou para as compras.');
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível salvar.');
+    }
+  }
+
   async function trocarFoto(arquivo: File) {
     const c = await comprimirFoto(arquivo, 1024, 0.7);
     await db._miniaturas.put({ id, blob: c.miniatura });
@@ -141,6 +153,7 @@ export function DetalheItem() {
             <b>{quantidadeAlmox(Math.max(0, item.saldo), item.unidade)}</b>
             {item.minimo > 0 && <small> mínimo {quantidadeAlmox(item.minimo, item.unidade)}</small>}
           </p>
+          {papel.veTudo && item.naoComprar && <p className="dica" data-testid="nao-comprar">Não comprar mais</p>}
           {papel.veTudo && item.comprar > 0 && <p className="dica" data-testid="comprar-item">Na lista de compras: {quantidadeAlmox(item.comprar, item.unidade)}</p>}
           <span className={`selo selo-almox ${CLASSE_SITUACAO[item.situacao]}`}>{ROTULO_SITUACAO_ITEM[item.situacao]}</span>
         </div>
@@ -163,6 +176,12 @@ export function DetalheItem() {
             <Icone nome="lapis" /> Editar
           </button>
         </div>
+      )}
+
+      {papel.almoxarife && (
+        <button type="button" className="botao-secundario" onClick={() => void mudarCompra(!item.naoComprar)}>
+          {item.naoComprar ? 'Voltar a comprar' : 'Não comprar mais'}
+        </button>
       )}
 
       {(acao === 'entrada' || acao === 'saida' || acao === 'acerto') && (
