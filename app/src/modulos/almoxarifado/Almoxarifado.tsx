@@ -280,6 +280,11 @@ export function Almoxarifado() {
       )}
 
       {papel.veTudo && (
+        <Link className="botao-secundario" to="/almoxarifado/relatorios">
+          <Icone nome="relatorio" /> Relatórios
+        </Link>
+      )}
+      {(papel.almoxarife || papel.admin) && (
         <details className="mais-almox">
           <summary>Mais opções</summary>
           {papel.almoxarife && (
@@ -287,9 +292,6 @@ export function Almoxarifado() {
               <Icone nome="catalogo" /> Cadastrar por lista ou planilha
             </Link>
           )}
-          <Link className="botao-secundario" to="/almoxarifado/relatorios">
-            <Icone nome="relatorio" /> Relatórios
-          </Link>
           {papel.admin && (
             <>
               <Link className="botao-secundario" to="/almoxarifado/pessoas">

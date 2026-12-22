@@ -7,6 +7,7 @@ import { CORES, novoRelatorio } from '../../plataforma/pdfRelatorio';
 import { BarrasMulti } from '../relatorios/Graficos';
 import { baixar } from '../relatorios/dados';
 import { useAlmox, usePapelAlmox } from './dados';
+import { PainelGestao } from './PainelGestao';
 
 const ORGAO = 'Secretaria do Meio Ambiente e Recursos Hídricos do Tocantins';
 const CORES_SERIES = [CORES.azul, CORES.verde, CORES.azulEscuro, CORES.formacao];
@@ -34,7 +35,7 @@ function recorteDe(r: RelatorioAlmox, f: FiltrosAlmox) {
   return partes.join(' · ') || 'Todos os itens';
 }
 
-async function pdfAlmox(r: RelatorioAlmox, recorte: string): Promise<Blob> {
+export async function pdfAlmox(r: RelatorioAlmox, recorte: string): Promise<Blob> {
   const doc = await novoRelatorio({ titulo: `Almoxarifado · ${r.titulo}`, subtitulo: `${recorte} · gerado em ${new Date().toLocaleDateString('pt-BR')}`, orgao: ORGAO, paisagem: true });
   doc.secao('Números', r.descricao);
   doc.numeros(r.cartoes);
@@ -51,7 +52,7 @@ async function pdfAlmox(r: RelatorioAlmox, recorte: string): Promise<Blob> {
   return doc.fim();
 }
 
-function planilhaAlmox(r: RelatorioAlmox, recorte: string): Blob {
+export function planilhaAlmox(r: RelatorioAlmox, recorte: string): Blob {
   const abas = [
     { nome: 'Resumo', linhas: [[`Almoxarifado · ${r.titulo}`], ['Filtros', recorte], ['Gerado em', new Date().toLocaleDateString('pt-BR')], [], ...r.cartoes.map((c) => [c.rotulo, c.valor, c.detalhe]), [], ...r.resumo.map((f) => [f])] },
     ...r.tabelas.map((t) => ({ nome: t.titulo.slice(0, 31), linhas: [t.colunas.map((c) => c.titulo), ...t.linhas, t.total] })),
@@ -61,8 +62,21 @@ function planilhaAlmox(r: RelatorioAlmox, recorte: string): Blob {
 
 export function RelatoriosAlmox() {
   const papel = usePapelAlmox();
+  const [tabelas, setTabelas] = useState(false);
   if (!papel.veTudo) return <Tela titulo="Relatórios do almoxarifado"><p className="mensagem alerta">Os relatórios são do almoxarife, do grupo gestor e do administrador.</p></Tela>;
-  return <ConteudoRelatoriosAlmox />;
+  return (
+    <Tela titulo="Relatórios">
+      <div className="abas-almox" role="tablist" aria-label="Relatórios">
+        <button type="button" role="tab" aria-selected={!tabelas} onClick={() => setTabelas(false)}>
+          Painel
+        </button>
+        <button type="button" role="tab" aria-selected={tabelas} onClick={() => setTabelas(true)}>
+          Tabelas
+        </button>
+      </div>
+      {tabelas ? <ConteudoRelatoriosAlmox /> : <PainelGestao />}
+    </Tela>
+  );
 }
 
 function ConteudoRelatoriosAlmox() {
@@ -83,7 +97,7 @@ function ConteudoRelatoriosAlmox() {
   );
   const destinos = useMemo(() => [...new Set((dados?.movs ?? []).map((m) => String(m.destino ?? '')).filter(Boolean))].sort(), [dados]);
 
-  if (!dados || !r) return <Tela titulo="Relatórios do almoxarifado"><p className="vazio">Carregando…</p></Tela>;
+  if (!dados || !r) return <p className="vazio">Carregando…</p>;
   const recorte = recorteDe(r, filtros);
 
   async function exportar(tipo: 'pdf' | 'xlsx') {
@@ -98,7 +112,7 @@ function ConteudoRelatoriosAlmox() {
   }
 
   return (
-    <Tela titulo="Relatórios do almoxarifado">
+    <>
       <div className="chips" role="tablist" aria-label="Relatório">
         {RELATORIOS_ALMOX.map((x) => (
           <button key={x.chave} role="tab" aria-selected={chave === x.chave} className={`chip${chave === x.chave ? ' ativo' : ''}`} onClick={() => setChave(x.chave)}>
@@ -169,7 +183,7 @@ function ConteudoRelatoriosAlmox() {
         <p className="dica" data-testid="recorte-almox">{recorte}</p>
       </section>
 
-      <p className="dica">{r.descricao}</p>
+      <p className="dica explica">{r.descricao}</p>
       <ul className="indicadores" data-testid="cartoes-almox">
         {r.cartoes.map((c) => (
           <li key={c.rotulo} className={c.destaque ? 'destaque' : ''}>
@@ -245,6 +259,6 @@ function ConteudoRelatoriosAlmox() {
           <Icone nome="baixar" /> {gerando === 'xlsx' ? 'Gerando…' : 'Baixar planilha'}
         </button>
       </div>
-    </Tela>
+    </>
   );
 }

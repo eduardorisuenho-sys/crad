@@ -135,6 +135,21 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
 
   // ---- relatório: estoque atual com total e resumo rápido
   await g.goto('/almoxarifado/relatorios');
+  // painel: tocar num item filtra tudo; tocar de novo volta
+  const sai = g.getByTestId('mais-saem').getByRole('button', { name: new RegExp(nome) });
+  await expect(sai).toContainText('7 pares');
+  await sai.click();
+  await expect(sai).toHaveAttribute('aria-pressed', 'true');
+  await expect(g.getByTestId('filtros-painel')).toContainText(nome);
+  await expect(g.getByTestId('num-saidas')).toHaveText('2');
+  await expect(g.getByTestId('para-onde').getByRole('button')).toHaveCount(1);
+  await cabeNoCelular(g);
+  const baixado = g.waitForEvent('download');
+  await g.getByRole('button', { name: 'PDF' }).click();
+  expect((await baixado).suggestedFilename()).toMatch(/^almoxarifado-gestao-.*\.pdf$/);
+  await sai.click();
+  await expect(g.getByTestId('filtros-painel')).toHaveCount(0);
+  await g.getByRole('tab', { name: 'Tabelas' }).click();
   await expect(g.getByTestId('tabela-almox').first()).toContainText(nome);
   await expect(g.getByTestId('tabela-almox').first().locator('tfoot')).toContainText('Total');
   await expect(g.getByTestId('resumo-almox')).toBeVisible();

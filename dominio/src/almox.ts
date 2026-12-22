@@ -267,7 +267,7 @@ export interface CartaoRel {
   destaque?: boolean;
 }
 export interface RelatorioAlmox {
-  chave: 'estoque' | 'compras' | 'saidas' | 'entradas' | 'pedidos' | 'consumo';
+  chave: 'gestao' | 'estoque' | 'compras' | 'saidas' | 'entradas' | 'pedidos' | 'consumo';
   titulo: string;
   descricao: string;
   /** usa o período escolhido? (estoque e compras são a situação de hoje) */

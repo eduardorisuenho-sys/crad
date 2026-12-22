@@ -668,3 +668,21 @@ input.campo-quantidade, .campo-quantidade input { background: var(--verde-10) !i
 .foto-escolhida-texto .foto-par { display: flex; flex-direction: column; gap: 6px; }
 .erro-texto { color: var(--erro); }
 .item-almox.fora { opacity: 0.55; }
+
+/* painel de gestão do almoxarifado: tocar filtra o resto */
+.colunas .tocavel { cursor: pointer; }
+.colunas .apagado { opacity: 0.35; }
+.colunas .tocavel:focus-visible { outline: 3px solid var(--azul); }
+.numeros-painel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.numeros-painel > * { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 14px; background: var(--branco); color: var(--azul-escuro); text-decoration: none; }
+.numeros-painel strong { font-size: 1.7rem; line-height: 1.1; }
+.numeros-painel small { color: var(--suave); font-weight: 600; }
+.ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ranking button, .ranking a { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; width: 100%; min-height: 48px; padding: 8px; border: 2px solid transparent; border-radius: 10px; background: none; color: var(--azul-escuro); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.ranking button[aria-pressed='true'] { border-color: var(--azul); background: var(--azul-10); }
+.ranking.com-escolha button[aria-pressed='false'] { opacity: 0.5; }
+.ranking .nome { font-weight: 700; overflow-wrap: anywhere; }
+.ranking .trilho { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--azul-10); overflow: hidden; }
+.ranking .trilho i { display: block; height: 100%; border-radius: 4px; background: var(--azul); }
+.titulo-ranking { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.titulo-ranking h2 { margin: 0; }

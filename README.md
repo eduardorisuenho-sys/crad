@@ -1188,3 +1188,11 @@ No app, entre como gestor e vá em **Espécies → Importar**.
 ### Textos de explicação e avisos de código
 
 As explicações ficam escondidas. O botão **?** no alto aparece só nas telas que têm alguma e mostra ou esconde todas (no código: `className="dica explica"`; avisos de erro, de privacidade e do que falta fazer nunca levam `explica`). O aviso de que um código provisório mudou só aparece para árvores e lotes, que têm etiqueta; em pedidos e no almoxarifado a troca é silenciosa e o código continua no histórico.
+
+### Painel de gestão do almoxarifado
+
+Em *Almoxarifado → Relatórios*, a aba **Painel** mostra o que mais sai (por vezes ou quantidade), o que **não sai** (tem estoque e não saiu no período, e há quantos dias), o que vai acabar, para onde vai, o movimento por mês e as categorias. Tocar num item, destino, categoria ou mês filtra o resto; tocar de novo desfaz. PDF e planilha saem com os mesmos filtros. A aba **Tabelas** guarda os relatórios detalhados.
+
+- Lançamento desfeito não conta.
+- *Vão acabar*: estoque dividido pelo ritmo das saídas dos últimos 90 dias; só aparece com pelo menos 14 dias de histórico e duas saídas, e quando a previsão é de até 60 dias.
+- A comparação com o período anterior só aparece se o almoxarifado já era usado naquele tempo todo.

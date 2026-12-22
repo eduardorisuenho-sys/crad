@@ -1,5 +1,5 @@
 /** Barras e mapa simples (SVG), com as cores da logo e números escritos ao lado. */
-import { useMemo } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 import { mostrarNumero } from '../../plataforma/numero';
 
 /** Barras horizontais de uma série só: o título diz o que é; cada barra tem o número escrito. */
@@ -31,7 +31,7 @@ export function Barras({ titulo, itens, unidade = '' }: { titulo: string; itens:
  * Colunas por período (ex.: mês), com duas séries lado a lado (ex.: pedidas e
  * entregues). Cada coluna tem o número escrito; a legenda diz as cores.
  */
-export function Colunas({ titulo, itens, series }: { titulo: string; itens: { rotulo: string; valores: number[] }[]; series: string[] }) {
+export function Colunas({ titulo, itens, series, aoTocar, ativo }: { titulo: string; itens: { rotulo: string; valores: number[] }[]; series: string[]; /** tocar numa coluna (índice) filtra a tela */ aoTocar?: (i: number) => void; ativo?: number }) {
   const max = Math.max(1, ...itens.flatMap((i) => i.valores));
   const larg = Math.max(320, itens.length * (series.length * 26 + 18));
   const alt = 190;
@@ -52,12 +52,28 @@ export function Colunas({ titulo, itens, series }: { titulo: string; itens: { ro
         <p className="dica">Sem dados no período.</p>
       ) : (
         <div className="rolagem">
-          <svg viewBox={`0 0 ${larg} ${alt}`} width={larg} height={alt} role="img" aria-label={titulo}>
+          <svg viewBox={`0 0 ${larg} ${alt}`} width={larg} height={alt} role={aoTocar ? 'group' : 'img'} aria-label={titulo}>
             <line x1={0} x2={larg} y1={base} y2={base} className="eixo" />
             {itens.map((it, i) => {
               const x0 = i * passo + (passo - lc * series.length - 2 * (series.length - 1)) / 2;
               return (
-                <g key={it.rotulo}>
+                <g
+                  key={it.rotulo}
+                  className={aoTocar ? `tocavel${ativo !== undefined && ativo !== i ? ' apagado' : ''}` : undefined}
+                  {...(aoTocar && {
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-label': it.rotulo,
+                    'aria-pressed': ativo === i,
+                    onClick: () => aoTocar(i),
+                    onKeyDown: (e: KeyboardEvent) => {
+                      if (e.key !== 'Enter' && e.key !== ' ') return;
+                      e.preventDefault();
+                      aoTocar(i);
+                    },
+                  })}
+                >
+                  {aoTocar && <rect x={i * passo} y={0} width={passo} height={alt} fill="transparent" />}
                   <title>{`${it.rotulo}: ${series.map((n, k) => `${n} ${mostrarNumero(it.valores[k] ?? 0)}`).join(' · ')}`}</title>
                   {it.valores.map((v, k) => {
                     const h = (v / max) * (base - 22);
