@@ -80,7 +80,8 @@ export class BancoCrads extends Dexie {
     }
     // Ao mudar o esquema, aumente a versão (o Dexie migra os índices sozinho).
     // 5: manual (Manual do viveirista)
-    this.version(5).stores(lojas);
+    // 6: almoxarifado e pedidos de compra
+    this.version(6).stores(lojas);
   }
 
   colecao(nome: string): Table<Registro, string> {

@@ -64,6 +64,7 @@ import { DetalheItem } from './modulos/almoxarifado/DetalheItem';
 import { NovoPedidoAlmox } from './modulos/almoxarifado/NovoPedidoAlmox';
 import { DetalhePedidoAlmox } from './modulos/almoxarifado/DetalhePedidoAlmox';
 import { PorLista } from './modulos/almoxarifado/PorLista';
+import { DetalheCompra, NovaCompra } from './modulos/almoxarifado/Compras';
 import { PessoasAlmox } from './modulos/almoxarifado/PessoasAlmox';
 import { ConfigIA } from './modulos/almoxarifado/ConfigIA';
 import { RelatoriosAlmox } from './modulos/almoxarifado/RelatoriosAlmox';
@@ -151,6 +152,8 @@ function Rotas() {
       <Route path="/almoxarifado/itens/:id" element={<DetalheItem />} />
       <Route path="/almoxarifado/pedir" element={<NovoPedidoAlmox />} />
       <Route path="/almoxarifado/pedidos/:id" element={<DetalhePedidoAlmox />} />
+      <Route path="/almoxarifado/compras/nova" element={<NovaCompra />} />
+      <Route path="/almoxarifado/compras/:id" element={<DetalheCompra />} />
       <Route path="/almoxarifado/lista" element={<PorLista />} />
       <Route path="/almoxarifado/pessoas" element={<PessoasAlmox />} />
       <Route path="/almoxarifado/ia" element={<ConfigIA />} />

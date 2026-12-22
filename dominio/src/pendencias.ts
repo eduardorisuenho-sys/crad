@@ -79,8 +79,9 @@ export function pedidosQueEsperam(d: Pick<DadosPendencias, 'doacoes' | 'itens' |
 export type Rota = '/matrizes' | '/coleta' | '/viveiro' | '/doacao' | '/pos-plantio' | '/especies' | '/equipe' | '/almoxarifado';
 
 /** Pedidos ao almoxarifado que esperam esta pessoa: quem autoriza (administrador ou quem ele escolheu) analisa os enviados; o almoxarife entrega os aprovados. */
-export function pendenciasAlmox(pedidos: Reg[], papel: { autoriza: boolean; almoxarife: boolean }): string[] {
+export function pendenciasAlmox(pedidos: Reg[], papel: { autoriza: boolean; almoxarife: boolean; admin?: boolean }, compras: Reg[] = []): string[] {
   const out: string[] = [];
+  if (papel.admin) for (const c of compras) if (!c.excluido && c.situacao === 'enviado') out.push(`almox_compra:${String(c.id)}:analisar`);
   for (const p of pedidos) {
     if (p.excluido) continue;
     if (papel.autoriza && p.situacao === 'enviado') out.push(`almox_pedido:${String(p.id)}:analisar`);

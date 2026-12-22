@@ -5,7 +5,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { buscaItemAlmox, contar, faltaConfirmarEntrega, listaCompras, quantidadeAlmox, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, semDesfeitos, somaPorUnidade, itensDoPedido, type ItemAlmox, type Registro } from '@crads/dominio';
+import { buscaItemAlmox, comprasAprovadas, contar, faltaConfirmarEntrega, listaCompras, quantidadeAlmox, ROTULO_SITUACAO_ITEM, ROTULO_SITUACAO_PEDIDO_ALMOX, semDesfeitos, somaPorUnidade, itensDoPedido, type ItemAlmox, type Registro } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { TotalDaLista } from '../../componentes/TotalDaLista';
@@ -13,8 +13,9 @@ import { useApp } from '../../contexto';
 import { chamarAlmox } from './api';
 import { CLASSE_SITUACAO, dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 import { FotoItem } from './FotoItem';
+import { LinhaCompra } from './Compras';
 
-type Aba = 'tem' | 'comprar' | 'saiu' | 'pedidos';
+type Aba = 'tem' | 'comprar' | 'saiu' | 'pedidos' | 'novos';
 
 function LinhaItem({ i, comprar = false, podeEntrada = false }: { i: ItemAlmox; comprar?: boolean; podeEntrada?: boolean }) {
   return (
@@ -94,12 +95,15 @@ export function Almoxarifado() {
   const papel = usePapelAlmox();
   const { online } = useApp();
   const [params, setParams] = useSearchParams();
-  const aba = (params.get('aba') as Aba) || 'tem';
+  const aba = (params.get('aba') as Aba) || (papel.veTudo || papel.pede ? 'tem' : 'novos');
   const [busca, setBusca] = useState('');
   if (!dados) return <Tela titulo="Almoxarifado"><p className="vazio">Carregando…</p></Tela>;
 
   const itens = dados.itens.filter((i) => buscaItemAlmox(i, busca));
   const compras = listaCompras(itens);
+  const novos = [...dados.compras].filter((c) => papel.veTudo || c.solicitante_usuario_id === papel.id).sort((a, b) => Number(b.situacao === 'enviado') - Number(a.situacao === 'enviado') || String(b.enviado_em ?? '').localeCompare(String(a.enviado_em ?? '')));
+  const novosAprovados = comprasAprovadas(dados.compras).filter((c) => buscaItemAlmox({ nome: String(c.nome ?? ''), codigo: String(c.codigo ?? ''), descricao: String(c.descricao ?? '') }, busca));
+  const comprasEsperando = dados.compras.filter((c) => c.situacao === 'enviado').length;
   const saidas = dados.movs.filter((m) => m.tipo === 'saida').sort((a, b) => String(b.criado_no_aparelho_em ?? '').localeCompare(String(a.criado_no_aparelho_em ?? '')));
   const valem = new Set(semDesfeitos(saidas.concat(dados.movs.filter((m) => m.estorno_de))).map((m) => m.id));
   const remessas = new Map<string, Registro[]>();
@@ -120,11 +124,12 @@ export function Almoxarifado() {
         ['tem', 'Tem', itens.length],
         ['pedidos', 'Pedidos', pedidos.length],
         ['saiu', 'Saiu', saidas.length],
-        ['comprar', 'Comprar', compras.length],
+        ['comprar', 'Comprar', compras.length + novosAprovados.length],
+        ['novos', 'Novos', novos.length],
       ]
     : [
-        ['tem', 'Itens', itens.length],
-        ['pedidos', 'Meus pedidos', pedidos.length],
+        ...(papel.pede ? ([['tem', 'Itens', itens.length], ['pedidos', 'Meus pedidos', pedidos.length]] as [Aba, string, number][]) : []),
+        ['novos', 'Novos', novos.length],
       ];
   if (!abas.some(([c]) => c === aba)) return <Navigate to="/almoxarifado" replace />;
 
@@ -159,7 +164,13 @@ export function Almoxarifado() {
         </Link>
       )}
 
-      <ul className="chips abas-almox" role="tablist">
+      {papel.admin && comprasEsperando > 0 && (
+        <Link className="fazer-almox" to="/almoxarifado?aba=novos" data-testid="almox-compras-esperando">
+          {contar(comprasEsperando, 'compra', 'compras')} para aprovar <b aria-hidden="true">›</b>
+        </Link>
+      )}
+
+      <ul className={`chips abas-almox${abas.length > 4 ? ' cinco' : ''}`} role="tablist">
         {abas.map(([chave, rotulo, n]) => (
           <li key={chave}>
             <button type="button" role="tab" aria-selected={aba === chave} className={`chip${aba === chave ? ' ativo' : ''}`} onClick={() => setParams({ aba: chave }, { replace: true })}>
@@ -194,6 +205,13 @@ export function Almoxarifado() {
       {aba === 'comprar' && (
         <>
           <p className="dica explica">O que sai entra aqui sozinho. Ao dar a entrada, some da lista.</p>
+          {novosAprovados.length > 0 && (
+            <ul className="lista" data-testid="comprar-novos">
+              {novosAprovados.map((c) => (
+                <LinhaCompra key={c.id} c={c} podeEntrada={papel.almoxarife} />
+              ))}
+            </ul>
+          )}
           {compras.length ? (
             <ul className="lista" data-testid="lista-comprar">
               {compras.map((i) => (
@@ -201,9 +219,30 @@ export function Almoxarifado() {
               ))}
             </ul>
           ) : (
-            <p className="vazio">Nada para comprar.</p>
+            !novosAprovados.length && <p className="vazio">Nada para comprar.</p>
           )}
-          <TotalDaLista partes={[contar(compras.length, 'item', 'itens'), compras.length ? somaPorUnidade(compras.map((i) => ({ quantidade: i.comprar, unidade: i.unidade }))) : '']} testid="total-comprar" />
+          <TotalDaLista partes={[contar(compras.length + novosAprovados.length, 'item', 'itens'), compras.length + novosAprovados.length ? somaPorUnidade([...compras.map((i) => ({ quantidade: i.comprar, unidade: i.unidade })), ...novosAprovados.map((c) => ({ quantidade: Number(c.quantidade), unidade: c.unidade }))]) : '']} testid="total-comprar" />
+        </>
+      )}
+
+      {aba === 'novos' && (
+        <>
+          <p className="dica explica">Item que o almoxarifado não tem: cole o link do produto e diga quanto precisa. Aprovado, vai para a lista de compras.</p>
+          {papel.pedeCompra && (
+            <Link className="botao-principal" to="/almoxarifado/compras/nova">
+              <Icone nome="mais" /> Pedir compra
+            </Link>
+          )}
+          {novos.length ? (
+            <ul className="lista" data-testid="lista-novos">
+              {novos.map((c) => (
+                <LinhaCompra key={c.id} c={c} situacao />
+              ))}
+            </ul>
+          ) : (
+            <p className="vazio">Nenhum pedido de compra.</p>
+          )}
+          <TotalDaLista partes={[contar(novos.length, 'pedido de compra', 'pedidos de compra'), novos.length ? somaPorUnidade(novos.filter((c) => !['recusado', 'cancelado'].includes(String(c.situacao))).map((c) => ({ quantidade: Number(c.quantidade), unidade: c.unidade }))) : '']} testid="total-novos" />
         </>
       )}
 

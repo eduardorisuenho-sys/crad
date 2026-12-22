@@ -7,6 +7,7 @@
 import { normalizarBusca } from './especies/nomes';
 import { pl } from './plural';
 import { numBR } from './transferencia';
+import { comprasAprovadas } from './almox-compra';
 
 type Reg = Record<string, unknown> & { id: string; excluido?: boolean };
 
@@ -238,6 +239,8 @@ export interface DadosAlmox {
   itens: Reg[];
   movs: Reg[];
   pedidos: Reg[];
+  /** pedidos de compra de itens que o almoxarifado não tem */
+  compras?: Reg[];
   hoje: string;
 }
 
@@ -368,13 +371,15 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
     const compras = listaCompras(itens);
     const acabou = compras.filter((i) => i.situacao === 'acabou');
     const abaixo = compras.filter((i) => i.situacao === 'abaixo');
+    const novos = f.categoria ? [] : comprasAprovadas(dados.compras ?? []).filter((c) => buscaItemAlmox({ nome: String(c.nome ?? ''), codigo: String(c.codigo ?? ''), descricao: String(c.descricao ?? '') }, f.busca ?? ''));
+    const nNovos = `${nBR(novos.length)} ${pl(novos.length, 'item novo', 'itens novos')}`;
     return {
       chave,
       titulo: 'Lista de compras',
       descricao: 'Tudo o que saiu e ainda não foi reposto, o que acabou e o que está abaixo do mínimo. Pronta para mandar a quem compra.',
       usaPeriodo: false,
       cartoes: [
-        { rotulo: 'Itens para comprar', valor: nBR(compras.length), detalhe: 'para repor o que saiu', destaque: true },
+        { rotulo: 'Itens para comprar', valor: nBR(compras.length + novos.length), detalhe: novos.length ? `${nBR(compras.length)} para repor e ${nNovos}` : 'para repor o que saiu', destaque: true },
         { rotulo: 'Acabou', valor: nBR(acabou.length), detalhe: 'sem nada no almoxarifado' },
         { rotulo: 'Abaixo do mínimo', valor: nBR(abaixo.length), detalhe: 'ainda tem um pouco' },
         { rotulo: 'Saiu e não foi reposto', valor: nBR(compras.length - acabou.length - abaixo.length), detalhe: 'ainda tem no almoxarifado' },
@@ -395,9 +400,23 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
           total: [`Total: ${nBR(compras.length)} ${pl(compras.length, 'item', 'itens')}`, '', '', '', somaPorUnidade(compras.map((i) => ({ quantidade: i.comprar, unidade: i.unidade }))), ''],
           vazio: 'Nada para comprar: o que saiu já foi reposto.',
         },
+        {
+          titulo: 'Itens novos (aprovados)',
+          colunas: [
+            { titulo: 'Código', largura: 26 },
+            { titulo: 'Item', largura: 56 },
+            { titulo: 'Detalhes', largura: 60 },
+            { titulo: 'Comprar', largura: 28, direita: true },
+            { titulo: 'Quem pediu', largura: 34 },
+            { titulo: 'Link', largura: 70 },
+          ],
+          linhas: novos.map((c) => [String(c.codigo ?? ''), String(c.nome ?? ''), String(c.descricao ?? ''), quantidadeAlmox(num(c.quantidade), c.unidade), String(c.solicitante_nome ?? ''), String(c.link ?? '')]),
+          total: [`Total: ${nNovos}`, '', '', somaPorUnidade(novos.map((c) => ({ quantidade: num(c.quantidade), unidade: c.unidade }))), '', ''],
+          vazio: 'Nenhum item novo aprovado.',
+        },
       ],
-      resumo: compras.length
-        ? [`${nBR(compras.length)} ${pl(compras.length, 'item precisa', 'itens precisam')} de compra: ${compras.slice(0, 5).map((i) => (i.situacao === 'acabou' && !i.comprar ? `${i.nome} (acabou)` : i.situacao === 'acabou' ? `${i.nome} (acabou: comprar ${quantidadeAlmox(i.comprar, i.unidade)})` : `${i.nome} (comprar ${quantidadeAlmox(i.comprar, i.unidade)})`)).join('; ')}${compras.length > 5 ? '…' : '.'}`]
+      resumo: compras.length || novos.length
+        ? [...(novos.length ? [`${nNovos} para comprar: ${novos.slice(0, 5).map((c) => `${String(c.nome)} (${quantidadeAlmox(num(c.quantidade), c.unidade)})`).join('; ')}${novos.length > 5 ? '…' : '.'}`] : []), ...(compras.length ? [`${nBR(compras.length)} ${pl(compras.length, 'item precisa', 'itens precisam')} de compra: ${compras.slice(0, 5).map((i) => (i.situacao === 'acabou' && !i.comprar ? `${i.nome} (acabou)` : i.situacao === 'acabou' ? `${i.nome} (acabou: comprar ${quantidadeAlmox(i.comprar, i.unidade)})` : `${i.nome} (comprar ${quantidadeAlmox(i.comprar, i.unidade)})`)).join('; ')}${compras.length > 5 ? '…' : '.'}`] : [])]
         : ['Nada para comprar: o que saiu já foi reposto e nenhum item está abaixo do mínimo.'],
     };
   }

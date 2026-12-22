@@ -1,6 +1,6 @@
 /** Pedir material ao almoxarifado: escolhe os itens pela foto, a quantidade e o destino. Quem autoriza analisa. */
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { buscaItemAlmox, quantidadeAlmox } from '@crads/dominio';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
@@ -82,6 +82,11 @@ export function NovoPedidoAlmox() {
           ))}
           {!itens.length && <li className="vazio">Nenhum item.</li>}
         </ul>
+        {papel.pedeCompra && (
+          <Link className="fazer-almox" to="/almoxarifado/compras/nova">
+            Não achou? Peça a compra <b aria-hidden="true">›</b>
+          </Link>
+        )}
         <label>
           Para onde vai
           <input list="destinos-pedido" value={destinoFinal} onChange={(e) => setDestino(e.target.value)} placeholder="Viveiro, setor ou município" required />

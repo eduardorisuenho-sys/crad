@@ -1196,3 +1196,18 @@ Em *Almoxarifado → Relatórios*, a aba **Painel** mostra o que mais sai (por v
 - Lançamento desfeito não conta.
 - *Vão acabar*: estoque dividido pelo ritmo das saídas dos últimos 90 dias; só aparece com pelo menos 14 dias de histórico e duas saídas, e quando a previsão é de até 60 dias.
 - A comparação com o período anterior só aparece se o almoxarifado já era usado naquele tempo todo.
+
+### Pedir a compra de item que o almoxarifado não tem
+
+Em *Almoxarifado → Novos → Pedir compra* (ou *Não achou? Peça a compra*, dentro de *Pedir*), a pessoa cola o link do produto (Mercado Livre ou outra loja). O nome vem do próprio endereço, sem abrir a página; ela completa detalhes, quantidade e, se quiser, a foto.
+
+| Quem | Pode |
+|---|---|
+| Viveirista e coletor | pedir, ver os próprios pedidos e cancelar antes da análise |
+| Grupo gestor | pedir e ver todos |
+| Administrador | **editar** (item, link, quantidade), **aprovar** e **recusar** (com motivo) |
+| Almoxarife | pedir, ver todos e registrar a chegada |
+
+Aprovado, entra em *Comprar* e no relatório *Lista de compras*, com o link. O botão **Comprei** abre o cadastro do item já preenchido; ao salvar, o item entra no estoque e quem pediu é avisado. A quantidade pedida no início fica guardada ao lado da aprovada. Coleção `almox_compra`, códigos `PC-2026-0001`.
+
+Testes de ponta a ponta em partes ao mesmo tempo: `CRADS_PORTA_E2E=4181 npx playwright test --shard=1/3 --output=/tmp/e2e-1` (uma porta e uma pasta para cada parte).

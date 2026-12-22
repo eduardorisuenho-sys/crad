@@ -4,6 +4,7 @@
  * resto do painel; a própria lista continua inteira, para dar para trocar.
  */
 import { buscaItemAlmox, itensComSaldo, listaCompras, quantidadeAlmox, ROTULO_CATEGORIA_ALMOX, semDesfeitos, type DadosAlmox, type FiltrosAlmox, type ItemAlmox, type RelatorioAlmox } from './almox';
+import { comprasAprovadas } from './almox-compra';
 import { pl } from './plural';
 import { numBR } from './transferencia';
 
@@ -147,7 +148,7 @@ export function painelAlmox(dados: DadosAlmox, f: FiltrosGestao = {}): PainelAlm
     antes,
     entradas: f.destino ? 0 : doPeriodo.filter((m) => m.tipo === 'entrada' && passa(m)).length,
     itensQueSairam: new Set(saidas.map((m) => String(m.item_id))).size,
-    comprar: listaCompras(todos.filter(itemOk)).length,
+    comprar: listaCompras(todos.filter(itemOk)).length + (f.item || f.categoria || f.busca ? 0 : comprasAprovadas((dados.compras ?? []) as Reg[]).length),
     meses: [...meses.values()].sort((a, b) => a.chave.localeCompare(b.chave)),
     itens: ranking(saidasP.filter((m) => passa(m, 'item')), (m) => String(m.item_id), nomeDe),
     destinos: ranking(saidasP.filter((m) => passa(m, 'destino')), (m) => String(m.destino ?? '').trim() || semDestino, (m) => String(m.destino ?? '').trim() || semDestino),

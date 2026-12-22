@@ -3,6 +3,7 @@
  * (além das permissões por perfil). Algumas mudanças só o servidor faz:
  * aprovar pedido, criar reserva, expirar prazo.
  */
+import { violacaoCompra } from './almox-compra';
 import { perfisPara, type ContextoUsuario } from './acesso';
 import type { Colecao } from './esquema';
 import { temPermissao } from './permissoes';
@@ -110,6 +111,7 @@ function violacaoAlmox(col: Colecao, antes: Reg | null, depois: Reg, ctx: Contex
     if (depois.minimo !== undefined && depois.minimo !== null && Number(depois.minimo) < 0) return 'O mínimo não pode ser negativo.';
     return null;
   }
+  if (col.nome === 'almox_compra') return violacaoCompra(antes as never, depois as never, ctx);
   if (col.nome !== 'almox_pedido') return null;
   if (!antes) {
     if (depois.situacao !== 'enviado') return 'O pedido ao almoxarifado começa como enviado.';

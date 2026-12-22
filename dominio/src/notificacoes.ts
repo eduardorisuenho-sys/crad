@@ -77,6 +77,19 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
     return null;
   }
 
+  if (colecao === 'almox_compra') {
+    if (antes && !mudou(antes, depois, 'situacao')) return null;
+    const meu = depois.solicitante_usuario_id === ctx.id;
+    const rota = `/almoxarifado/compras/${id}`;
+    const nome = String(depois.nome ?? 'item');
+    const sit = String(depois.situacao ?? '');
+    if (sit === 'enviado' && !meu && ctx.gestorGeral) return { titulo: 'Pedido de compra', texto: `${String(depois.solicitante_nome ?? 'Alguém')} pediu: ${nome}.`, rota, tipo: 'atencao' };
+    if (sit === 'aprovado' && meu) return { titulo: 'Compra aprovada', texto: `${nome} entrou na lista de compras.`, rota, tipo: 'bom' };
+    if (sit === 'recusado' && meu) return { titulo: 'Compra recusada', texto: `${nome}. ${String(depois.motivo ?? '')}`.trim(), rota, tipo: 'atencao' };
+    if (sit === 'comprado' && meu) return { titulo: 'O item chegou', texto: `${nome} já está no almoxarifado.`, rota, tipo: 'bom' };
+    return null;
+  }
+
   if (colecao === 'plantio' && !antes && temPermissao(ctx, 'vistoria', depois.viveiro_id)) {
     return { titulo: 'Plantio registrado', texto: 'Quem recebeu as mudas registrou o plantio. Confira as fotos.', rota: `/pos-plantio/${id}`, tipo: 'bom' };
   }

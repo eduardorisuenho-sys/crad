@@ -244,4 +244,20 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
     // pedido entregue não pode ser cancelado
     expect((await enviar(pede.token, [op({ colecao: 'almox_pedido', registro_id: pedido, tipo: 'alterar', dados: { situacao: 'cancelado' }, base_versao: 3 })])).dados.resultados[0].status).toBe('rejeitada');
   });
+
+  it('pedido de compra: quem pede não aprova; o administrador ajusta e aprova; o almoxarife registra a chegada', async () => {
+    const compra = gerarId();
+    const dados = { codigo: 'PC-P-ALMO-1', solicitante_usuario_id: pede.id, solicitante_nome: 'Pede', nome: 'Colher de pedreiro', link: 'https://loja.com/colher', quantidade: 5, quantidade_pedida: 5, unidade: 'unidade', situacao: 'enviado' };
+    const status = async (token: string, o: Partial<Operacao>) => (await enviar(token, [op({ colecao: 'almox_compra', registro_id: compra, tipo: 'alterar', ...o })])).dados.resultados[0].status;
+    // sem nenhum perfil não pede
+    expect((await enviar(outro.token, [op({ colecao: 'almox_compra', tipo: 'criar', dados: { ...dados, solicitante_usuario_id: outro.id } })])).dados.resultados[0].status).toBe('rejeitada');
+    expect(await status(pede.token, { tipo: 'criar', dados })).toBe('aplicada');
+    expect((await receber(pede.token, 'almox_compra'))[0].codigo).toMatch(/^PC-\d{4}-0001$/);
+    expect((await receber(outro.token, 'almox_compra')).filter((r) => r.nome)).toHaveLength(0);
+    expect(await status(pede.token, { dados: { situacao: 'aprovado' }, base_versao: 1 })).toBe('rejeitada');
+    expect(await status(almox.token, { dados: { quantidade: 1 }, base_versao: 1 })).toBe('rejeitada');
+    expect(await status(admin.token, { dados: { situacao: 'aprovado', quantidade: 3 }, base: { situacao: 'enviado', quantidade: 5 }, base_versao: 1 })).toBe('aplicada');
+    expect(await status(almox.token, { dados: { situacao: 'comprado', item_id: item }, base: { situacao: 'aprovado' }, base_versao: 2 })).toBe('aplicada');
+    expect((await receber(pede.token, 'almox_compra'))[0]).toMatchObject({ situacao: 'comprado', quantidade: 3, quantidade_pedida: 5 });
+  });
 });

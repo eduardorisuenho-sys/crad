@@ -68,7 +68,7 @@ export interface Colecao {
   prefixoCodigo?: PrefixoCodigo;
 }
 
-export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO' | 'AL' | 'MA' | 'PA';
+export type PrefixoCodigo = 'MT' | 'LS' | 'LM' | 'DO' | 'AL' | 'MA' | 'PA' | 'PC';
 
 /** Campos de controle presentes em todo registro sincronizado. */
 export const CAMPOS_CONTROLE = [
@@ -136,6 +136,7 @@ const SO_GESTOR: Perfil[] = ['gestor'];
 /** almoxarifado: o gestor só olha; quem grava é o almoxarife (o administrador pode tudo) */
 const VEEM_ALMOX: Perfil[] = ['almoxarife', 'pede_almox', 'gestor'];
 export const CATEGORIAS_ALMOX = ['insumo', 'recipiente', 'ferramenta', 'equipamento', 'epi', 'limpeza', 'escritorio', 'outro'] as const;
+export const SITUACOES_COMPRA_ALMOX = ['enviado', 'aprovado', 'recusado', 'comprado', 'cancelado'] as const;
 export const SITUACOES_PEDIDO_ALMOX = ['enviado', 'aprovado', 'aprovado_parcial', 'recusado', 'entregue', 'cancelado'] as const;
 
 // ---------------------------------------------------------------------------
@@ -662,6 +663,42 @@ export const COLECOES: Colecao[] = [
     indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
     leitura: VEEM_ALMOX,
     escrita: ['almoxarife', 'pede_almox'],
+  },
+  {
+    // Pedido de compra de item que o almoxarifado não tem (com o link do produto).
+    nome: 'almox_compra',
+    natureza: 'cadastro',
+    porViveiro: false,
+    prefixoCodigo: 'PC',
+    campoDono: 'solicitante_usuario_id',
+    campos: [
+      t('codigo'),
+      r('solicitante_usuario_id', 'users', true),
+      t('solicitante_nome'),
+      t('destino'),
+      t('nome', true),
+      t('descricao'),
+      t('link'),
+      n('quantidade', true),
+      // o que a pessoa pediu (não muda; o administrador ajusta "quantidade")
+      n('quantidade_pedida'),
+      t('unidade'),
+      arq('foto'),
+      arq('miniatura'),
+      o('situacao', SITUACOES_COMPRA_ALMOX, true),
+      t('enviado_em'),
+      t('motivo'),
+      t('analisado_por_nome'),
+      t('analisado_em'),
+      // o item do almoxarifado criado (ou reposto) quando a compra chegou
+      t('item_id'),
+      t('comprado_por_nome'),
+      t('comprado_em'),
+      t('cancelado_em'),
+    ],
+    indices: ['codigo', 'situacao', 'solicitante_usuario_id'],
+    leitura: [...VEEM_ALMOX, 'viveirista', 'coletor'],
+    escrita: ['almoxarife', 'pede_almox', 'gestor', 'viveirista', 'coletor'],
   },
   {
     // Histórico das edições de um item (o que era, o que ficou, quem e quando).

@@ -75,6 +75,8 @@ export function DetalheItem() {
         recebedor: acao === 'saida' ? f.recebedor.trim() : '',
         feito_por_nome: papel.nome,
       });
+      const compra = acao === 'entrada' && dados!.compras.find((c) => c.id === params.get('compra') && c.situacao === 'aprovado');
+      if (compra) await repo.salvar('almox_compra', { situacao: 'comprado', item_id: id, comprado_em: new Date().toISOString(), comprado_por_nome: papel.nome }, compra.id);
       setMsg(acao === 'entrada' ? 'Entrada registrada.' : acao === 'saida' ? f.recebedor.trim() ? 'Saída registrada e entregue.' : 'Saída registrada. Falta confirmar quem recebeu.' : 'Acerto registrado.');
       setAcao('');
     } catch (e2) {

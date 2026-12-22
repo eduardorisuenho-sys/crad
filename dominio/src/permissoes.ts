@@ -45,6 +45,8 @@ export const FUNCIONALIDADES: Funcionalidade[] = [
   { chave: 'relatorios', grupo: 'Relatórios', rotulo: 'Ver relatórios e baixar planilhas', padrao: ['gestor'] },
   { chave: 'dados_pessoais', grupo: 'Relatórios', rotulo: 'Ver CPF e telefone (LGPD)', padrao: ['gestor'], fixa: true },
   { chave: 'almox_pedir', grupo: 'Almoxarifado', rotulo: 'Pedir material ao almoxarifado (vê só os próprios pedidos)', padrao: ['almoxarife', 'pede_almox'], escrita: ['almox_pedido'] },
+  { chave: 'almox_comprar', grupo: 'Almoxarifado', rotulo: 'Pedir a compra de item que o almoxarifado não tem', padrao: ['coletor', 'viveirista', 'gestor', 'almoxarife', 'pede_almox'], escrita: ['almox_compra'] },
+  { chave: 'almox_comprar_aprovar', grupo: 'Almoxarifado', rotulo: 'Editar e aprovar pedidos de compra', padrao: [], soAdministrador: true },
   { chave: 'almox_cadastrar', grupo: 'Almoxarifado', rotulo: 'Cadastrar itens, entradas e saídas do almoxarifado', padrao: ['almoxarife'], escrita: ['almox_item', 'almox_mov', 'almox_edicao'] },
   { chave: 'almox_entregar', grupo: 'Almoxarifado', rotulo: 'Entregar o material dos pedidos aprovados', padrao: ['almoxarife'] },
   { chave: 'almox_ver_tudo', grupo: 'Almoxarifado', rotulo: 'Ver todo o almoxarifado e os relatórios (só olhar)', padrao: ['gestor', 'almoxarife'] },
@@ -80,7 +82,7 @@ const POR_CHAVE = new Map(FUNCIONALIDADES.map((f) => [f.chave, f]));
 /** A célula pode ser mudada na tela? */
 export function celulaEditavel(f: Funcionalidade, perfil: Perfil): boolean {
   if (f.fixa || f.soAdministrador) return false;
-  if (f.grupo === 'Almoxarifado') return PERFIS_ALMOX.includes(perfil) || (perfil === 'gestor' && f.chave === 'almox_ver_tudo');
+  if (f.grupo === 'Almoxarifado') return PERFIS_ALMOX.includes(perfil) || (f.chave === 'almox_comprar' && perfil !== 'solicitante') || (perfil === 'gestor' && f.chave === 'almox_ver_tudo');
   if (PERFIS_ALMOX.includes(perfil)) return false;
   if (perfil === 'solicitante') return !!f.solicitantePode;
   return true;

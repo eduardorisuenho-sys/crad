@@ -5,8 +5,8 @@
  * mais de 15 s), os campos ficam para preencher à mão. Tudo pode ser editado a
  * qualquer momento, e a IA nunca troca o que a pessoa já escreveu.
  */
-import { useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CATEGORIAS_ALMOX, normalizarBusca, ROTULO_CATEGORIA_ALMOX, UNIDADES_ALMOX } from '@crads/dominio';
 import { BotaoFoto } from '../../componentes/BotaoFoto';
 import { Icone } from '../../componentes/Icone';
@@ -36,6 +36,17 @@ export function NovoItem() {
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const vez = useRef(0);
+  // compra aprovada que chegou: os dados do pedido já vêm escritos
+  const [params] = useSearchParams();
+  const compra = dados?.compras.find((c) => c.id === params.get('compra') && c.situacao === 'aprovado');
+  const compraId = compra?.id;
+  useEffect(() => {
+    if (!compra) return;
+    for (const c of ['nome', 'descricao', 'unidade', 'quantidade']) tocados.current.add(c);
+    setV((x) => ({ ...x, nome: String(compra.nome ?? ''), descricao: String(compra.descricao ?? ''), unidade: String(compra.unidade ?? '') || 'unidade', quantidade: String(compra.quantidade ?? '').replace('.', ',') }));
+    // só quando abre: depois a pessoa pode mudar
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compraId]);
 
   const mudar = (campo: keyof typeof v, valor: string) => {
     tocados.current.add(campo);
@@ -98,6 +109,7 @@ export function NovoItem() {
     if (!v.nome.trim()) return setErro('Escreva o nome do item.');
     if (q === null || q < 0) return setErro('Escreva a quantidade (0 se ainda não tem).');
     if (minimo === null || minimo < 0) return setErro('Confira o mínimo.');
+    if (compra && !q) return setErro('Escreva quanto chegou.');
     setSalvando(true);
     try {
       const preenchido = estado === 'ia_ok' ? 'ia' : 'manual';
@@ -127,9 +139,10 @@ export function NovoItem() {
           quantidade: q,
           item_nome: v.nome.trim(),
           unidade: v.unidade || 'unidade',
-          motivo: preenchido === 'ia' ? `Cadastro do item (IA, conferido por ${papel.nome})` : `Cadastro do item (preenchido por ${papel.nome})`,
+          motivo: compra ? `Compra ${String(compra.codigo ?? '')}, pedida por ${String(compra.solicitante_nome ?? '')}` : preenchido === 'ia' ? `Cadastro do item (IA, conferido por ${papel.nome})` : `Cadastro do item (preenchido por ${papel.nome})`,
           feito_por_nome: papel.nome,
         });
+      if (compra) await repo.salvar('almox_compra', { situacao: 'comprado', item_id: item.id, comprado_em: new Date().toISOString(), comprado_por_nome: papel.nome }, compra.id);
       navegar(`/almoxarifado/itens/${item.id}?novo=1`, { replace: true });
     } catch (e2) {
       setErro(e2 instanceof Error ? e2.message : 'Não foi possível salvar.');
@@ -176,7 +189,7 @@ export function NovoItem() {
         </label>
         {repetido && (
           <p className="mensagem alerta">
-            Já existe um item com este nome: <Link to={`/almoxarifado/itens/${repetido.id}`}>{repetido.nome}</Link>. Para pôr mais quantidade, abra o item e registre uma entrada.
+            Já existe um item com este nome: <Link to={`/almoxarifado/itens/${repetido.id}${compra ? `?comprei=${v.quantidade}&compra=${compra.id}` : ''}`}>{repetido.nome}</Link>. Para pôr mais quantidade, abra o item e registre uma entrada.
           </p>
         )}
         <label>

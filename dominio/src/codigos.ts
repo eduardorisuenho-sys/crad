@@ -18,7 +18,7 @@ export interface FaixaCodigo {
   ultimo: number;
 }
 
-export const TIPOS_COM_ANO: ReadonlySet<string> = new Set(['LS', 'DO', 'MA', 'PA']);
+export const TIPOS_COM_ANO: ReadonlySet<string> = new Set(['LS', 'DO', 'MA', 'PA', 'PC']);
 
 const pad = (n: number, tam: number) => String(n).padStart(tam, '0');
 
@@ -32,14 +32,14 @@ export function codigoDoacao(ano: number, numero: number): string {
   return `DO-${ano}-${pad(numero, 3)}`;
 }
 
-/** Almoxarifado: AL-0027 (item), MA-2026-0154 (movimentação), PA-2026-0031 (pedido). */
-export function codigoAlmox(tipo: 'AL' | 'MA' | 'PA', ano: number, numero: number): string {
+/** Almoxarifado: AL-0027 (item), MA-2026-0154 (movimentação), PA-2026-0031 (pedido), PC-2026-0004 (pedido de compra). */
+export function codigoAlmox(tipo: 'AL' | 'MA' | 'PA' | 'PC', ano: number, numero: number): string {
   return tipo === 'AL' ? `AL-${pad(numero, 4)}` : `${tipo}-${ano}-${pad(numero, 4)}`;
 }
 
 export function formatarCodigo(tipo: FaixaCodigo['tipo'], ano: number, numero: number): string {
   if (tipo === 'MT') return codigoMatriz(numero);
-  if (tipo === 'AL' || tipo === 'MA' || tipo === 'PA') return codigoAlmox(tipo, ano, numero);
+  if (tipo === 'AL' || tipo === 'MA' || tipo === 'PA' || tipo === 'PC') return codigoAlmox(tipo, ano, numero);
   if (tipo === 'LS') return codigoLoteSementes(ano, numero);
   return codigoDoacao(ano, numero);
 }
@@ -110,7 +110,7 @@ export function lerCodigo(codigo: string): CodigoLido | null {
   const s = codigo.trim().toUpperCase();
   let m = /^(MT|AL)-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1] as PrefixoCodigo, ano: 0, numero: Number(m[2]), provisorio: false };
-  m = /^(MA|PA)-(\d{4})-(\d{4,})$/.exec(s);
+  m = /^(MA|PA|PC)-(\d{4})-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1] as PrefixoCodigo, ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
   m = /^(LS|DO)-(\d{4})-(\d{3,})$/.exec(s);
   if (m) return { tipo: m[1] as PrefixoCodigo, ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
@@ -118,7 +118,7 @@ export function lerCodigo(codigo: string): CodigoLido | null {
   if (m) return { tipo: 'LM', ano: Number(m[1]), numero: Number(m[2]), provisorio: false, inicial: true };
   m = /^LM-(\d{4})-(\d{3,})-([A-Z]+)$/.exec(s);
   if (m) return { tipo: 'LM', ano: Number(m[1]), numero: Number(m[2]), letra: m[3], provisorio: false };
-  m = /^(MT|LS|DO|LM|AL|MA|PA)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
+  m = /^(MT|LS|DO|LM|AL|MA|PA|PC)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
   if (m) return { tipo: m[1] as PrefixoCodigo, ano: 0, numero: Number(m[3]), provisorio: true };
   return null;
 }

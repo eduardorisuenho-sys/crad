@@ -6,13 +6,13 @@ import { MiniaturaBlob } from '../../componentes/Miniatura';
 import { useApp } from '../../contexto';
 import { fotoGuardadaOuBaixada } from '../../dados/arquivos';
 
-export function FotoItem({ item, tamanho = 72 }: { item: Record<string, unknown> & { id: string }; tamanho?: number }) {
+export function FotoItem({ item, tamanho = 72, colecao = 'almox_item' }: { item: Record<string, unknown> & { id: string }; tamanho?: number; colecao?: string }) {
   const { db, sessao } = useApp();
   const m = useLiveQuery(() => db._miniaturas.get(item.id), [item.id]);
   const temFoto = !!item.miniatura || !!item.foto;
   useEffect(() => {
-    if (m === undefined && temFoto) void fotoGuardadaOuBaixada(db, sessao, item.id, 'almox_item');
-  }, [m, temFoto, db, sessao, item.id]);
+    if (m === undefined && temFoto) void fotoGuardadaOuBaixada(db, sessao, item.id, colecao);
+  }, [m, temFoto, db, sessao, item.id, colecao]);
   if (m?.blob) return <MiniaturaBlob blob={m.blob} alt={`Foto de ${String(item.nome ?? '')}`} tamanho={tamanho} />;
   if (item.foto_ilustrativa_url)
     return (

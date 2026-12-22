@@ -52,7 +52,11 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   const cv = await browser.newContext();
   const v = await cv.newPage();
   await entrarComoViveirista(v);
-  await expect(v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ })).toHaveCount(0);
+  await v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
+  // só pede compra: não vê o estoque nem pede material
+  await expect(v.getByRole('link', { name: 'Pedir compra' })).toBeVisible();
+  await expect(v.getByTestId('pedir-material')).toHaveCount(0);
+  await expect(v.getByRole('tab')).toHaveCount(1);
 
   // ---- ele aparece na lista de viveiristas e coletores; um toque dá o acesso
   await g.goto('/almoxarifado/pessoas');
@@ -75,7 +79,7 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
   await expect(v.getByTestId('cadastrar-item')).toHaveCount(0);
   // quem pede vê só o necessário: os itens e os próprios pedidos (sem Comprar, Saiu e relatórios)
-  await expect(v.getByRole('tab')).toHaveText(['Itens (' + (await v.getByRole('tab').first().textContent())!.replace(/\D/g, '') + ')', /Meus pedidos/]);
+  await expect(v.getByRole('tab')).toHaveText(['Itens (' + (await v.getByRole('tab').first().textContent())!.replace(/\D/g, '') + ')', /Meus pedidos/, /Novos/]);
   await expect(v.getByRole('link', { name: 'Relatórios' })).toHaveCount(0);
   await v.goto('/almoxarifado/relatorios');
   await expect(v.getByText('Os relatórios são do almoxarife')).toBeVisible();
@@ -332,4 +336,63 @@ test('almoxarifado: na lista, a foto conferida pela IA já vem escolhida; a não
   await linhas.nth(1).getByRole('radio').click();
   await expect(linhas.nth(1)).not.toContainText('Falta a foto');
   await cabeNoCelular(page);
+});
+
+test('almoxarifado: pedir a compra de item que não existe, com o link; o administrador ajusta e aprova; chega e vira item', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const sufixo = Date.now().toString(36);
+  const nome = `Colher de pedreiro ${sufixo}`;
+  const v = await (await browser.newContext()).newPage();
+  await entrarComoViveirista(v);
+  await v.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
+  await v.getByRole('tab', { name: /Novos/ }).click();
+  await v.getByRole('link', { name: 'Pedir compra' }).click();
+  // colar o link já escreve o nome
+  await v.getByLabel('Link do produto').fill(`https://produto.mercadolivre.com.br/MLB-3412345678-colher-de-pedreiro-${sufixo}-_JM`);
+  await expect(v.getByLabel('Nome do item')).toHaveValue(nome);
+  await v.getByLabel('Detalhes').fill('Nº 8, cabo de madeira');
+  await v.getByLabel('Quantidade').fill('5');
+  await v.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(v.getByAltText('Foto do produto')).toBeVisible();
+  await cabeNoCelular(v);
+  await v.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(v.getByTestId('situacao-compra')).toHaveText('Esperando aprovação');
+  await expect(v.getByRole('link', { name: 'Ver na loja' })).toBeVisible();
+  // quem pediu não edita nem aprova
+  await expect(v.getByTestId('editar-compra')).toHaveCount(0);
+  await expect(v.getByText('Tudo enviado')).toBeVisible();
+
+  const g = await (await browser.newContext()).newPage();
+  await entrarComoGestora(g);
+  await g.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
+  await g.getByTestId('almox-compras-esperando').click();
+  await cabeNoCelular(g);
+  await g.getByTestId('linha-compra-nova').filter({ hasText: nome }).click();
+  await g.getByTestId('editar-compra').getByLabel('Quantidade').fill('3');
+  await g.getByRole('button', { name: 'Aprovar' }).click();
+  await expect(g.getByTestId('situacao-compra')).toHaveText('Para comprar');
+  await expect(g.getByTestId('qtd-compra')).toHaveText('3 unidades');
+  await expect(g.getByText('Pediu 5 unidades')).toBeVisible();
+
+  // está na lista de compras; "Comprei" cadastra o item com os dados do pedido
+  await g.goto('/almoxarifado?aba=comprar');
+  await expect(g.getByTestId('comprar-novos')).toContainText(nome);
+  await cabeNoCelular(g);
+  await g.getByRole('link', { name: `Comprei ${nome}` }).click();
+  await expect(g.getByLabel('Nome do item')).toHaveValue(nome);
+  await expect(g.getByLabel('Quantidade')).toHaveValue('3');
+  await g.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(g.getByTestId('aviso-ia')).toBeVisible();
+  await g.getByRole('button', { name: 'Salvar item' }).click();
+  await expect(g.getByTestId('saldo-item')).toContainText('3 unidades');
+  await expect(g.getByTestId('linha-tempo-item')).toContainText('pedida por');
+  await g.goto('/almoxarifado?aba=comprar');
+  await expect(g.getByRole('tab', { name: /Comprar/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(g.getByText(nome)).toHaveCount(0);
+  await expect(g.getByText('Tudo enviado')).toBeVisible();
+
+  await v.goto('/configuracoes');
+  await v.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await v.goto('/almoxarifado?aba=novos');
+  await expect(v.getByTestId('linha-compra-nova').filter({ hasText: nome })).toContainText('Chegou');
 });

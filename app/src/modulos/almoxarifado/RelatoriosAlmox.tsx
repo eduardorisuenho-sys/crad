@@ -91,7 +91,7 @@ function ConteudoRelatoriosAlmox() {
 
   const filtros: FiltrosAlmox = { ...faixa, categoria, destino, busca };
   const r = useMemo(
-    () => (dados ? relatorioAlmox(chave, { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, hoje: hojeISO() }, filtros) : undefined),
+    () => (dados ? relatorioAlmox(chave, { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, compras: dados.compras, hoje: hojeISO() }, filtros) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [dados, chave, faixa.de, faixa.ate, categoria, destino, busca],
   );

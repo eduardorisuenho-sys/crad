@@ -46,7 +46,7 @@ export function usePendencias(): EstadoPendencias {
         { doacoes, itens, baixas, plantios, matrizes, especies, pedidosAcesso, lotesSementes, movimentosSementes, lotesMudas, movimentosMudas, inventarios, monitoramentos, hoje: new Date().toISOString().slice(0, 10), avisoValidadeDias: parametro<number>(parametros, 'aviso_validade_sementes_dias', viveiroId ?? undefined) },
         { usuarioId: sessao.id, pode, viveiroId: viveiroId ?? undefined },
       );
-      const almox = pendenciasAlmox(await ler('almox_pedido'), { autoriza: pode('almox_aprovar', ''), almoxarife: !!sessao.gestorGeral || pode('almox_entregar', '') });
+      const almox = pendenciasAlmox(await ler('almox_pedido'), { autoriza: pode('almox_aprovar', ''), almoxarife: !!sessao.gestorGeral || pode('almox_entregar', ''), admin: !!sessao.gestorGeral }, await ler('almox_compra'));
       if (almox.length) itensPorModulo['/almoxarifado'] = almox;
       const avisos = (await db._avisos.filter((a) => !a.resolvido).toArray()).map((a) => `aviso:${String(a.id)}`);
       publicar([...Object.values(itensPorModulo).flat(), ...avisos]);

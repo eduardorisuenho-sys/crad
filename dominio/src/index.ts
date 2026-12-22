@@ -40,3 +40,4 @@ export * from './plural';
 export * from './oficio';
 export * from './almox';
 export * from './almox-gestao';
+export * from './almox-compra';

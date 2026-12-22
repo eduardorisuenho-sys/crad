@@ -389,12 +389,12 @@ routerAdd("POST", "/api/crads/push/testar", (e) => {
 onRecordAfterCreateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, null, e.record);
-}, "doacao", "pedido_acesso", "transferencia", "almox_pedido");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra");
 
 onRecordAfterUpdateSuccess((e) => {
   e.next();
   require(`${__hooks}/lib/crads.js`).avisarPush($app, e.record.collection().name, e.record.original(), e.record);
-}, "doacao", "pedido_acesso", "transferencia", "almox_pedido");
+}, "doacao", "pedido_acesso", "transferencia", "almox_pedido", "almox_compra");
 
 // Lote de sementes automático: cada coleta vira um lote (rastreável até a matriz), sem ninguém precisar formar.
 onRecordAfterCreateSuccess((e) => {

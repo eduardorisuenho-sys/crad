@@ -40,9 +40,12 @@ export function viveirosVisiveis(ctx: ContextoUsuario): string[] | null {
 /** Perfis limitados aos próprios registros (nas coleções com dono). */
 const SO_OS_SEUS: ReadonlySet<Perfil> = new Set<Perfil>(['solicitante', 'pede_almox']);
 
+/** No almoxarifado, viveirista e coletor também só veem o que eles mesmos pediram. */
+const soOsSeus = (col: Colecao, p: Perfil) => SO_OS_SEUS.has(p) || (ehColecaoAlmox(col.nome) && (p === 'viveirista' || p === 'coletor'));
+
 function viaDono(col: Colecao, perfis: Set<Perfil>, permitidos: Perfil[]): boolean {
-  for (const p of perfis) if (!SO_OS_SEUS.has(p) && permitidos.includes(p)) return false;
-  return !!col.campoDono && [...perfis].some((p) => SO_OS_SEUS.has(p) && permitidos.includes(p));
+  for (const p of perfis) if (!soOsSeus(col, p) && permitidos.includes(p)) return false;
+  return !!col.campoDono && [...perfis].some((p) => soOsSeus(col, p) && permitidos.includes(p));
 }
 
 /** Os perfis do almoxarifado só contam nas coleções do almoxarifado (e os outros, só fora dele). */

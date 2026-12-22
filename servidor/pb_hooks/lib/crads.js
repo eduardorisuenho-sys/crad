@@ -197,6 +197,7 @@ var EQUIPE_VIVEIRO = ["viveirista", "gestor"];
 var SO_GESTOR = ["gestor"];
 var VEEM_ALMOX = ["almoxarife", "pede_almox", "gestor"];
 var CATEGORIAS_ALMOX = ["insumo", "recipiente", "ferramenta", "equipamento", "epi", "limpeza", "escritorio", "outro"];
+var SITUACOES_COMPRA_ALMOX = ["enviado", "aprovado", "recusado", "comprado", "cancelado"];
 var SITUACOES_PEDIDO_ALMOX = ["enviado", "aprovado", "aprovado_parcial", "recusado", "entregue", "cancelado"];
 var COLECOES = [
   // ---- organização --------------------------------------------------------
@@ -717,6 +718,42 @@ var COLECOES = [
     escrita: ["almoxarife", "pede_almox"]
   },
   {
+    // Pedido de compra de item que o almoxarifado não tem (com o link do produto).
+    nome: "almox_compra",
+    natureza: "cadastro",
+    porViveiro: false,
+    prefixoCodigo: "PC",
+    campoDono: "solicitante_usuario_id",
+    campos: [
+      t("codigo"),
+      r("solicitante_usuario_id", "users", true),
+      t("solicitante_nome"),
+      t("destino"),
+      t("nome", true),
+      t("descricao"),
+      t("link"),
+      n("quantidade", true),
+      // o que a pessoa pediu (não muda; o administrador ajusta "quantidade")
+      n("quantidade_pedida"),
+      t("unidade"),
+      arq("foto"),
+      arq("miniatura"),
+      o("situacao", SITUACOES_COMPRA_ALMOX, true),
+      t("enviado_em"),
+      t("motivo"),
+      t("analisado_por_nome"),
+      t("analisado_em"),
+      // o item do almoxarifado criado (ou reposto) quando a compra chegou
+      t("item_id"),
+      t("comprado_por_nome"),
+      t("comprado_em"),
+      t("cancelado_em")
+    ],
+    indices: ["codigo", "situacao", "solicitante_usuario_id"],
+    leitura: [...VEEM_ALMOX, "viveirista", "coletor"],
+    escrita: ["almoxarife", "pede_almox", "gestor", "viveirista", "coletor"]
+  },
+  {
     // Histórico das edições de um item (o que era, o que ficou, quem e quando).
     nome: "almox_edicao",
     natureza: "evento",
@@ -772,7 +809,7 @@ var PARAMETROS_PADRAO = {
 };
 
 // ../dominio/src/codigos.ts
-var TIPOS_COM_ANO = /* @__PURE__ */ new Set(["LS", "DO", "MA", "PA"]);
+var TIPOS_COM_ANO = /* @__PURE__ */ new Set(["LS", "DO", "MA", "PA", "PC"]);
 var pad = (n2, tam) => String(n2).padStart(tam, "0");
 function codigoMatriz(numero) {
   return `MT-${pad(numero, 4)}`;
@@ -788,7 +825,7 @@ function codigoAlmox(tipo, ano, numero) {
 }
 function formatarCodigo(tipo, ano, numero) {
   if (tipo === "MT") return codigoMatriz(numero);
-  if (tipo === "AL" || tipo === "MA" || tipo === "PA") return codigoAlmox(tipo, ano, numero);
+  if (tipo === "AL" || tipo === "MA" || tipo === "PA" || tipo === "PC") return codigoAlmox(tipo, ano, numero);
   if (tipo === "LS") return codigoLoteSementes(ano, numero);
   return codigoDoacao(ano, numero);
 }
@@ -837,7 +874,7 @@ function lerCodigo(codigo) {
   const s = codigo.trim().toUpperCase();
   let m = /^(MT|AL)-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1], ano: 0, numero: Number(m[2]), provisorio: false };
-  m = /^(MA|PA)-(\d{4})-(\d{4,})$/.exec(s);
+  m = /^(MA|PA|PC)-(\d{4})-(\d{4,})$/.exec(s);
   if (m) return { tipo: m[1], ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
   m = /^(LS|DO)-(\d{4})-(\d{3,})$/.exec(s);
   if (m) return { tipo: m[1], ano: Number(m[2]), numero: Number(m[3]), provisorio: false };
@@ -845,7 +882,7 @@ function lerCodigo(codigo) {
   if (m) return { tipo: "LM", ano: Number(m[1]), numero: Number(m[2]), provisorio: false, inicial: true };
   m = /^LM-(\d{4})-(\d{3,})-([A-Z]+)$/.exec(s);
   if (m) return { tipo: "LM", ano: Number(m[1]), numero: Number(m[2]), letra: m[3], provisorio: false };
-  m = /^(MT|LS|DO|LM|AL|MA|PA)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
+  m = /^(MT|LS|DO|LM|AL|MA|PA|PC)-P-([A-Z0-9]+)-(\d+)$/.exec(s);
   if (m) return { tipo: m[1], ano: 0, numero: Number(m[3]), provisorio: true };
   return null;
 }
@@ -874,6 +911,8 @@ var FUNCIONALIDADES = [
   { chave: "relatorios", grupo: "Relat\xF3rios", rotulo: "Ver relat\xF3rios e baixar planilhas", padrao: ["gestor"] },
   { chave: "dados_pessoais", grupo: "Relat\xF3rios", rotulo: "Ver CPF e telefone (LGPD)", padrao: ["gestor"], fixa: true },
   { chave: "almox_pedir", grupo: "Almoxarifado", rotulo: "Pedir material ao almoxarifado (v\xEA s\xF3 os pr\xF3prios pedidos)", padrao: ["almoxarife", "pede_almox"], escrita: ["almox_pedido"] },
+  { chave: "almox_comprar", grupo: "Almoxarifado", rotulo: "Pedir a compra de item que o almoxarifado n\xE3o tem", padrao: ["coletor", "viveirista", "gestor", "almoxarife", "pede_almox"], escrita: ["almox_compra"] },
+  { chave: "almox_comprar_aprovar", grupo: "Almoxarifado", rotulo: "Editar e aprovar pedidos de compra", padrao: [], soAdministrador: true },
   { chave: "almox_cadastrar", grupo: "Almoxarifado", rotulo: "Cadastrar itens, entradas e sa\xEDdas do almoxarifado", padrao: ["almoxarife"], escrita: ["almox_item", "almox_mov", "almox_edicao"] },
   { chave: "almox_entregar", grupo: "Almoxarifado", rotulo: "Entregar o material dos pedidos aprovados", padrao: ["almoxarife"] },
   { chave: "almox_ver_tudo", grupo: "Almoxarifado", rotulo: "Ver todo o almoxarifado e os relat\xF3rios (s\xF3 olhar)", padrao: ["gestor", "almoxarife"] },
@@ -891,7 +930,7 @@ var ordenar = (ps) => ORDEM.filter((p) => new Set(ps).has(p));
 var POR_CHAVE = new Map(FUNCIONALIDADES.map((f) => [f.chave, f]));
 function celulaEditavel(f, perfil) {
   if (f.fixa || f.soAdministrador) return false;
-  if (f.grupo === "Almoxarifado") return PERFIS_ALMOX.includes(perfil) || perfil === "gestor" && f.chave === "almox_ver_tudo";
+  if (f.grupo === "Almoxarifado") return PERFIS_ALMOX.includes(perfil) || f.chave === "almox_comprar" && perfil !== "solicitante" || perfil === "gestor" && f.chave === "almox_ver_tudo";
   if (PERFIS_ALMOX.includes(perfil)) return false;
   if (perfil === "solicitante") return !!f.solicitantePode;
   return true;
@@ -966,9 +1005,10 @@ function viveirosVisiveis(ctx) {
   return ctx.gestorGeral ? null : Object.keys(ctx.perfisPorViveiro);
 }
 var SO_OS_SEUS = /* @__PURE__ */ new Set(["solicitante", "pede_almox"]);
+var soOsSeus = (col, p) => SO_OS_SEUS.has(p) || ehColecaoAlmox(col.nome) && (p === "viveirista" || p === "coletor");
 function viaDono(col, perfis, permitidos) {
-  for (const p of perfis) if (!SO_OS_SEUS.has(p) && permitidos.includes(p)) return false;
-  return !!col.campoDono && [...perfis].some((p) => SO_OS_SEUS.has(p) && permitidos.includes(p));
+  for (const p of perfis) if (!soOsSeus(col, p) && permitidos.includes(p)) return false;
+  return !!col.campoDono && [...perfis].some((p) => soOsSeus(col, p) && permitidos.includes(p));
 }
 var ehColecaoAlmox = (nome) => nome.startsWith("almox_");
 function perfisDaColecao(ctx, col, reg) {
@@ -1025,6 +1065,41 @@ function ordenar2(v) {
     return o2;
   }
   return v;
+}
+
+// ../dominio/src/almox-compra.ts
+var linkSeguro = (v) => /^https?:\/\/[^\s"'<>]+$/i.test(String(v != null ? v : "").trim()) ? String(v).trim() : "";
+var CAMPOS = ["codigo", "solicitante_usuario_id", "solicitante_nome", "destino", "nome", "descricao", "link", "quantidade", "quantidade_pedida", "unidade", "enviado_em", "motivo", "analisado_por_nome", "analisado_em"];
+var igual = (a, b2) => (a != null ? a : "") === (b2 != null ? b2 : "");
+var PROXIMAS = { enviado: ["aprovado", "recusado", "cancelado"], recusado: ["aprovado"], aprovado: ["comprado", "recusado", "cancelado"], comprado: [], cancelado: [] };
+function violacaoCompra(antes, depois, ctx) {
+  var _a, _b, _c, _d, _e, _f, _g;
+  const sit = String((_a = depois.situacao) != null ? _a : "");
+  if (!String((_b = depois.nome) != null ? _b : "").trim()) return "Escreva o nome do item.";
+  if (!(Number(depois.quantidade) > 0)) return "Escreva a quantidade.";
+  if (String((_c = depois.link) != null ? _c : "").trim() && !linkSeguro(depois.link)) return "O link precisa come\xE7ar com http:// ou https://.";
+  if (!antes) {
+    if (sit !== "enviado") return "O pedido de compra come\xE7a como enviado.";
+    if (!ctx.gestorGeral && depois.solicitante_usuario_id !== ctx.id) return "Cada pessoa faz o pr\xF3prio pedido.";
+    return null;
+  }
+  const de = String((_d = antes.situacao) != null ? _d : "");
+  const mudaSituacao = de !== sit;
+  const mudaDados = CAMPOS.some((c) => !igual(antes[c], depois[c]));
+  if (depois.excluido && !ctx.gestorGeral) return "S\xF3 o administrador exclui o pedido de compra.";
+  if (!igual(antes.solicitante_usuario_id, depois.solicitante_usuario_id) || !igual(antes.quantidade_pedida, depois.quantidade_pedida)) return "Quem pediu e a quantidade pedida n\xE3o mudam.";
+  if (mudaSituacao && !((_e = PROXIMAS[de]) != null ? _e : []).includes(sit)) return "Este pedido de compra j\xE1 foi conclu\xEDdo.";
+  if (mudaSituacao && sit === "comprado" && !depois.item_id) return "Registre a chegada do item no almoxarifado.";
+  if (ctx.gestorGeral) {
+    if (mudaDados && !mudaSituacao && !((_f = PROXIMAS[de]) == null ? void 0 : _f.length)) return "Este pedido de compra j\xE1 foi conclu\xEDdo.";
+    if (mudaSituacao && sit === "recusado" && !String((_g = depois.motivo) != null ? _g : "").trim()) return "Escreva o motivo da recusa.";
+    return null;
+  }
+  if (mudaDados) return "S\xF3 o administrador edita e aprova o pedido de compra.";
+  if (!mudaSituacao) return null;
+  if (sit === "cancelado" && de === "enviado" && antes.solicitante_usuario_id === ctx.id) return null;
+  if (sit === "comprado" && ctx.almox === "almoxarife") return null;
+  return "S\xF3 o administrador edita e aprova o pedido de compra.";
 }
 
 // ../dominio/src/doacao.ts
@@ -1192,6 +1267,7 @@ function violacaoAlmox(col, antes, depois, ctx) {
     if (depois.minimo !== void 0 && depois.minimo !== null && Number(depois.minimo) < 0) return "O m\xEDnimo n\xE3o pode ser negativo.";
     return null;
   }
+  if (col.nome === "almox_compra") return violacaoCompra(antes, depois, ctx);
   if (col.nome !== "almox_pedido") return null;
   if (!antes) {
     if (depois.situacao !== "enviado") return "O pedido ao almoxarifado come\xE7a como enviado.";
@@ -2052,7 +2128,7 @@ var APROVADA = ["aprovada", "aprovada_parcial"];
 var dia3 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
 var mudou2 = (antes, depois, campo) => (antes ? antes[campo] : void 0) !== depois[campo];
 function notificacaoPara(colecao2, antes, depois, ctx) {
-  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
   if (depois.excluido && colecao2 !== "matriz") return null;
   if (depois.atualizado_por === ctx.id || !antes && depois.criado_por === ctx.id) return null;
   const id = String((_a = depois.id) != null ? _a : "");
@@ -2099,6 +2175,18 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
     if (!meu && sit === "cancelado" && (temPermissao(ctx, "almox_aprovar") || ctx.almox === "almoxarife")) return { titulo: "Pedido ao almoxarifado cancelado", texto: `${String((_h = depois.solicitante_nome) != null ? _h : "Quem pediu")} cancelou o pedido ${codigo}.`, rota, tipo: "atencao" };
     return null;
   }
+  if (colecao2 === "almox_compra") {
+    if (antes && !mudou2(antes, depois, "situacao")) return null;
+    const meu = depois.solicitante_usuario_id === ctx.id;
+    const rota = `/almoxarifado/compras/${id}`;
+    const nome = String((_i = depois.nome) != null ? _i : "item");
+    const sit = String((_j = depois.situacao) != null ? _j : "");
+    if (sit === "enviado" && !meu && ctx.gestorGeral) return { titulo: "Pedido de compra", texto: `${String((_k = depois.solicitante_nome) != null ? _k : "Algu\xE9m")} pediu: ${nome}.`, rota, tipo: "atencao" };
+    if (sit === "aprovado" && meu) return { titulo: "Compra aprovada", texto: `${nome} entrou na lista de compras.`, rota, tipo: "bom" };
+    if (sit === "recusado" && meu) return { titulo: "Compra recusada", texto: `${nome}. ${String((_l = depois.motivo) != null ? _l : "")}`.trim(), rota, tipo: "atencao" };
+    if (sit === "comprado" && meu) return { titulo: "O item chegou", texto: `${nome} j\xE1 est\xE1 no almoxarifado.`, rota, tipo: "bom" };
+    return null;
+  }
   if (colecao2 === "plantio" && !antes && temPermissao(ctx, "vistoria", depois.viveiro_id)) {
     return { titulo: "Plantio registrado", texto: "Quem recebeu as mudas registrou o plantio. Confira as fotos.", rota: `/pos-plantio/${id}`, tipo: "bom" };
   }
@@ -2107,13 +2195,13 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
   }
   if (colecao2 === "transferencia") {
     const perm = depois.tipo === "mudas" ? "producao" : "lotes_sementes";
-    const oque = `${descreverQuantidade(depois)} de ${String((_i = depois.especie_nome) != null ? _i : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
+    const oque = `${descreverQuantidade(depois)} de ${String((_m = depois.especie_nome) != null ? _m : depois.tipo === "mudas" ? "mudas" : "sementes")}`;
     const rota = `/transferencias/${id}`;
-    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_j = depois.viveiro_origem_nome) != null ? _j : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_k = depois.lote_destino_codigo) != null ? _k : "novo")} deste viveiro.`, rota, tipo: "bom" };
+    if (mudou2(antes, depois, "situacao") && depois.situacao === "recebida" && temPermissao(ctx, perm, depois.viveiro_destino_id) && !temPermissao(ctx, perm, depois.viveiro_origem_id)) return { titulo: depois.tipo === "mudas" ? "Chegaram mudas de outro viveiro" : "Chegaram sementes de outro viveiro", texto: `${String((_n = depois.viveiro_origem_nome) != null ? _n : "Outro viveiro")} enviou ${oque}. J\xE1 est\xE3o no lote ${String((_o = depois.lote_destino_codigo) != null ? _o : "novo")} deste viveiro.`, rota, tipo: "bom" };
     return null;
   }
   if (colecao2 === "pedido_acesso" && !antes && depois.situacao === "pendente" && temPermissao(ctx, "equipe", depois.viveiro_id)) {
-    return { titulo: "Novo pedido de acesso", texto: `${String((_l = depois.nome) != null ? _l : "Algu\xE9m")} quer entrar na equipe como ${String((_m = depois.perfil) != null ? _m : "")}.`, rota: "/equipe", tipo: "atencao" };
+    return { titulo: "Novo pedido de acesso", texto: `${String((_p = depois.nome) != null ? _p : "Algu\xE9m")} quer entrar na equipe como ${String((_q = depois.perfil) != null ? _q : "")}.`, rota: "/equipe", tipo: "atencao" };
   }
   return null;
 }

@@ -73,7 +73,7 @@ export function PainelGestao() {
   const [gerando, setGerando] = useState('');
   const hoje = iso(new Date());
 
-  const base = useMemo(() => dados && { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, hoje }, [dados, hoje]);
+  const base = useMemo(() => dados && { itens: dados.itens.map((i) => i.reg), movs: dados.movs, pedidos: dados.pedidos, compras: dados.compras, hoje }, [dados, hoje]);
   const filtros = useMemo<FiltrosGestao>(() => {
     if (!dias) return f;
     const d = new Date();
