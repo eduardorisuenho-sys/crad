@@ -1,7 +1,7 @@
 /**
  * Animação da logomarca em vetor (água, semente, broto, folhas, orvalho). `quadro(t)` desenha
  * qualquer instante, em segundos; de FIM em diante é a logomarca oficial, sem deformação.
- * As peças (pecas.json) foram traçadas da logomarca oficial (public/marca/simbolo.png).
+ * As peças (pecas.json) são a logomarca oficial (public/marca/simbolo.png) redesenhada em curvas.
  */
 import pecas from './pecas.json';
 
@@ -87,7 +87,7 @@ export function criarLogo(alvo: HTMLElement): (t: number) => void {
 ${BOLHAS.map((b) => `<circle data-b r="${b[2]}" fill="none" stroke="#fff" stroke-width="1.6"/>`).join('')}
 <path data-n="reflexo" d="M146 392C143 352 165 316 190 286" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" pathLength="1"/>
 <g data-n="semente"><path d="M0 -13C8 -7 9 6 0 13C-9 6 -8 -7 0 -13Z" fill="#48672f"/><path d="M1 -8C4 -2 4 4 1 9" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></g></g>
-<g mask="url(#${i}g)"><path data-n="tronco" fill="var(--fundo,#fff)"/><path data-n="galhos" stroke-width=".7"/></g>
+<g mask="url(#${i}g)"><path data-n="tronco" fill="var(--fundo,#fff)" stroke="var(--fundo,#fff)" stroke-width=".9"/><path data-n="galhos" stroke-width=".7"/></g>
 <g clip-path="url(#${i}c)"><rect data-n="brilho" x="-45" y="180" width="90" height="320" fill="url(#${i}b)"/></g>
 ${FOLHAS.map(() => '<path data-f stroke-width=".7"/>').join('')}
 <path data-n="verde" fill="#48672f" d="${P.verde}"/>

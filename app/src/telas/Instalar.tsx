@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Icone } from '../componentes/Icone';
 import { QrDoApp } from '../componentes/QrDoApp';
-import { LogoAnimado } from '../componentes/LogoAnimado';
+import { LogoCrad } from '../componentes/LogoCrad';
 import { Pagina as Tela } from '../modulos/catalogo/Pagina';
 import { useInstalacao } from '../plataforma/instalacao';
 
@@ -59,7 +59,7 @@ export function Instalar() {
   return (
     <Tela titulo="Baixar o CRAD">
 <div className="marca-inicio">
-        <LogoAnimado />
+        <LogoCrad />
         {/* "CRAD" já está na animação; o texto fica para leitores de tela */}
         <strong className="so-leitor">CRAD</strong>
         <small>Centro de Recuperação de Áreas Degradadas</small>

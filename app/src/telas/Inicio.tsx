@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { BotaoInstalar } from '../componentes/BotaoInstalar';
 import { Contador, rotuloComPendencias } from '../componentes/Contador';
 import { Icone } from '../componentes/Icone';
-import { LogoAnimado } from '../componentes/LogoAnimado';
+import { LogoCrad } from '../componentes/LogoCrad';
 import { LigarAvisos } from '../componentes/LigarAvisos';
 import { Tela } from '../componentes/Tela';
 import { useApp } from '../contexto';
@@ -54,10 +54,10 @@ export function Inicio() {
       titulo={`Olá, ${sessao?.nome?.split(' ')[0] || 'bem-vindo'}`}
       voltar={false}
       acima={
-        // animação de abertura (uma vez por abertura do app) e o nome do Centro em texto, nítido em qualquer tela
+        // logomarca e o nome do Centro em texto, nítidos em qualquer tela
         <div className="marca-inicio" data-testid="marca-inicio">
-          <LogoAnimado />
-          {/* "CRAD" já está na animação; o texto fica para leitores de tela */}
+          <LogoCrad />
+          {/* "CRAD" já está no desenho; o texto fica para leitores de tela */}
           <strong className="so-leitor">CRAD</strong>
           <small>Centro de Recuperação de Áreas Degradadas</small>
         </div>

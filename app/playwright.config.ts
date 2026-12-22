@@ -18,6 +18,8 @@ export default defineConfig({
     baseURL: `http://localhost:${porta}`,
     ...devices['Pixel 5'],
     locale: 'pt-BR',
+    // sem a abertura animada por cima da tela (ela tem o próprio teste: abertura.spec.ts)
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: chromiumLocal ? { executablePath: chromiumLocal } : {},
   },
   webServer: { command: `npx vite preview --port ${porta} --strictPort`, port: porta, reuseExistingServer: true },
