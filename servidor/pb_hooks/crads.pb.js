@@ -525,10 +525,19 @@ routerAdd("POST", "/api/crads/almox/identificar", (e) => {
   }
 }, $apis.requireAuth("users"), $apis.bodyLimit(8 << 20));
 
+routerAdd("POST", "/api/crads/almox/classificar", (e) => {
+  const crads = require(`${__hooks}/lib/crads.js`);
+  try {
+    return e.json(200, crads.almoxClassificar($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
+}, $apis.requireAuth("users"), $apis.bodyLimit(1 << 20));
+
 routerAdd("GET", "/api/crads/almox/imagens", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {
-    return e.json(200, crads.almoxImagens($app, e.auth, e.requestInfo().query.q || ""));
+    return e.json(200, crads.almoxImagens($app, e.auth, e.requestInfo().query.q || "", e.requestInfo().query.en || ""));
   } catch (err) {
     throw new BadRequestError(String(err).replace(/^Error: /, ""));
   }

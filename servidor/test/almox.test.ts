@@ -36,6 +36,15 @@ function subirFalso(): Promise<void> {
         return res.end('{"error":{"code":404}}');
       }
       if (req.url?.startsWith('/v1beta/models?')) return res.end(JSON.stringify({ models: [{ name: 'models/gemini-9-flash-image', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-9-flash-lite', supportedGenerationMethods: ['generateContent'] }] }));
+      if (req.url?.includes(':generateContent') && corpo.includes('Lista:')) {
+        const lista = [{ nome: 'Pá de bico', descricao: 'Ferramenta para cavar.', categoria: 'ferramenta', unidade: 'unidade', busca: 'garden shovel' }, { nome: 'Luva de raspa', descricao: 'Proteção das mãos.', categoria: 'epi', unidade: 'par', busca: 'leather work gloves' }];
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(lista) }] } }] }));
+      }
+      if (req.url?.startsWith('/w/api.php')) {
+        const termo = decodeURIComponent(/gsrsearch=([^&]*)/.exec(req.url)?.[1] ?? '');
+        if (!termo.startsWith('garden shovel')) return res.end('{}');
+        return res.end(JSON.stringify({ query: { pages: { '9': { index: 1, imageinfo: [{ thumburl: 'https://upload.exemplo.org/pa.jpg', descriptionurl: 'https://commons.exemplo.org/pa', extmetadata: { Artist: { value: '<a href="x">Beltrano</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] } } } }));
+      }
       if (req.url?.includes(':generateContent')) {
         const resposta = { nome: 'Substrato para mudas florestais 25 kg', descricao: 'Saco plástico com casca de pinus e vermiculita.', categoria: 'insumo', unidade: 'saco', certeza: 'alta' };
         return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(resposta) }] } }] }));
@@ -61,7 +70,7 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
 
   beforeAll(async () => {
     await subirFalso();
-    s = await subirServidor({ CRADS_GEMINI_URL: `http://127.0.0.1:${portaFalso}`, CRADS_OPENVERSE_URL: `http://127.0.0.1:${portaFalso}` });
+    s = await subirServidor({ CRADS_GEMINI_URL: `http://127.0.0.1:${portaFalso}`, CRADS_OPENVERSE_URL: `http://127.0.0.1:${portaFalso}`, CRADS_COMMONS_URL: `http://127.0.0.1:${portaFalso}` });
     admin = await criarUsuario(s, 'admin@almox.local', { gestor_geral: true });
     almox = await criarUsuario(s, 'almoxarife@almox.local');
     pede = await criarUsuario(s, 'pede@almox.local');
@@ -114,6 +123,22 @@ describe.skipIf(!temPocketBase)('almoxarifado central no servidor', () => {
   it('imagens ilustrativas de uso livre (Openverse), com o crédito', async () => {
     const r = await chamar(s, almox.token, 'GET', '/api/crads/almox/imagens?q=luva');
     expect(r.dados.imagens[0]).toMatchObject({ url: 'https://exemplo.org/luva.jpg', credito: 'Fulano · CC BY 4.0 · Openverse' });
+    // com o termo em inglês da IA: primeiro o Wikimedia Commons, depois o Openverse
+    const r2 = await chamar(s, almox.token, 'GET', '/api/crads/almox/imagens?q=p%C3%A1&en=garden%20shovel');
+    expect(r2.dados.imagens.map((i: { url: string }) => i.url)).toEqual(['https://upload.exemplo.org/pa.jpg', 'https://exemplo.org/luva.jpg']);
+    expect(r2.dados.imagens[0].credito).toBe('Beltrano · CC BY-SA 4.0 · Wikimedia Commons');
+  });
+
+  it('a IA completa a lista (planilha): nome corrigido, categoria, unidade e termo de busca da foto', async () => {
+    expect((await chamar(s, almox.token, 'POST', '/api/crads/almox/classificar', { nomes: ['pa'] })).status).toBe(200);
+    await chamar(s, admin.token, 'POST', '/api/crads/almox/ia', { limite_dia: 50 });
+    const r = await chamar(s, almox.token, 'POST', '/api/crads/almox/classificar', { nomes: ['pa', 'luva raspa'] });
+    expect(r.dados.ok).toBe(true);
+    expect(r.dados.itens).toEqual([
+      { original: 'pa', nome: 'Pá de bico', descricao: 'Ferramenta para cavar.', categoria: 'ferramenta', unidade: 'unidade', busca: 'garden shovel' },
+      { original: 'luva raspa', nome: 'Luva de raspa', descricao: 'Proteção das mãos.', categoria: 'epi', unidade: 'par', busca: 'leather work gloves' },
+    ]);
+    expect((await chamar(s, pede.token, 'POST', '/api/crads/almox/classificar', { nomes: ['pa'] })).status).toBe(400);
   });
 
   it('cadastro, entrada, pedido, aprovação só do administrador e entrega com baixa', async () => {

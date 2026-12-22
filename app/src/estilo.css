@@ -628,3 +628,8 @@ input.campo-quantidade, .campo-quantidade input { background: var(--verde-10) !i
 .foto-opcao.ativo { border-color: var(--verde); }
 .passos { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 .pequeno { min-height: 40px; padding: 6px 12px; width: auto; }
+
+.foto-escolhida-almox { display: flex; gap: 12px; align-items: center; }
+.foto-escolhida-texto { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.foto-escolhida-texto .foto-par { display: flex; flex-direction: column; gap: 6px; }
+.erro-texto { color: var(--erro); }

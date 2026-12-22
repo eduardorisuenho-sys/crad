@@ -17,7 +17,13 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await entrarComoGestora(g);
   await g.locator('.grade-blocos').getByRole('link', { name: /^Almoxarifado/ }).click();
   await g.getByTestId('cadastrar-item').click();
+  // sem foto não salva
   await g.getByLabel('Quantidade').fill('10');
+  await g.getByLabel('Nome do item').fill(nome);
+  await g.getByRole('button', { name: 'Salvar item' }).click();
+  await expect(g.getByRole('alert')).toContainText('Todo item precisa de foto');
+  await g.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(g.getByTestId('aviso-ia')).toBeVisible();
   await g.getByLabel('Nome do item').fill(nome);
   await g.getByLabel('Categoria').selectOption('epi');
   await g.getByLabel('Unidade', { exact: true }).fill('par');
@@ -109,4 +115,31 @@ test('almoxarifado: com foto e sem a chave da IA, o app avisa e a pessoa preench
   await expect(page.getByTestId('saldo-item')).toContainText('2 unidades');
   await expect(page.locator('img').first()).toBeVisible();
   await expect.poll(async () => (await lerDoServidor('almox_item')).find((i) => i.nome === nome)?.preenchido_por, { timeout: 20_000 }).toBe('manual');
+});
+
+test('almoxarifado: planilha Excel vira lista; sem IA, todo item precisa de foto (tirada ou anexada)', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { escreverXlsx } = await import('../../dominio/src/index');
+  const { writeFileSync, mkdtempSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const sufixo = Date.now().toString(36);
+  const arq = join(mkdtempSync(join(tmpdir(), 'almox-')), 'lista.xlsx');
+  writeFileSync(arq, escreverXlsx([{ nome: 'Itens', linhas: [['Item', 'Quantidade', 'Unidade'], [`Pá de bico ${sufixo}`, 3, 'unidade'], [`Regador ${sufixo}`, 2, '']] }]));
+  await entrarComoGestora(page);
+  await page.goto('/almoxarifado/lista');
+  await page.getByTestId('anexar-planilha-almox').locator('input').setInputFiles(arq);
+  await expect(page.getByTestId('linha-lista-almox')).toHaveCount(2);
+  await expect(page.getByLabel(`Quantidade de Pá de bico ${sufixo}`)).toHaveValue('3');
+  await expect(page.getByText('Procurando fotos…')).toHaveCount(0, { timeout: 60_000 });
+  // no ambiente de teste não há fotos livres da internet: cada item fica sem foto até a pessoa tirar ou anexar
+  await expect(page.getByTestId('linha-lista-almox').first()).toContainText('Falta a foto');
+  await page.getByRole('button', { name: 'Salvar 2 itens' }).click();
+  await expect(page.getByRole('alert')).toContainText('Todo item precisa de foto');
+  for (const l of await page.getByTestId('linha-lista-almox').all()) await l.locator('input[type=file]').first().setInputFiles(fileURLToPath(new URL('./fixtures/foto.jpg', import.meta.url)));
+  await expect(page.getByText('Foto sua')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Salvar 2 itens' }).click();
+  await expect(page.getByTestId('lista-tem')).toContainText(`Pá de bico ${sufixo}`);
+  await expect(page.getByTestId('lista-tem')).toContainText(`Regador ${sufixo}`);
+  await expect.poll(async () => (await lerDoServidor('almox_item')).filter((i) => String(i.nome).endsWith(sufixo) && i.miniatura).length, { timeout: 20_000 }).toBe(2);
 });

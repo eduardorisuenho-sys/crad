@@ -90,6 +90,7 @@ export function NovoItem() {
     setErro('');
     const q = lerNumero(v.quantidade);
     const minimo = v.minimo.trim() ? lerNumero(v.minimo) : 0;
+    if (!foto) return setErro('Todo item precisa de foto: tire ou anexe a foto do item.');
     if (!v.nome.trim()) return setErro('Escreva o nome do item.');
     if (q === null || q < 0) return setErro('Escreva a quantidade (0 se ainda não tem).');
     if (minimo === null || minimo < 0) return setErro('Confira o mínimo.');

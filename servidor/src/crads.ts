@@ -2896,17 +2896,71 @@ Responda só em JSON, em português do Brasil, com:
 Se não der para identificar, use nome vazio e certeza baixa. Não invente marca nem medida que não aparecem.`;
 
 function chamarGemini(chave: string, modelo: string, imagem: string, tipo: string): { status: number; json: any } {
+  return pedirGemini(chave, modelo, [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }], 15);
+}
+
+function pedirGemini(chave: string, modelo: string, parts: unknown[], timeout: number): { status: number; json: any } {
   const r = $http.send({
     url: `${baseGemini()}/v1beta/models/${encodeURIComponent(modelo)}:generateContent`,
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': chave },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: PROMPT_IA }, { inline_data: { mime_type: tipo, data: imagem } }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-    }),
-    timeout: 15,
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2 } }),
+    timeout,
   });
   return { status: r.statusCode, json: r.json };
+}
+
+const textoGemini = (json: any) => String(json?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? '').join('') ?? '').replace(/^```(json)?|```$/g, '').trim();
+
+const PROMPT_LISTA = `Você ajuda o almoxarifado de um órgão ambiental brasileiro (viveiros de mudas nativas).
+Para cada item da lista (nomes escritos por pessoas, às vezes curtos ou com erro), responda só em JSON: uma lista na mesma ordem, cada um com
+- nome: nome claro em português (corrija a grafia; mantenha medidas e marcas escritas; não invente)
+- descricao: 1 frase do que é e para que serve
+- categoria: uma de ${CATEGORIAS_ALMOX.join(', ')}
+- unidade: como se conta no estoque, uma de unidade, par, caixa, pacote, saco, kg, g, litro, ml, metro, rolo, galão, frasco, jogo
+- busca: 2 a 4 palavras EM INGLÊS para achar uma foto do objeto num banco de imagens (ex.: "garden shovel", "leather work gloves")
+Lista:
+`;
+
+/** POST /api/crads/almox/classificar — a IA completa uma lista de nomes (categoria, unidade, descrição e termo de busca da foto). Conta 1 uso do dia. */
+export function almoxClassificar(app: App, auth: RecordPB, corpo: { nomes?: unknown }) {
+  const ctx = contextoDe(app, auth);
+  if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife cadastra itens.');
+  const nomes = (Array.isArray(corpo.nomes) ? corpo.nomes : []).map((n) => String(n ?? '').trim().slice(0, 120)).filter(Boolean).slice(0, 60);
+  if (!nomes.length) return { ok: false, motivo: 'vazio', itens: [] };
+  const chave = lerConfig(app, 'gemini_chave').valor;
+  if (!chave) return { ok: false, motivo: 'sem_chave', mensagem: 'A IA ainda não foi ligada pelo administrador.', itens: [] };
+  const limite = lerConfig(app, 'ia_limite_dia').numero || LIMITE_IA_PADRAO;
+  const usos = usoIaHoje(app);
+  if (usos >= limite) return { ok: false, motivo: 'limite', mensagem: 'O limite da IA de hoje acabou.', itens: [] };
+  gravarConfig(app, 'ia_uso', hojeDia(), usos + 1);
+  let modelo = lerConfig(app, 'gemini_modelo').valor || MODELO_IA_PADRAO;
+  const parts = [{ text: PROMPT_LISTA + nomes.map((n, i) => `${i + 1}. ${n}`).join('\n') }];
+  try {
+    let r = pedirGemini(chave, modelo, parts, 25);
+    if (r.status === 404) {
+      const outro = modeloDisponivel(chave);
+      if (outro && outro !== modelo) {
+        modelo = outro;
+        gravarConfig(app, 'gemini_modelo', modelo);
+        r = pedirGemini(chave, modelo, parts, 25);
+      }
+    }
+    if (r.status !== 200) return { ok: false, motivo: r.status === 429 ? 'limite' : 'erro', mensagem: 'A IA não respondeu agora.', itens: [] };
+    const d = JSON.parse(textoGemini(r.json));
+    const lista: any[] = Array.isArray(d) ? d : Array.isArray(d?.itens) ? d.itens : [];
+    return {
+      ok: true,
+      itens: nomes.map((original, i) => {
+        const x = lista[i] ?? {};
+        const categoria = (CATEGORIAS_ALMOX as readonly string[]).includes(String(x.categoria)) ? String(x.categoria) : 'outro';
+        return { original, nome: String(x.nome ?? '').trim().slice(0, 120) || original, descricao: String(x.descricao ?? '').trim().slice(0, 400), categoria, unidade: String(x.unidade ?? 'unidade').trim().toLowerCase().slice(0, 20) || 'unidade', busca: String(x.busca ?? '').trim().slice(0, 60) };
+      }),
+    };
+  } catch (err) {
+    console.log('IA da lista do almoxarifado: ' + String(err));
+    return { ok: false, motivo: 'erro', mensagem: 'A IA não respondeu agora.', itens: [] };
+  }
 }
 
 /** Se o modelo escolhido saiu do ar, acha um "flash" que a conta pode usar. */
@@ -2957,29 +3011,76 @@ export function almoxIdentificar(app: App, auth: RecordPB, corpo: { imagem?: str
 }
 
 const baseOpenverse = () => (($os?.getenv?.('CRADS_OPENVERSE_URL') as string) || 'https://api.openverse.org').replace(/\/$/, '');
+const baseCommons = () => (($os?.getenv?.('CRADS_COMMONS_URL') as string) || 'https://commons.wikimedia.org').replace(/\/$/, '');
+const semTags = (t: unknown) => String(t ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
-/** GET /api/crads/almox/imagens?q= — fotos ilustrativas de uso livre (Openverse) para o cadastro por lista. */
-export function almoxImagens(app: App, auth: RecordPB, q: string) {
+interface ImagemLivre {
+  url: string;
+  original: string;
+  credito: string;
+}
+
+function imagensCommons(termo: string): ImagemLivre[] {
+  try {
+    const url = `${baseCommons()}/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`${termo} filetype:bitmap`)}&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=320`;
+    const r = $http.send({ url, method: 'GET', headers: { accept: 'application/json', 'user-agent': 'CRAD-almoxarifado/1.0 (app de viveiros)' }, timeout: 6 });
+    if (r.statusCode !== 200) return [];
+    const paginas = Object.values((r.json?.query?.pages ?? {}) as Record<string, any>).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    return paginas
+      .map((p) => {
+        const ii = p.imageinfo?.[0] ?? {};
+        const m = ii.extmetadata ?? {};
+        return { url: String(ii.thumburl || ''), original: String(ii.descriptionurl || ''), credito: [semTags(m.Artist?.value).slice(0, 60), semTags(m.LicenseShortName?.value), 'Wikimedia Commons'].filter(Boolean).join(' · ') };
+      })
+      .filter((i) => /^https:\/\//.test(i.url));
+  } catch {
+    return [];
+  }
+}
+
+function imagensOpenverse(termo: string): ImagemLivre[] {
+  try {
+    const r = $http.send({ url: `${baseOpenverse()}/v1/images/?q=${encodeURIComponent(termo)}&page_size=6&mature=false`, method: 'GET', headers: { accept: 'application/json' }, timeout: 6 });
+    if (r.statusCode !== 200) return [];
+    return ((r.json?.results as any[]) ?? [])
+      .slice(0, 6)
+      .map((i) => ({
+        url: String(i.thumbnail || i.url || ''),
+        original: String(i.foreign_landing_url || i.url || ''),
+        credito: [i.creator ? String(i.creator) : '', i.license ? `CC ${String(i.license).toUpperCase()}${i.license_version ? ' ' + String(i.license_version) : ''}` : '', 'Openverse'].filter(Boolean).join(' · '),
+      }))
+      .filter((i) => /^https:\/\//.test(i.url));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * GET /api/crads/almox/imagens?q=&en= — fotos ilustrativas de uso livre para o cadastro por lista.
+ * Procura com o termo em inglês dado pela IA (en) e com o nome em português, primeiro no
+ * Wikimedia Commons (fotos de objetos) e depois no Openverse. Sem repetir.
+ */
+export function almoxImagens(app: App, auth: RecordPB, q: string, en = '') {
   const ctx = contextoDe(app, auth);
   if (!ctx.gestorGeral && ctx.almox !== 'almoxarife') throw new Error('Só o almoxarife cadastra itens.');
-  const termo = String(q ?? '').trim().slice(0, 80);
-  if (!termo) return { imagens: [] };
-  try {
-    const r = $http.send({ url: `${baseOpenverse()}/v1/images/?q=${encodeURIComponent(termo)}&page_size=6&mature=false`, method: 'GET', headers: { accept: 'application/json' }, timeout: 10 });
-    if (r.statusCode !== 200) return { imagens: [] };
-    const lista = ((r.json?.results as any[]) ?? []).slice(0, 6);
-    return {
-      imagens: lista
-        .map((i) => ({
-          url: String(i.thumbnail || i.url || ''),
-          original: String(i.foreign_landing_url || i.url || ''),
-          credito: [i.creator ? String(i.creator) : '', i.license ? `CC ${String(i.license).toUpperCase()}${i.license_version ? ' ' + String(i.license_version) : ''}` : '', 'Openverse'].filter(Boolean).join(' · '),
-        }))
-        .filter((i) => /^https:\/\//.test(i.url)),
-    };
-  } catch {
-    return { imagens: [] };
-  }
+  const pt = String(q ?? '').trim().slice(0, 80);
+  const ing = String(en ?? '').trim().slice(0, 80);
+  if (!pt && !ing) return { imagens: [] };
+  const vistas = new Set<string>();
+  const out: ImagemLivre[] = [];
+  const juntar = (lista: ImagemLivre[], max: number) => {
+    let n = 0;
+    for (const i of lista) {
+      if (out.length >= 8 || n >= max || vistas.has(i.url)) continue;
+      vistas.add(i.url);
+      out.push(i);
+      n++;
+    }
+  };
+  if (ing) juntar(imagensCommons(ing), 4);
+  if (pt) juntar(imagensCommons(pt), 2);
+  if (out.length < 6) juntar(imagensOpenverse(ing || pt), 6 - out.length);
+  return { imagens: out };
 }
 
 function lerPedidoAlmox(tx: App, id: string): Registro {

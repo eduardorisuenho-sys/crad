@@ -867,7 +867,9 @@ Botão **Almoxarifado** na tela inicial (a Ajuda continua como está). Serve par
 
 **Cadastrar item pela foto:** a pessoa tira (ou anexa) a foto e a IA começa sozinha. Em poucos segundos aparecem nome, descrição, categoria e unidade (em azul, para conferir); a pessoa põe a **quantidade** e salva. Se a IA não conseguir (sem internet, sem chave, limite do dia, mais de 15 s), aparece "Não deu para identificar agora. Preencha você mesmo." e os campos ficam livres. A IA nunca apaga o que a pessoa já escreveu. Fica anotado no item se foi "preenchido pela IA" ou "à mão".
 
-**Cadastrar por lista:** um item por linha; o servidor busca fotos de uso livre no **Openverse** (com crédito, marcadas como "ilustrativa"). Escolhe a foto, a unidade e a quantidade.
+**Cadastrar por lista ou planilha:** escreva um item por linha ou anexe uma planilha **Excel (.xlsx) ou CSV** (coluna "Item"; "Quantidade" e "Unidade" opcionais; sem cabeçalho, A = item, B = quantidade, C = unidade). A IA completa nome, descrição, categoria e unidade e dá um termo de busca em inglês; o servidor procura fotos de uso livre no **Wikimedia Commons** e no **Openverse** (com crédito, marcadas como "ilustrativa"). Fotos que não abrem somem da lista sozinhas.
+
+**Todo item tem foto:** a tirada/anexada pela pessoa ou a ilustrativa escolhida. Sem foto, o app não salva.
 
 **Estoque sempre bate com o histórico:** a quantidade só muda por **entrada**, **saída** (com destino) ou **acerto** (com motivo). O saldo nunca fica negativo (o servidor recusa, mesmo com dois celulares sem internet). "Desfazer" não apaga: registra um acerto ligado ao lançamento. Editar o item guarda o que era, o que ficou, quem e quando.
 
