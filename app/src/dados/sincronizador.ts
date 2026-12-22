@@ -2,7 +2,7 @@
  * Sincronização: envia a fila, sobe os arquivos e recebe as alterações.
  * Pode ser chamada a qualquer momento; sem sinal, nada se perde.
  */
-import type { Operacao, Registro, RespostaEnvio, RespostaRecebimento } from '@crads/dominio';
+import { gerarId, type Operacao, type Registro, type RespostaEnvio, type RespostaRecebimento } from '@crads/dominio';
 import type { BancoCrads, ItemFila } from './db';
 import { agora } from './relogio';
 
@@ -33,6 +33,9 @@ export type AoReceber = (colecao: string, antes: Registro | undefined, depois: R
 /** O código fica escrito numa etiqueta ou plaqueta: se mudar, a pessoa precisa saber. */
 const COM_ETIQUETA = ['matriz', 'lote_sementes', 'lote_mudas'];
 
+/** App mais novo que o servidor: não é recusa, é só esperar o servidor ser atualizado. */
+const servidorAntigo = (motivo: unknown) => String(motivo ?? '').startsWith('coleção desconhecida');
+
 export class Sincronizador {
   private rodando: Promise<ResumoSync> | null = null;
 
@@ -58,6 +61,7 @@ export class Sincronizador {
     const resumo: ResumoSync = { enviadas: 0, recebidos: 0, arquivos: 0, avisos: 0 };
     // fecha os avisos antigos de troca de código do que não tem etiqueta (pedidos, almoxarifado)
     await this.db._avisos.filter((a) => a.tipo === 'codigo' && !a.resolvido && !COM_ETIQUETA.includes(a.colecao)).modify({ resolvido: true });
+    await this.retomarEspera();
     await this.enviarFila(resumo);
     await this.enviarArquivos(resumo);
     await this.receber(resumo);
@@ -65,12 +69,27 @@ export class Sincronizador {
     return resumo;
   }
 
+  /** Volta a tentar o que um servidor ainda não atualizado não conhecia (inclusive o que já tinha virado aviso). */
+  private async retomarEspera() {
+    await this.db._fila.filter((o) => !!o.espera).modify({ espera: false });
+    for (const a of await this.db._avisos.filter((x) => x.tipo === 'rejeitada' && !x.resolvido && servidorAntigo(x.mensagem)).toArray()) {
+      const op = (a.detalhes as { operacao?: ItemFila }).operacao;
+      if (!op || !this.db.tables.some((t) => t.name === op.colecao)) continue;
+      const { n: _n, enviando: _e, espera: _s, ...dados } = op;
+      await this.db.transaction('rw', [this.db.colecao(op.colecao), this.db._fila, this.db._avisos], async () => {
+        await this.db._fila.add({ ...dados, op_id: gerarId() });
+        await this.db.colecao(op.colecao).update(op.registro_id, { _rejeitado: undefined });
+        await this.db._avisos.update(a.id, { resolvido: true });
+      });
+    }
+  }
+
   private async enviarFila(resumo: ResumoSync) {
     // Sobras de uma rodada interrompida voltam a ser enviáveis.
     await this.db._fila.filter((o) => !!o.enviando).modify({ enviando: false });
     for (;;) {
       const lote = await this.db.transaction('rw', this.db._fila, async () => {
-        const ops = await this.db._fila.orderBy('n').limit(LOTE_ENVIO).toArray();
+        const ops = await this.db._fila.orderBy('n').filter((o) => !o.espera).limit(LOTE_ENVIO).toArray();
         for (const o of ops) await this.db._fila.update(o.n!, { enviando: true });
         return ops;
       });
@@ -80,7 +99,7 @@ export class Sincronizador {
       try {
         resposta = await this.transporte.enviar(
           this.dispositivoId(),
-          lote.map(({ n: _n, enviando: _e, ...op }) => op),
+          lote.map(({ n: _n, enviando: _e, espera: _s, ...op }) => op),
         );
       } catch (err) {
         await this.db._fila.where('n').anyOf(lote.map((o) => o.n!)).modify({ enviando: false });
@@ -90,9 +109,14 @@ export class Sincronizador {
       for (const res of resposta.resultados) {
         const op = lote.find((o) => o.op_id === res.op_id);
         if (!op) continue;
+        if (res.status === 'rejeitada' && servidorAntigo(res.motivo)) {
+          // número novo: o servidor guarda a resposta de cada operação e repetiria a recusa
+          await this.db._fila.update(op.n!, { op_id: gerarId(), enviando: false, espera: true });
+          continue;
+        }
         await this.aplicarResultado(op, res, resumo);
+        resumo.enviadas++;
       }
-      resumo.enviadas += lote.length;
     }
   }
 

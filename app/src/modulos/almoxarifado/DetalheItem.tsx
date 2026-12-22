@@ -13,7 +13,7 @@ import { BotaoFoto } from '../../componentes/BotaoFoto';
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
-import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
+import { CAMPO_DECIMAL, lerNumero, mostrarNumero } from '../../plataforma/numero';
 import { comprimirFoto } from '../../plataforma/imagem';
 import { CLASSE_SITUACAO, dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 import { FotoItem } from './FotoItem';
@@ -23,7 +23,7 @@ const ROTULO_CAMPO: Record<string, string> = { nome: 'Nome', descricao: 'Descri�
 
 export function DetalheItem() {
   const { id = '' } = useParams();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { db, repo, online } = useApp();
   const dados = useAlmox();
   const papel = usePapelAlmox();
@@ -47,7 +47,7 @@ export function DetalheItem() {
     setErro('');
     setMsg('');
     setAcao(acao === a ? '' : a);
-    if (a === 'editar') setEd({ nome: item!.nome, descricao: item!.descricao, categoria: item!.categoria, unidade: item!.unidade, minimo: item!.minimo ? String(item!.minimo) : '', local: item!.local });
+    if (a === 'editar') setEd({ nome: item!.nome, descricao: item!.descricao, categoria: item!.categoria, unidade: item!.unidade, minimo: item!.minimo ? mostrarNumero(item!.minimo) : '', local: item!.local });
     else setF({ quantidade: '', destino: '', destino_viveiro_id: '', recebedor: '', motivo: '', sinal: '-' });
   }
 
@@ -79,6 +79,7 @@ export function DetalheItem() {
       if (compra) await repo.salvar('almox_compra', { situacao: 'comprado', item_id: id, comprado_em: new Date().toISOString(), comprado_por_nome: papel.nome }, compra.id);
       setMsg(acao === 'entrada' ? 'Entrada registrada.' : acao === 'saida' ? f.recebedor.trim() ? 'Saída registrada e entregue.' : 'Saída registrada. Falta confirmar quem recebeu.' : 'Acerto registrado.');
       setAcao('');
+      setParams({}, { replace: true }); // reabrir a tela não traz a mesma entrada de novo
     } catch (e2) {
       setErro(e2 instanceof Error ? e2.message : 'Não foi possível salvar.');
     } finally {

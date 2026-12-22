@@ -14,6 +14,8 @@ export async function chamarAlmox<T>(sessao: Sessao | null, caminho: string, cor
     throw new Error('Sem internet. Tente de novo quando o sinal voltar.');
   }
   const d = await r.json().catch(() => ({}));
+  // resposta padrão do servidor quando ainda não tem esta função
+  if (r.status === 404 && /requested resource/i.test(String((d as { message?: string }).message ?? ''))) throw new Error('O servidor precisa ser atualizado. Avise o administrador.');
   if (!r.ok) throw new Error(String((d as { message?: string }).message ?? 'O servidor não respondeu.'));
   return d as T;
 }

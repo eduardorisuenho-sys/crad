@@ -9,7 +9,7 @@ import { itensDoPedido, quantidadeAlmox, ROTULO_SITUACAO_PEDIDO_ALMOX, SITUACOES
 import { Icone } from '../../componentes/Icone';
 import { Tela } from '../../componentes/Tela';
 import { useApp } from '../../contexto';
-import { CAMPO_DECIMAL, lerNumero } from '../../plataforma/numero';
+import { CAMPO_DECIMAL, lerNumero, mostrarNumero } from '../../plataforma/numero';
 import { chamarAlmox } from './api';
 import { dataHoraBR, useAlmox, usePapelAlmox } from './dados';
 
@@ -36,7 +36,7 @@ export function DetalhePedidoAlmox() {
   const recebedor = quemRecebeu ?? String(p.solicitante_nome ?? '');
   const aEntregar = sit === 'aprovado' || sit === 'aprovado_parcial';
   const meu = p.solicitante_usuario_id === papel.id;
-  const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : String(padrao));
+  const valor = (itemId: string, padrao: number) => (qtd[itemId] !== undefined ? qtd[itemId] : mostrarNumero(padrao));
 
   async function acao(caminho: string, corpo: unknown, ok: string) {
     setErro('');

@@ -44,8 +44,10 @@ export function nomeDoLink(link: string): string {
 export function lerLinkColado(texto: string): { link: string; nome: string } {
   const link = /https?:\/\/[^\s"'<>]+/i.exec(texto)?.[0] ?? '';
   if (!link) return { link: '', nome: '' };
+  // o endereço do Mercado Livre vem com um rastreio enorme depois do "?" ou "#": o produto abre sem ele
+  const limpo = /^https?:\/\/([^/]+\.)?mercadoli[vb]re\./i.test(link) ? link.replace(/[?#].*$/, '') : link;
   const resto = texto.replace(link, ' ').replace(/\s+/g, ' ').trim().replace(/[\s:|–-]+$/, '');
-  return { link, nome: nomeDoLink(link) || (resto.length >= 3 ? resto.slice(0, 120) : '') };
+  return { link: limpo, nome: nomeDoLink(link) || (resto.length >= 3 ? resto.slice(0, 120) : '') };
 }
 
 const quando = (c: Reg) => String(c.enviado_em ?? c.criado_no_aparelho_em ?? '');

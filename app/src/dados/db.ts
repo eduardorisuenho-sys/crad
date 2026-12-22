@@ -12,6 +12,8 @@ export interface ItemFila extends Operacao {
   n?: number;
   /** já saiu para o servidor e aguarda resposta: não pode mais ser mesclada */
   enviando?: boolean;
+  /** o servidor ainda não conhece este cadastro (falta atualizar): tenta de novo na próxima rodada */
+  espera?: boolean;
 }
 
 /** Foto, assinatura ou PDF esperando sinal para subir. */

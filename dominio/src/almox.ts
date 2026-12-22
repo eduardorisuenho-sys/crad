@@ -324,18 +324,18 @@ export function relatorioAlmox(chave: RelatorioAlmox['chave'], dados: DadosAlmox
     return {
       chave,
       titulo: 'Estoque atual',
-      descricao: `O que tem no almoxarifado em ${dataBR(dados.hoje)}, o que está perto do mínimo e o que acabou.`,
+      descricao: `O que tem no almoxarifado em ${dataBR(dados.hoje)}, o que está acabando e o que acabou.`,
       usaPeriodo: false,
       cartoes: [
         { rotulo: 'Itens cadastrados', valor: nBR(itens.length), detalhe: `${nBR(cats.length)} ${pl(cats.length, 'categoria')}`, destaque: true },
         { rotulo: 'Tem bastante', valor: nBR(conta('tem')), detalhe: 'acima do mínimo' },
-        { rotulo: 'Perto do mínimo', valor: nBR(conta('perto')), detalhe: 'comprar logo' },
+        { rotulo: 'Acabando', valor: nBR(conta('perto')), detalhe: 'comprar logo' },
         { rotulo: 'Acabou ou abaixo do mínimo', valor: nBR(conta('acabou') + conta('abaixo')), detalhe: `${nBR(listaCompras(itens).length)} na lista de compras` },
       ],
       graficos: [
         {
           titulo: 'Itens por categoria e situação',
-          series: ['Tem bastante', 'Perto do mínimo', 'Abaixo ou acabou'],
+          series: ['Tem bastante', 'Acabando', 'Abaixo ou acabou'],
           empilhado: true,
           itens: cats.map(([c]) => {
             const da = itens.filter((i) => cat(i.categoria) === c);

@@ -27,6 +27,8 @@ describe('link do produto', () => {
   });
   it('aceita o texto do "Compartilhar" e recusa endereço perigoso', () => {
     expect(lerLinkColado('Colher de Pedreiro 8 Pol https://mercadolivre.com/sec/1aB2cD3')).toEqual({ link: 'https://mercadolivre.com/sec/1aB2cD3', nome: 'Colher de Pedreiro 8 Pol' });
+    expect(lerLinkColado('https://www.mercadolivre.com.br/colher-pedreiro/p/MLB1?pdp=2#x').link).toBe('https://www.mercadolivre.com.br/colher-pedreiro/p/MLB1');
+    expect(lerLinkColado('https://loja.com/produto?id=7').link).toBe('https://loja.com/produto?id=7');
     expect(lerLinkColado('colher')).toEqual({ link: '', nome: '' });
     expect(linkSeguro('javascript:alert(1)')).toBe('');
     expect(linkSeguro('https://a.com/" onclick="x')).toBe('');

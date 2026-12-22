@@ -114,6 +114,33 @@ describe('fluxo sem internet', () => {
     expect(await repo.proximoCodigo('MT')).toMatch(/^MT-P-/);
   });
 
+  it('servidor ainda não atualizado: o cadastro novo espera na fila, sem aviso, e vai quando o servidor atualiza', async () => {
+    const { db, repo, sync } = aparelho(servidor, coletor);
+    servidor.desconhece = ['almox_compra'];
+    const compra = { solicitante_usuario_id: coletor.id, nome: 'Colher', quantidade: 2, quantidade_pedida: 2, situacao: 'enviado' };
+    const c = await repo.salvar('almox_compra', compra);
+    const boa = await repo.salvar('matriz', matriz);
+    expect((await sync.sincronizar()).enviadas).toBe(1);
+    expect(servidor.tabela('matriz').has(boa.id)).toBe(true);
+    expect(await db._fila.count()).toBe(1);
+    expect(await db._avisos.count()).toBe(0);
+    // um aviso de recusa da versão anterior do app também volta para a fila
+    const [op] = await db._fila.toArray();
+    const velha = await repo.salvar('almox_compra', { ...compra, nome: 'Pá' });
+    const opVelha = (await db._fila.toArray()).find((o) => o.registro_id === velha.id)!;
+    await db._fila.delete(opVelha.n!);
+    await db.colecao('almox_compra').update(velha.id, { _rejeitado: true });
+    await db._avisos.put({ id: opVelha.op_id, tipo: 'rejeitada', colecao: 'almox_compra', registro_id: velha.id, mensagem: 'coleção desconhecida: almox_compra', detalhes: { operacao: opVelha }, criado_em: '2026-12-22', resolvido: false });
+    servidor.desconhece = [];
+    await sync.sincronizar();
+    expect(op.registro_id).toBe(c.id);
+    expect(servidor.tabela('almox_compra').get(c.id)?.nome).toBe('Colher');
+    expect(servidor.tabela('almox_compra').get(velha.id)?.nome).toBe('Pá');
+    expect(await db._fila.count()).toBe(0);
+    expect((await db._avisos.toArray()).every((a) => a.resolvido)).toBe(true);
+    expect((await db.colecao('almox_compra').get(velha.id))?._rejeitado).toBeFalsy();
+  });
+
   it('operação recusada vira aviso e não trava a fila', async () => {
     const { db, repo, sync } = aparelho(servidor, coletor);
     const ruim = await repo.salvar('lote_mudas', { codigo: 'LM-2026-001-A', lote_sementes_id: 'x', especie_id: 'y' }); // coletor não pode

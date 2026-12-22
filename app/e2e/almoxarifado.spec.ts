@@ -132,6 +132,11 @@ test('almoxarifado: cadastro sem IA, saída, pedido aprovado pelo administrador 
   await compra.getByRole('link', { name: /^Comprei/ }).click();
   await expect(g.getByTestId('form-entrada').getByLabel('Quantidade')).toHaveValue('7');
   await g.getByRole('button', { name: 'Registrar' }).click();
+  // gravou uma vez só: recarregar a tela não traz a mesma entrada preenchida de novo
+  await expect(g.getByText('Entrada registrada.')).toBeVisible();
+  await g.reload();
+  await expect(g.getByTestId('saldo-item')).toBeVisible();
+  await expect(g.getByTestId('form-entrada')).toHaveCount(0);
   await expect(g.getByTestId('saldo-item')).toContainText('10 pares');
   await expect(g.getByTestId('comprar-item')).toHaveCount(0);
   await g.goto('/almoxarifado?aba=saiu');

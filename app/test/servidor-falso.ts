@@ -25,6 +25,8 @@ export class ServidorFalso {
   seq = 0;
   proximoMT = 900;
   chamadasEnvio = 0;
+  /** coleções que este servidor (desatualizado) ainda não conhece */
+  desconhece: string[] = [];
 
   tabela(nome: string) {
     if (!this.dados.has(nome)) this.dados.set(nome, new Map());
@@ -60,6 +62,11 @@ export class ServidorFalso {
 
   aplicar(op: Operacao, ctx: ContextoUsuario) {
     if (this.feitas.has(op.op_id)) return this.feitas.get(op.op_id) as RespostaEnvio['resultados'][number];
+    if (this.desconhece.includes(op.colecao)) {
+      const r = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada' as const, motivo: `coleção desconhecida: ${op.colecao}` };
+      this.feitas.set(op.op_id, r); // como o servidor real, repete a mesma resposta para a mesma operação
+      return r;
+    }
     const atual = existeColecao(op.colecao) ? this.tabela(op.colecao).get(op.registro_id) ?? null : null;
     const d = resolverOperacao(op, atual, ctx, {
       codigoEmUso: (c, codigo, exceto) => [...this.tabela(c).values()].some((r) => r.codigo === codigo && r.id !== exceto),

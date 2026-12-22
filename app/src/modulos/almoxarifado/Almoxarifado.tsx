@@ -105,7 +105,7 @@ export function Almoxarifado() {
   const novosAprovados = comprasAprovadas(dados.compras).filter((c) => buscaItemAlmox({ nome: String(c.nome ?? ''), codigo: String(c.codigo ?? ''), descricao: String(c.descricao ?? '') }, busca));
   const comprasEsperando = dados.compras.filter((c) => c.situacao === 'enviado').length;
   const saidas = dados.movs.filter((m) => m.tipo === 'saida').sort((a, b) => String(b.criado_no_aparelho_em ?? '').localeCompare(String(a.criado_no_aparelho_em ?? '')));
-  const valem = new Set(semDesfeitos(saidas.concat(dados.movs.filter((m) => m.estorno_de))).map((m) => m.id));
+  const valem = new Set(semDesfeitos(saidas.concat(dados.movs.filter((m) => m.estorno_de))).filter((m) => m.tipo === 'saida').map((m) => m.id));
   const remessas = new Map<string, Registro[]>();
   for (const m of saidas) {
     if (!valem.has(m.id) || !faltaConfirmarEntrega(m)) continue;
@@ -196,9 +196,9 @@ export function Almoxarifado() {
               ))}
             </ul>
           ) : (
-            <p className="vazio">{dados.itens.length ? 'Nenhum item com esta busca.' : papel.almoxarife ? 'Nenhum item ainda. Toque em "Cadastrar item com foto".' : 'Nenhum item cadastrado ainda.'}</p>
+            <p className="vazio">{dados.itens.length ? 'Nenhum item com esta busca.' : papel.almoxarife ? 'Nenhum item ainda. Toque em Cadastrar.' : 'Nenhum item cadastrado ainda.'}</p>
           )}
-          <TotalDaLista partes={[contar(itens.length, 'item', 'itens'), papel.veTudo ? `${compras.length} para comprar` : '']} testid="total-tem" />
+          <TotalDaLista partes={[contar(itens.length, 'item', 'itens'), papel.veTudo ? `${compras.length + novosAprovados.length} para comprar` : '']} testid="total-tem" />
         </>
       )}
 
@@ -281,7 +281,7 @@ export function Almoxarifado() {
           ) : (
             <p className="vazio">Nada saiu do almoxarifado ainda.</p>
           )}
-          <TotalDaLista partes={[contar(saidas.length, 'saída'), saidas.length ? somaPorUnidade(saidas.map((m) => ({ quantidade: Number(m.quantidade), unidade: m.unidade }))) : '']} testid="total-saiu" />
+          <TotalDaLista partes={[contar(valem.size, 'saída'), valem.size ? somaPorUnidade(saidas.filter((m) => valem.has(m.id)).map((m) => ({ quantidade: Number(m.quantidade), unidade: m.unidade }))) : '']} testid="total-saiu" />
         </>
       )}
 
