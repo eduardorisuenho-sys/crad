@@ -24,6 +24,15 @@ function enderecoNaPrevia(): Plugin {
   };
 }
 
+// O Android mostra uma tela dele antes do app (não dá para desligar), com um ícone "maskable" parado.
+// Ali vai só uma gota, para a logomarca não aparecer parada antes da animada; na tela do celular segue a logomarca.
+// O Chrome escolhe os dois na mesma lista, pelo menor tamanho que baste: 83 px × densidade da tela para o ícone
+// e 128 px × densidade para a abertura. Por isso os tamanhos se alternam (conferido em e2e/abertura.spec.ts).
+const ICONES_ANDROID = [
+  ['mascara', 220], ['abertura', 225], ['mascara', 234], ['abertura', 241], ['mascara', 250], ['abertura', 273],
+  ['mascara', 281], ['abertura', 289], ['mascara', 312], ['abertura', 321], ['mascara', 333], ['abertura', 512],
+].map(([nome, lado]) => ({ src: `/icones/${nome}-${lado}.png`, sizes: `${lado}x${lado}`, type: 'image/png', purpose: 'maskable' as const }));
+
 export default defineConfig({
   define: { __VERSAO__: JSON.stringify(versao()), __DATA_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 10)) },
   plugins: [
@@ -46,7 +55,7 @@ export default defineConfig({
         icons: [
           { src: '/icones/icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icones/icone-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icones/icone-512-mascara.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          ...ICONES_ANDROID,
         ],
       },
       workbox: {

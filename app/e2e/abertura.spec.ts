@@ -37,3 +37,26 @@ test('abertura: um toque pula; link direto e "reduzir movimento" não mostram', 
   await expect(calma.getByLabel('E-mail')).toBeVisible();
   await expect(calma.getByTestId('abertura')).toHaveCount(0);
 });
+
+test('app instalado no Android: a tela do sistema mostra só a gota, e a tela do celular fica com a logomarca', async ({ request }) => {
+  const { icons } = (await (await request.get('/manifest.webmanifest')).json()) as { icons: { src: string; sizes: string; purpose?: string }[] };
+  const mascaras = icons.filter((i) => i.purpose === 'maskable').map((i) => ({ src: i.src, lado: Number(i.sizes.split('x')[0]) }));
+  // Mesma escolha do Chrome (manifest_icon_selector.cc), na ordem da lista.
+  const escolhe = (ideal: number) => {
+    let melhor = '', dif = -Infinity;
+    for (const m of mascaras) {
+      const d = m.lado - ideal;
+      if (d < 0 && dif > 0) continue;
+      if (dif === -Infinity || (d > 0 && dif < 0) || Math.abs(d) <= Math.abs(dif)) [melhor, dif] = [m.src, d];
+    }
+    return melhor;
+  };
+  for (const densidade of [1.75, 1.875, 2, 2.125, 2.25, 2.5, 2.625, 2.75, 2.8125, 3, 3.375, 3.5, 3.75, 4]) {
+    expect(escolhe(Math.round(83 * densidade)), `ícone ${densidade}`).toContain('/mascara-');
+    expect(escolhe(Math.round(128 * densidade)), `abertura ${densidade}`).toContain('/abertura-');
+  }
+  for (const i of icons) {
+    const png = await (await request.get(i.src)).body();
+    expect(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, i.src).toBe(i.sizes);
+  }
+});
