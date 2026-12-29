@@ -69,7 +69,7 @@ describe.skipIf(!temPocketBase)('doação: análise com reservas no servidor', (
     const r = await chamar(s, gestor.token, 'POST', `/api/crads/doacao/${p.doacao}/analisar`, { itens: [{ item_id: p.item, qtd_aprovada: 40 }], justificativa: 'parte do estoque vai para outro pedido' });
     expect(r.status).toBe(200);
     expect(r.dados.doacao).toMatchObject({ situacao: 'aprovada_parcial', analisado_por: gestor.id });
-    expect(r.dados.doacao.retirar_ate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(r.dados.doacao.retirar_ate).toBeFalsy();
     expect(r.dados.reservas).toEqual([
       { doacao_item_id: p.item, lote_mudas_id: loteVelho, quantidade: 30 },
       { doacao_item_id: p.item, lote_mudas_id: loteNovo, quantidade: 10 },
@@ -115,9 +115,44 @@ describe.skipIf(!temPocketBase)('doação: análise com reservas no servidor', (
     expect(reservas.length).toBeGreaterThan(0);
   });
 
-  it('prazo vencido: a reserva expira e as mudas voltam ao catálogo', async () => {
-    const r = await chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje: '2099-01-01' });
-    expect(r.dados).toEqual({ reservas: 2, pedidos: 1, lotes: 0 });
-    expect(await catalogo()).toBe(130);
+  it('a retirada não tem prazo: a rotina do dia não vence nada, nem anos depois', async () => {
+    const r = await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', { hoje: '2099-01-01' });
+    expect(r.dados).toEqual({ reativados: { aprovados: 0, em_analise: 0 }, lotes: 0 });
+    expect(await catalogo()).toBe(90);
+  });
+
+  it('pedidos vencidos pela regra antiga voltam: aprovados se há mudas; para análise se não há ou se a pessoa pediu de novo', async () => {
+    const ler = async (col: string, id: string) => (await chamar(s, s.admin, 'GET', `/api/collections/${col}/records/${id}`)).dados;
+    const mudar = (col: string, id: string, dados: object) => chamar(s, s.admin, 'PATCH', `/api/collections/${col}/records/${id}`, dados);
+    const vencer = async (qtd: number, dono: string | null, criado: string) => {
+      const p = await novoPedido(qtd);
+      expect((await chamar(s, gestor.token, 'POST', `/api/crads/doacao/${p.doacao}/analisar`, { itens: [{ item_id: p.item, qtd_aprovada: qtd }] })).status).toBe(200);
+      await mudar('doacao', p.doacao, { situacao: 'expirada', retirar_ate: '2026-01-31', solicitante_usuario_id: dono ?? '', criado_no_aparelho_em: criado });
+      for (const r of (await chamar(s, s.admin, 'GET', `/api/collections/reserva/records?perPage=200`)).dados.items.filter((x: { doacao_item_id: string }) => x.doacao_item_id === p.item)) await mudar('reserva', r.id, { situacao: 'expirada', valida_ate: '2026-01-31' });
+      return p;
+    };
+    const cabe = await vencer(60, null, '2026-01-01T10:00:00Z');
+    const naoCabe = await vencer(50, null, '2026-01-02T10:00:00Z');
+    const refeito = await vencer(5, solicitante.id, '2026-01-03T10:00:00Z');
+    const novo = await novoPedido(1);
+    await mudar('doacao', novo.doacao, { solicitante_usuario_id: solicitante.id });
+    expect(await catalogo()).toBe(90);
+
+    const r = await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', {});
+    expect(r.dados.reativados).toEqual({ aprovados: 1, em_analise: 2 });
+    expect(await ler('doacao', cabe.doacao)).toMatchObject({ situacao: 'aprovada', retirar_ate: '' });
+    expect(await catalogo()).toBe(30);
+    for (const p of [naoCabe, refeito]) {
+      expect(await ler('doacao', p.doacao)).toMatchObject({ situacao: 'enviada', analisado_por: '' });
+      expect(Number((await ler('doacao_item', p.item)).qtd_aprovada)).toBe(0);
+    }
+    // rodar de novo (o servidor faz isso ao ligar) não reserva em dobro nem regrava o pedido
+    const versao = (await ler('doacao', cabe.doacao)).versao;
+    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', {})).dados.reativados).toEqual({ aprovados: 0, em_analise: 0 });
+    expect(await catalogo()).toBe(30);
+    expect((await ler('doacao', cabe.doacao)).versao).toBe(versao);
+    // o que voltou aprovado pode ser entregue; o que voltou para análise pode ser aprovado em parte
+    expect((await chamar(s, gestor.token, 'POST', `/api/crads/doacao/${naoCabe.doacao}/analisar`, { itens: [{ item_id: naoCabe.item, qtd_aprovada: 30 }] })).dados.doacao.situacao).toBe('aprovada_parcial');
+    expect(await catalogo()).toBe(0);
   });
 });

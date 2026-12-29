@@ -8,7 +8,6 @@ import {
   planejarReservas,
   planejarRetirada,
   podeAprovar,
-  prazoRetirada,
   reservaAtiva,
   situacaoAposAnalise,
   totaisDoacoes,
@@ -65,21 +64,18 @@ describe('análise e reservas', () => {
     expect(podeAprovar(['viveirista'], ['gestor'])).toBe(false);
     expect(podeAprovar(['viveirista'], ['gestor', 'viveirista'])).toBe(true);
   });
-  it('reserva vencida não segura muda (volta ao catálogo)', () => {
-    expect(reservaAtiva({ situacao: 'ativa', valida_ate: '2026-10-10' }, '2026-10-11')).toBe(false);
-    expect(reservaAtiva({ situacao: 'ativa', valida_ate: '2026-10-11' }, '2026-10-11')).toBe(true);
-    const d = disponivelPorLote(
-      {
-        lotesMudas: [{ id: 'l', fase_atual: 'pronta' }],
-        movimentos: [{ id: 'm', lote_mudas_id: 'l', tipo: 'entrada', quantidade: 50 }],
-        reservas: [
-          { id: 'r1', lote_mudas_id: 'l', quantidade: 20, situacao: 'ativa', valida_ate: '2026-10-01' },
-          { id: 'r2', lote_mudas_id: 'l', quantidade: 5, situacao: 'ativa', valida_ate: '2026-12-01' },
-        ],
-      },
-      '2026-10-11',
-    );
-    expect(d.get('l')).toBe(45);
+  it('a reserva não vence: segura as mudas até a retirada ou o cancelamento', () => {
+    expect(reservaAtiva({ situacao: 'ativa' })).toBe(true);
+    expect(reservaAtiva({ situacao: 'cancelada' })).toBe(false);
+    const d = disponivelPorLote({
+      lotesMudas: [{ id: 'l', fase_atual: 'pronta' }],
+      movimentos: [{ id: 'm', lote_mudas_id: 'l', tipo: 'entrada', quantidade: 50 }],
+      reservas: [
+        { id: 'r1', lote_mudas_id: 'l', quantidade: 20, situacao: 'ativa', valida_ate: '2020-10-01' },
+        { id: 'r2', lote_mudas_id: 'l', quantidade: 5, situacao: 'cancelada' },
+      ],
+    });
+    expect(d.get('l')).toBe(30);
   });
 });
 
@@ -101,11 +97,9 @@ describe('retirada', () => {
   it('não entrega mais que o reservado', () => {
     expect(planejarRetirada(reservas, { i1: 51 })).toEqual({ erro: expect.stringMatching(/reservadas 50/) });
   });
-  it('prazo de retirada', () => {
-    expect(prazoRetirada('2026-10-11T15:00:00Z', 30)).toBe('2026-11-10');
-    expect(bloqueioRetirada({ situacao: 'aprovada', retirar_ate: '2026-11-10' }, '2026-11-10')).toBeNull();
-    expect(bloqueioRetirada({ situacao: 'aprovada', retirar_ate: '2026-11-10' }, '2026-11-11')).toMatch(/venceu/);
-    expect(bloqueioRetirada({ situacao: 'enviada' }, '2026-11-11')).toMatch(/aprovados/);
+  it('a retirada não tem prazo: basta estar aprovado', () => {
+    expect(bloqueioRetirada({ situacao: 'aprovada' })).toBeNull();
+    expect(bloqueioRetirada({ situacao: 'enviada' })).toMatch(/aprovados/);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bloqueioSaida, codigoEndereco, emGramas, saldoSementes, situacaoValidade, verificarLote } from '../src/sementes';
+import { bloqueioSaida, codigoEndereco, emGramas, saldoSementes, verificarLote } from '../src/sementes';
 
 const matrizes = new Map([
   ['m1', { id: 'm1', codigo: 'MT-0001', especie_id: 'ipe', situacao_validacao: 'aprovada' }],
@@ -74,12 +74,6 @@ describe('armazenamento', () => {
   it('endereço legível', () => {
     expect(codigoEndereco('PAL', { local: 'Câmara fria 1', estante: '2', prateleira: '3', caixa: '4' })).toBe('PAL-CAMARAFRIA1-E2-P3-CX4');
     expect(codigoEndereco('gur', { local: 'Sala seca' })).toBe('GUR-SALASECA');
-  });
-  it('validade', () => {
-    expect(situacaoValidade('2026-10-01', '2026-10-11', 60)).toBe('vencido');
-    expect(situacaoValidade('2026-11-01', '2026-10-11', 60)).toBe('vence_logo');
-    expect(situacaoValidade('2027-10-01', '2026-10-11', 60)).toBe('ok');
-    expect(situacaoValidade(null, '2026-10-11', 60)).toBe('sem_validade');
   });
 });
 

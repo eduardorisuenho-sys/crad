@@ -53,7 +53,10 @@ describe('notificações', () => {
     const aprovado = { ...pedido, situacao: 'aguardando_retirada' };
     const retirado = { ...pedido, situacao: 'retirada', atualizado_por: 'vv' };
     expect(notificacaoPara('doacao', aprovado, retirado, solicitante)).toMatchObject({ titulo: 'Mudas entregues', tipo: 'bom' });
-    expect(notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'expirada', atualizado_por: 'sistema' }, solicitante)).toMatchObject({ titulo: 'Prazo de retirada vencido', tipo: 'atencao' });
+    // vencidos pela regra antiga que voltaram
+    const vencido = { ...pedido, situacao: 'expirada' };
+    expect(notificacaoPara('doacao', vencido, { ...pedido, situacao: 'aprovada', atualizado_por: 'sistema' }, solicitante)).toMatchObject({ titulo: 'Seu pedido voltou a valer', tipo: 'bom' });
+    expect(notificacaoPara('doacao', vencido, { ...pedido, situacao: 'enviada', atualizado_por: 'sistema' }, solicitante)).toMatchObject({ titulo: 'Seu pedido voltou para análise' });
     expect(notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'cancelada', atualizado_por: 'g' }, solicitante)).toMatchObject({ titulo: 'Pedido cancelado', tipo: 'atencao' });
     // quem pediu cancelou: avisa quem aprova, e diz que as reservadas voltaram
     const cancelou = notificacaoPara('doacao', aprovado, { ...pedido, situacao: 'cancelada', atualizado_por: 's' }, gestor);

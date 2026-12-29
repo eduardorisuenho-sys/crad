@@ -1,7 +1,7 @@
 /**
  * Notificações: quando chega do servidor uma novidade que interessa à pessoa
- * (pedido novo, aprovação, recusa, retirada combinada, mudas entregues, prazo
- * vencido, pedido cancelado, plantio registrado, lote pronto, mudas ou
+ * (pedido novo, aprovação, recusa, retirada combinada, mudas entregues,
+ * pedido cancelado, plantio registrado, lote pronto, mudas ou
  * sementes de outro viveiro, pedido de acesso), o app toca um som, vibra e
  * mostra um aviso. Aqui só a regra de quem é avisado do quê.
  */
@@ -37,6 +37,11 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
   if (colecao === 'doacao') {
     const meu = depois.solicitante_usuario_id === ctx.id;
     const rota = `/doacao/${id}`;
+    // pedidos que tinham vencido pelo prazo antigo e voltaram a valer
+    if (meu && antes?.situacao === 'expirada') {
+      if (APROVADA.includes(String(depois.situacao))) return { titulo: 'Seu pedido voltou a valer', texto: `Pedido ${codigo}: as mudas estão reservadas de novo, sem prazo. Espere o contato do viveiro para combinar o dia da retirada.`, rota, tipo: 'bom' };
+      if (EM_ANALISE.includes(String(depois.situacao))) return { titulo: 'Seu pedido voltou para análise', texto: `Pedido ${codigo}: o viveiro vai analisar de novo.`, rota, tipo: 'bom' };
+    }
     if (EM_ANALISE.includes(String(depois.situacao)) && (!antes || !EM_ANALISE.includes(String(antes.situacao))) && !meu && temPermissao(ctx, 'aprovar_doacao', depois.viveiro_id)) {
       return { titulo: 'Novo pedido de mudas', texto: `O pedido ${codigo} está aguardando análise.`, rota, tipo: 'atencao' };
     }
@@ -52,7 +57,6 @@ export function notificacaoPara(colecao: string, antes: Reg | undefined, depois:
     }
     if (antes && mudou(antes, depois, 'situacao')) {
       if (meu && depois.situacao === 'retirada') return { titulo: 'Mudas entregues', texto: `Pedido ${codigo}: depois de plantar as mudas em APP, registre o plantio com fotos em Pós-plantio (pedidos do Plantando Água não precisam).`, rota, tipo: 'bom' };
-      if (meu && depois.situacao === 'expirada') return { titulo: 'Prazo de retirada vencido', texto: `Pedido ${codigo}: as mudas voltaram para o catálogo. Se ainda precisar, faça um pedido novo.`, rota, tipo: 'atencao' };
       if (depois.situacao === 'cancelada') {
         if (meu) return { titulo: 'Pedido cancelado', texto: `O pedido ${codigo} foi cancelado pelo viveiro. Veja o motivo no pedido.`, rota, tipo: 'atencao' };
         if (temPermissao(ctx, 'aprovar_doacao', depois.viveiro_id)) return { titulo: 'Pedido cancelado', texto: `Quem pediu cancelou o pedido ${codigo}.${APROVADA.includes(String(antes.situacao)) || antes.situacao === 'aguardando_retirada' ? ' As mudas reservadas voltaram para o catálogo.' : ''}`, rota, tipo: 'atencao' };

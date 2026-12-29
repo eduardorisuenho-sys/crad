@@ -34,7 +34,7 @@ describe('pendências (número no botão do módulo)', () => {
     expect(pendencias({ ...vazio, plantios, monitoramentos }, { usuarioId: 'g', pode: (k) => k === 'vistoria' })).toEqual({ '/pos-plantio': 1 });
   });
 
-  it('sementes: lote sem peso, ou vencido ainda com sementes', () => {
+  it('sementes: lote sem peso; a validade antiga não gera aviso', () => {
     const lotesSementes = [
       { id: 's1', peso_g: 0 },
       { id: 's2', peso_g: 500, validade: '2026-01-01' },
@@ -47,18 +47,7 @@ describe('pendências (número no botão do módulo)', () => {
       { id: 'c', lote_sementes_id: 's3', tipo: 'descarte', quantidade_g: 500 },
       { id: 'd', lote_sementes_id: 's4', tipo: 'entrada', quantidade_g: 500 },
     ];
-    expect(pendencias({ ...vazio, lotesSementes, movimentosSementes }, { usuarioId: 'v', pode: tudo })).toEqual({ '/coleta': 2 });
-  });
-
-  it('sementes: a validade chegando (dentro do aviso) também avisa; longe, não', () => {
-    const lotesSementes = [
-      { id: 'perto', peso_g: 500, validade: '2026-11-30' }, // 42 dias
-      { id: 'longe', peso_g: 500, validade: '2027-06-01' },
-    ];
-    const movimentosSementes = ['perto', 'longe'].map((l) => ({ id: `m${l}`, lote_sementes_id: l, tipo: 'entrada', quantidade_g: 500 }));
-    expect(itensPendentes({ ...vazio, lotesSementes, movimentosSementes }, { usuarioId: 'v', pode: tudo })['/coleta']).toEqual(['lote_sementes:perto:vence_logo']);
-    // com o aviso de 30 dias (parâmetro), ainda não avisa
-    expect(itensPendentes({ ...vazio, lotesSementes, movimentosSementes, avisoValidadeDias: 30 }, { usuarioId: 'v', pode: tudo })['/coleta']).toBeUndefined();
+    expect(pendencias({ ...vazio, lotesSementes, movimentosSementes }, { usuarioId: 'v', pode: tudo })).toEqual({ '/coleta': 1 });
   });
 
   it('viveiro: lote atrasado com mudas e inventário aberto', () => {

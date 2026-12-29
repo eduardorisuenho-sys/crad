@@ -2,16 +2,15 @@
 
 type Reg = Record<string, unknown> & { id: string; excluido?: boolean };
 const ativos = <T extends { excluido?: boolean }>(rs: T[]) => rs.filter((r) => !r.excluido);
-const dia = (s: unknown) => String(s ?? '').slice(0, 10);
 
 export const SITUACOES_EM_ANALISE = ['enviada', 'em_analise'];
 export const SITUACOES_APROVADAS = ['aprovada', 'aprovada_parcial'];
-/** Pode cancelar: em análise ou aprovado (as mudas reservadas voltam ao catálogo). Retirado, vencido ou recusado, não. */
+/** Pode cancelar: em análise ou aprovado (as mudas reservadas voltam ao catálogo). Retirado ou recusado, não. */
 export const SITUACOES_CANCELAVEIS = ['rascunho', 'enviada', 'em_analise', 'aprovada', 'aprovada_parcial', 'aguardando_retirada'];
 
-/** Reserva que ainda segura mudas: ativa e dentro do prazo. */
-export function reservaAtiva(r: { situacao?: unknown; valida_ate?: unknown; excluido?: boolean }, hoje: string): boolean {
-  return !r.excluido && r.situacao === 'ativa' && (!r.valida_ate || dia(r.valida_ate) >= dia(hoje));
+/** Reserva que ainda segura mudas: vale até a retirada ou o cancelamento (a retirada não tem prazo). */
+export function reservaAtiva(r: { situacao?: unknown; excluido?: boolean }): boolean {
+  return !r.excluido && r.situacao === 'ativa';
 }
 
 export interface ItemPedido {
@@ -82,17 +81,9 @@ export function podeAprovar(perfis: string[], aprovadores: string[]): boolean {
   return perfis.some((p) => aprovadores.includes(p));
 }
 
-/** Data limite de retirada (aprovação + prazo em dias). */
-export function prazoRetirada(aprovadoEm: string, dias: number): string {
-  const d = new Date(`${dia(aprovadoEm)}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + dias);
-  return d.toISOString().slice(0, 10);
-}
-
-export function bloqueioRetirada(doacao: { situacao?: unknown; retirar_ate?: unknown }, hoje: string): string | null {
-  if (!SITUACOES_APROVADAS.includes(String(doacao.situacao))) return 'Só pedidos aprovados podem ser retirados.';
-  if (doacao.retirar_ate && dia(hoje) > dia(doacao.retirar_ate)) return 'O prazo de retirada venceu. O pedido precisa ser aprovado de novo.';
-  return null;
+/** A retirada não tem prazo: basta o pedido estar aprovado. */
+export function bloqueioRetirada(doacao: { situacao?: unknown }): string | null {
+  return SITUACOES_APROVADAS.includes(String(doacao.situacao)) ? null : 'Só pedidos aprovados podem ser retirados.';
 }
 
 export interface Consumo {

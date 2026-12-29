@@ -31,13 +31,12 @@ export interface DadosPedidos {
 }
 
 /** Situação do pedido em poucas palavras (agrupa as do sistema). */
-export type GrupoSituacao = 'em_analise' | 'aprovado' | 'retirado' | 'recusado' | 'vencido' | 'cancelado';
+export type GrupoSituacao = 'em_analise' | 'aprovado' | 'retirado' | 'recusado' | 'cancelado';
 export const ROTULO_GRUPO: Record<GrupoSituacao, string> = {
   em_analise: 'Aguardando análise',
   aprovado: 'Aprovado, aguardando retirada',
   retirado: 'Retirado',
   recusado: 'Recusado',
-  vencido: 'Prazo vencido',
   cancelado: 'Cancelado',
 };
 export function grupoSituacao(s: unknown): GrupoSituacao {
@@ -45,7 +44,7 @@ export function grupoSituacao(s: unknown): GrupoSituacao {
   if (v === 'retirada') return 'retirado';
   if (['aprovada', 'aprovada_parcial', 'aguardando_retirada'].includes(v)) return 'aprovado';
   if (v === 'negada') return 'recusado';
-  if (v === 'expirada') return 'vencido';
+  // 'expirada' é antiga (a retirada não tem prazo): o servidor traz esses pedidos de volta.
   if (v === 'cancelada' || v === 'rascunho') return 'cancelado';
   return 'em_analise';
 }
@@ -302,8 +301,7 @@ export function relatorioPedidos(d: DadosPedidos, f: FiltroPedidos = {}): Relato
     if (espera || aguardando) resumo.push(`Para fazer: ${num(espera)} ${pl(espera, 'pedido')} aguardando análise e ${num(aguardando)} ${pl(aguardando, 'aprovado')} aguardando a retirada.`);
     if (plantio.retirados) resumo.push(`Plantio: ${num(plantio.comprovados)} de ${num(plantio.retirados)} ${pl(plantio.retirados, 'pedido')} ${pl(plantio.retirados, 'retirado')} com plantio comprovado por fotos; ${num(plantio.pendentes + plantio.sem_fotos)} ainda sem comprovar${plantio.programa ? ` (${num(plantio.programa)} do Plantando Água não precisam)` : ''}.`);
     const recusados = porSituacao.find((s) => s.chave === 'recusado')?.pedidos ?? 0;
-    const vencidos = porSituacao.find((s) => s.chave === 'vencido')?.pedidos ?? 0;
-    if (recusados || vencidos) resumo.push(`${num(recusados)} ${pl(recusados, 'pedido')} ${pl(recusados, 'recusado')} e ${num(vencidos)} com o prazo de retirada vencido.`);
+    if (recusados) resumo.push(`${num(recusados)} ${pl(recusados, 'pedido')} ${pl(recusados, 'recusado')}.`);
     if (totais.area_ha > 0) resumo.push(`Área informada para plantio: ${totais.area_ha.toLocaleString('pt-BR')} ha.`);
   }
 

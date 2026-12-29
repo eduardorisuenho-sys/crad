@@ -22,7 +22,6 @@ import { disponivelLocal, doacoesNoPrograma, estoqueParaAnalise, itensDoPedido, 
 import { abrirPdf, relatorioPedido, termoDoacao, type DadosPdf } from './pdf';
 import { useMarcarVisto } from '../../dados/usePendencias';
 
-const data = (s: unknown) => (s ? new Date(String(s).slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '');
 
 export function DetalhePedido() {
   const { id } = useParams();
@@ -70,7 +69,7 @@ export function DetalhePedido() {
   const equipe = perfis.includes('viveirista') || perfis.includes('gestor');
   const situacao = String(doacao.situacao);
   const podeAnalisar = pode('aprovar_doacao', doacao.viveiro_id) && SITUACOES_EM_ANALISE.includes(situacao) && doacao.versao !== 0;
-  const bloqueio = bloqueioRetirada({ situacao: doacao.situacao, retirar_ate: doacao.retirar_ate }, new Date().toISOString());
+  const bloqueio = bloqueioRetirada({ situacao: doacao.situacao });
 
   function dadosPdf(): DadosPdf {
     return {
@@ -171,7 +170,6 @@ export function DetalhePedido() {
         <dt>Situação</dt>
         <dd>
           {ROTULO_SITUACAO[situacao] ?? situacao}
-          {doacao.retirar_ate && SITUACOES_APROVADAS.includes(situacao) ? ` · retirar até ${data(doacao.retirar_ate)}` : ''}
         </dd>
         {doacao.justificativa ? (
           <>

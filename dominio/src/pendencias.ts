@@ -5,7 +5,7 @@
  */
 import { pendenciasDeBens } from './patrimonio';
 import { SITUACOES_APROVADAS } from './doacao';
-import { saldoSementes, situacaoValidade } from './sementes';
+import { saldoSementes } from './sementes';
 import { atrasado, dataPrevistaPronta, saldoMudas } from './viveiro';
 
 type Reg = Record<string, unknown> & { id: string; excluido?: boolean };
@@ -28,8 +28,6 @@ export interface DadosPendencias {
   /** transferências de sementes e mudas entre viveiros */
   /** hoje (AAAA-MM-DD) */
   hoje: string;
-  /** dias antes da validade para avisar (parâmetro aviso_validade_sementes_dias; padrão 60) */
-  avisoValidadeDias?: number;
 }
 
 export interface QuemVe {
@@ -128,7 +126,7 @@ export function itensPendentes(d: DadosPendencias, q: QuemVe): Partial<Record<Ro
     .filter((m) => m.situacao !== 'morta' && m.situacao !== 'inativa' && (!m.especie_id || m.grau_certeza !== 'certo' || m.situacao_validacao === 'pendente') && doViveiro(m.viveiro_id) && q.pode('validar_matriz', m.viveiro_id))
     .map((m) => `matriz:${m.id}:${m.especie_id ? 'confirmar' : 'identificar'}`);
 
-  // sementes: lote sem o peso das sementes limpas, ou vencido ainda com sementes (testar ou descartar)
+  // sementes: lote sem o peso das sementes limpas
   const movsSementes = por(d.movimentosSementes, 'lote_sementes_id', (m) => m as never);
   p['/coleta'] = ativos(d.lotesSementes).flatMap((l) => {
     if (!doViveiro(l.viveiro_id) || !q.pode('lotes_sementes', l.viveiro_id)) return [];
@@ -137,9 +135,6 @@ export function itensPendentes(d: DadosPendencias, q: QuemVe): Partial<Record<Ro
     const temSementes = saldo.g > 0 || saldo.unid > 0;
     // pesar só faz sentido se ainda há sementes (ou se nada foi registrado no lote)
     if (!Number(l.peso_g) && (temSementes || !movs.length)) return [`lote_sementes:${l.id}:pesar`];
-    const validade = temSementes ? situacaoValidade(l.validade as string, d.hoje, d.avisoValidadeDias ?? 60) : 'ok';
-    if (validade === 'vencido') return [`lote_sementes:${l.id}:vencido`];
-    if (validade === 'vence_logo') return [`lote_sementes:${l.id}:vence_logo`];
     return [];
   });
 

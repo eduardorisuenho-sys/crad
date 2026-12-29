@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { bloqueioSaida, parametro, saldoSementes, situacaoValidade, pl } from '@crads/dominio';
+import { bloqueioSaida, saldoSementes, pl } from '@crads/dominio';
 import { CodigoQr } from '../../componentes/CodigoQr';
 import { CAMPO_DECIMAL, lerNumero, mostrarNumero } from '../../plataforma/numero';
 import { Icone } from '../../componentes/Icone';
@@ -20,12 +20,11 @@ const TIPOS = [
 ];
 const ROTULO_MOV: Record<string, string> = { entrada: 'Entrada', semeadura: 'Semeadura', teste: 'Teste de germinação', descarte: 'Descarte', ajuste: 'Ajuste', mudanca_endereco: 'Mudou de lugar' };
 
-const ROTULO_VALIDADE: Record<string, string> = { vencido: 'vencido', vence_logo: 'vence logo', ok: '', sem_validade: '' };
 
 export function DetalheLote() {
   const { id } = useParams();
   const [params] = useSearchParams();
-  const { db, repo, viveiroId, pode } = useApp();
+  const { db, repo, pode } = useApp();
   // abrir esta tela tira a pendência do número vermelho
   useMarcarVisto(id && `lote_sementes:${id}:`);
   const lote = useLiveQuery(() => db.colecao('lote_sementes').get(id!), [id]);
@@ -46,7 +45,6 @@ export function DetalheLote() {
     const semMatriz = coletas.filter((c) => c && !c.excluido && !c.matriz_id).length;
     return semMatriz ? [...unicas.values(), { id: '', codigo: 'Árvore não cadastrada', coletas: semMatriz }] : [...unicas.values()];
   }, [id]);
-  const parametros = useLiveQuery(() => db.colecao('parametro').toArray(), [db]) ?? [];
 
   const [tipo, setTipo] = useState('');
   const [pesoLimpo, setPesoLimpo] = useState('');
@@ -59,7 +57,6 @@ export function DetalheLote() {
 
   if (!lote) return <Tela titulo="Lote de sementes">{null}</Tela>;
   const saldo = saldoSementes(movs as never);
-  const val = situacaoValidade(lote.validade as string, new Date().toISOString(), parametro<number>(parametros, 'aviso_validade_sementes_dias', viveiroId));
   const especie = nomes?.get(String(lote.especie_id)) ?? '';
 
   /** Lote automático de frutos: lança o peso das sementes limpas (entra no saldo). */
@@ -155,14 +152,6 @@ export function DetalheLote() {
         <dd data-testid="saldo">
           {saldo.g} g{saldo.unid ? ` · ${saldo.unid} sementes` : ''}
         </dd>
-        {lote.validade ? (
-          <>
-            <dt>Validade</dt>
-            <dd>
-              {new Date(String(lote.validade) + 'T12:00').toLocaleDateString('pt-BR')} {ROTULO_VALIDADE[val] && `(${ROTULO_VALIDADE[val]})`}
-            </dd>
-          </>
-        ) : null}
         {lote.germinacao_teste_pct ? (
           <>
             <dt>Teste de germinação</dt>
@@ -251,7 +240,6 @@ export function DetalheLote() {
         rotulo="Editar o lote de sementes"
         podeEditar={pode('lotes_sementes', lote.viveiro_id)}
         campos={[
-          { nome: 'validade', rotulo: 'Validade', tipo: 'data' },
           { nome: 'sementes_estimadas', rotulo: 'Número de sementes (estimado)', tipo: 'numero' },
           { nome: 'umidade_pct', rotulo: 'Umidade (%)', tipo: 'numero' },
           { nome: 'germinacao_teste_pct', rotulo: 'Teste de germinação (%)', tipo: 'numero' },

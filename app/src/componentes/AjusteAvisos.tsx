@@ -35,7 +35,7 @@ export function AjusteAvisos() {
     <section className="cartao" data-testid="ajuste-avisos">
       <h2>Avisos com som</h2>
       <p className="dica">
-        O app avisa com som e vibração quando chega um pedido de mudas, uma aprovação, uma recusa, uma retirada combinada, a entrega das mudas, um prazo vencido, um
+        O app avisa com som e vibração quando chega um pedido de mudas, uma aprovação, uma recusa, uma retirada combinada, a entrega das mudas, um
         plantio registrado, um lote pronto, mudas ou sementes de outro viveiro ou um pedido de acesso. As mensagens da tela (salvou, erro) também tocam. Boa notícia
         tem um toque agudo; o que pede atenção tem dois toques graves e vibra mais. Com as notificações permitidas, o aviso chega <b>mesmo com o app fechado</b>,
         com o som de notificação do celular.

@@ -41,12 +41,12 @@ test('editar árvore, coleta e lote de sementes, sem internet', async ({ page, c
   await expect(page.getByTestId('ficha-coleta')).toContainText('7 quilos (kg) de sementes');
   await expect(page.getByTestId('ficha-coleta')).toContainText('pesado de novo');
 
-  // lote de sementes: validade e número de sementes
+  // lote de sementes: número de sementes (sem vencimento)
   await page.getByRole('link', { name: 'Abrir o lote de sementes' }).click();
   await expect(page).toHaveURL(/\/coleta\/lotes\/\w+$/);
   const ls = { id: page.url().split('/').pop()! };
   await page.getByRole('button', { name: 'Editar o lote de sementes' }).click();
-  await page.getByTestId('editar-registro').getByLabel('Validade').fill('2027-10-01');
+  await expect(page.getByTestId('editar-registro').getByLabel('Validade')).toHaveCount(0);
   await page.getByTestId('editar-registro').getByLabel('Número de sementes (estimado)').fill('1500');
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByText('Alterações salvas.')).toBeVisible();
@@ -77,7 +77,7 @@ test('editar árvore, coleta e lote de sementes, sem internet', async ({ page, c
   await expect(page.getByTestId('barra-sync')).toContainText('Tudo enviado', { timeout: 20_000 });
   await expect.poll(async () => (await lerDoServidor('matriz')).find((x) => x.id === m.id), { timeout: 20_000 }).toMatchObject({ altura_m: 12.5, grau_certeza: 'certo', lat: -10.25, lon: -48.3 });
   await expect.poll(async () => (await lerDoServidor('coleta')).find((x) => x.id === c.id), { timeout: 20_000 }).toMatchObject({ quantidade: 7, observacao: 'pesado de novo' });
-  await expect.poll(async () => (await lerDoServidor('lote_sementes')).find((x) => x.id === ls.id), { timeout: 20_000 }).toMatchObject({ sementes_estimadas: 1500, validade: expect.stringMatching(/^2027-10-01/) });
+  await expect.poll(async () => (await lerDoServidor('lote_sementes')).find((x) => x.id === ls.id), { timeout: 20_000 }).toMatchObject({ sementes_estimadas: 1500 });
   await expect.poll(async () => (await lerDoServidor('lote_mudas')).find((x) => x.id === lm.id), { timeout: 20_000 }).toMatchObject({ canteiro: 'B7', recipiente: 'saquinho', sementes_semeadas: 120 });
   // a foto inserida e apagada sem internet nem chegou a sair do aparelho
   await expect.poll(async () => (await lerDoServidor('foto')).filter((x) => x.registro_id === lm.id).map((x) => x.excluido), { timeout: 20_000 }).toEqual([false]);

@@ -67,7 +67,7 @@ export function Retirada() {
   if (!doacao) return <Tela titulo="Retirada">{null}</Tela>;
   // "retirado" sem nenhuma muda baixada: deixa completar a retirada
   const completar = doacao.situacao === 'retirada' && jaBaixado === 0 && itens.every((i) => !Number(i.qtd_entregue));
-  const bloqueio = completar ? null : bloqueioRetirada({ situacao: doacao.situacao, retirar_ate: doacao.retirar_ate }, new Date().toISOString());
+  const bloqueio = completar ? null : bloqueioRetirada({ situacao: doacao.situacao });
   const reservado = (itemId: string) => reservas.filter((r) => r.doacao_item_id === itemId && r.situacao === 'ativa').reduce((s, r) => s + Number(r.quantidade), 0);
   const livresDe = (especie: unknown) => livres.filter((l) => l.especie_id === String(especie)).reduce((s, l) => s + l.disponivel, 0);
   const sugerido = (i: Registro) => (reservado(i.id) > 0 ? reservado(i.id) : Math.min(Number(i.qtd_aprovada ?? 0), livresDe(i.especie_id)));

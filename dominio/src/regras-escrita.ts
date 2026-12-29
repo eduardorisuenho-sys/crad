@@ -68,7 +68,7 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
       return 'A aprovação do pedido é feita com internet, para reservar as mudas no servidor.';
     }
     if (antes && mudou(antes, depois, 'situacao') && depois.situacao === 'cancelada' && !SITUACOES_CANCELAVEIS.includes(String(antes.situacao))) {
-      return 'Este pedido não pode mais ser cancelado: as mudas já foram retiradas, o prazo venceu ou o pedido foi recusado.';
+      return 'Este pedido não pode mais ser cancelado: as mudas já foram retiradas ou o pedido foi recusado.';
     }
     if (soSolicitante(ctx, depois)) {
       if (CAMPOS_ANALISE.some((c) => mudou(antes, depois, c))) return 'O solicitante não altera a análise do pedido.';

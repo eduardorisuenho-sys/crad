@@ -96,7 +96,7 @@ describe('relatório dos pedidos de mudas', () => {
       'Quem mais recebeu: Escola Girassol · Escola Girassol (50 mudas em 2 pedidos).',
       'Para fazer: 1 pedido aguardando análise e 1 aprovado aguardando a retirada.',
       'Plantio: 1 de 2 pedidos retirados com plantio comprovado por fotos; 0 ainda sem comprovar (1 do Plantando Água não precisam).',
-      '1 pedido recusado e 0 com o prazo de retirada vencido.',
+      '1 pedido recusado.',
       'Área informada para plantio: 1,5 ha.',
     ]);
     expect(relatorioPedidos(d, { busca: 'ninguém' }).resumo).toEqual(['Nenhum pedido com estes filtros.']);
@@ -105,6 +105,5 @@ describe('relatório dos pedidos de mudas', () => {
   it('rótulos', () => {
     expect(rotuloMes('2026-11')).toBe('nov/26');
     expect(grupoSituacao('aprovada_parcial')).toBe('aprovado');
-    expect(grupoSituacao('expirada')).toBe('vencido');
   });
 });

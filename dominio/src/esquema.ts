@@ -127,7 +127,7 @@ export const SITUACOES_DOACAO = [
   'negada',
   'aguardando_retirada',
   'retirada',
-  'expirada',
+  'expirada', // antiga: a retirada não tem mais prazo; o servidor traz estes pedidos de volta
   'cancelada',
 ] as const;
 
@@ -421,7 +421,7 @@ export const COLECOES: Colecao[] = [
       n('umidade_pct'),
       n('germinacao_teste_pct'),
       r('endereco_id', 'endereco_armazenamento'),
-      d('validade'),
+      d('validade'), // sem uso nas telas: as sementes não têm vencimento
       o('situacao', ['armazenado', 'em_uso', 'esgotado', 'descartado']),
       t('observacao'),
     ],
@@ -547,7 +547,7 @@ export const COLECOES: Colecao[] = [
       r('analisado_por', 'users'),
       d('analisado_em'),
       t('justificativa'),
-      d('retirar_ate'),
+      d('retirar_ate'), // sem uso: a retirada não tem prazo
       // retirada combinada entre o viveiro e quem pediu
       d('retirada_combinada'),
       t('retirada_obs'),
@@ -875,13 +875,11 @@ export const PARAMETROS_PADRAO: Record<string, { valor: unknown; descricao: stri
   meta_matrizes_por_especie: { valor: 12, descricao: 'Meta de árvores por espécie' },
   min_matrizes_por_lote: { valor: 12, descricao: 'Mínimo de árvores num lote de sementes antes do alerta de diversidade' },
   distancia_min_matrizes_m: { valor: 100, descricao: 'Distância mínima entre árvores da mesma espécie (metros)' },
-  prazo_retirada_dias: { valor: 30, descricao: 'Dias para retirar as mudas depois da aprovação' },
   endereco_app: { valor: 'https://crad.geprh2023.workers.dev', descricao: 'Endereço do app (vai no e-mail para quem retirou as mudas)' },
   perfis_aprovadores: { valor: ['gestor'], descricao: 'Perfis que podem aprovar pedidos de mudas' },
   dias_sessao_offline: { valor: 30, descricao: 'Dias que o aparelho pode ficar sem entrar na internet antes de pedir login de novo' },
   fotos_obrigatorias_matriz: { valor: ['arvore', 'folha'], descricao: 'Fotos que o coletor precisa tirar para salvar a árvore' },
   precisao_gps_maxima_m: { valor: 30, descricao: 'Precisão do GPS (metros) a partir da qual o app aceita o ponto sem perguntar' },
-  aviso_validade_sementes_dias: { valor: 60, descricao: 'Avisar quando faltar este número de dias para a validade de um lote de sementes' },
   germinacao_minima_pct: { valor: 50, descricao: 'Avisar quando a germinação de um lote de mudas ficar abaixo deste percentual' },
   perdas_alerta_pct: { valor: 20, descricao: 'Avisar quando as perdas de um lote de mudas passarem deste percentual das mudas que entraram' },
   distancia_max_foto_plantio_m: { valor: 500, descricao: 'Fotos do plantio mais longe que isto (metros) ficam marcadas para conferência' },

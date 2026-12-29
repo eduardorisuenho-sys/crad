@@ -111,7 +111,7 @@ export function relatorioEstoque(d: DadosEstoque, f: FiltroEstoque = {}): Relato
   const movs = new Map<string, Reg[]>();
   for (const m of ativos(d.movimentos)) movs.set(String(m.lote_mudas_id), [...(movs.get(String(m.lote_mudas_id)) ?? []), m]);
   const reservado = new Map<string, number>();
-  for (const r of d.reservas) if (reservaAtiva(r, hoje)) reservado.set(String(r.lote_mudas_id), (reservado.get(String(r.lote_mudas_id)) ?? 0) + Number(r.quantidade ?? 0));
+  for (const r of d.reservas) if (reservaAtiva(r)) reservado.set(String(r.lote_mudas_id), (reservado.get(String(r.lote_mudas_id)) ?? 0) + Number(r.quantidade ?? 0));
 
   // ---- lotes (só os que têm mudas)
   const lotes: LinhaLote[] = [];

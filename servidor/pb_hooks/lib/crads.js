@@ -88,7 +88,6 @@ __export(crads_exports, {
   estoquesParaTransferir: () => estoquesParaTransferir,
   eu: () => eu,
   exigirPermissaoEspecies: () => exigirPermissaoEspecies,
-  expirarPrazos: () => expirarPrazos,
   fotoMudaPublica: () => fotoMudaPublica,
   inscreverPush: () => inscreverPush,
   liberarLotesProntos: () => liberarLotesProntos,
@@ -105,9 +104,11 @@ __export(crads_exports, {
   pendenciasPlantio: () => pendenciasPlantio,
   perfilAlmoxDe: () => perfilAlmoxDe,
   rastreioPublico: () => rastreioPublico,
+  reativarPedidosVencidos: () => reativarPedidosVencidos,
   receber: () => receber,
   receberArquivo: () => receberArquivo,
   reservarFaixas: () => reservarFaixas,
+  rotinaDiaria: () => rotinaDiaria,
   saidaAcimaDoSaldo: () => saidaAcimaDoSaldo,
   sairPush: () => sairPush,
   semearManuais: () => semearManuais,
@@ -279,6 +280,7 @@ var SITUACOES_DOACAO = [
   "aguardando_retirada",
   "retirada",
   "expirada",
+  // antiga: a retirada não tem mais prazo; o servidor traz estes pedidos de volta
   "cancelada"
 ];
 var TODOS_EXCETO_SOLICITANTE = ["coletor", "viveirista", "gestor"];
@@ -567,6 +569,7 @@ var COLECOES = [
       n("germinacao_teste_pct"),
       r("endereco_id", "endereco_armazenamento"),
       d("validade"),
+      // sem uso nas telas: as sementes não têm vencimento
       o("situacao", ["armazenado", "em_uso", "esgotado", "descartado"]),
       t("observacao")
     ],
@@ -691,6 +694,7 @@ var COLECOES = [
       d("analisado_em"),
       t("justificativa"),
       d("retirar_ate"),
+      // sem uso: a retirada não tem prazo
       // retirada combinada entre o viveiro e quem pediu
       d("retirada_combinada"),
       t("retirada_obs"),
@@ -1008,13 +1012,11 @@ var PARAMETROS_PADRAO = {
   meta_matrizes_por_especie: { valor: 12, descricao: "Meta de \xE1rvores por esp\xE9cie" },
   min_matrizes_por_lote: { valor: 12, descricao: "M\xEDnimo de \xE1rvores num lote de sementes antes do alerta de diversidade" },
   distancia_min_matrizes_m: { valor: 100, descricao: "Dist\xE2ncia m\xEDnima entre \xE1rvores da mesma esp\xE9cie (metros)" },
-  prazo_retirada_dias: { valor: 30, descricao: "Dias para retirar as mudas depois da aprova\xE7\xE3o" },
   endereco_app: { valor: "https://crad.geprh2023.workers.dev", descricao: "Endere\xE7o do app (vai no e-mail para quem retirou as mudas)" },
   perfis_aprovadores: { valor: ["gestor"], descricao: "Perfis que podem aprovar pedidos de mudas" },
   dias_sessao_offline: { valor: 30, descricao: "Dias que o aparelho pode ficar sem entrar na internet antes de pedir login de novo" },
   fotos_obrigatorias_matriz: { valor: ["arvore", "folha"], descricao: "Fotos que o coletor precisa tirar para salvar a \xE1rvore" },
   precisao_gps_maxima_m: { valor: 30, descricao: "Precis\xE3o do GPS (metros) a partir da qual o app aceita o ponto sem perguntar" },
-  aviso_validade_sementes_dias: { valor: 60, descricao: "Avisar quando faltar este n\xFAmero de dias para a validade de um lote de sementes" },
   germinacao_minima_pct: { valor: 50, descricao: "Avisar quando a germina\xE7\xE3o de um lote de mudas ficar abaixo deste percentual" },
   perdas_alerta_pct: { valor: 20, descricao: "Avisar quando as perdas de um lote de mudas passarem deste percentual das mudas que entraram" },
   distancia_max_foto_plantio_m: { valor: 500, descricao: "Fotos do plantio mais longe que isto (metros) ficam marcadas para confer\xEAncia" },
@@ -1321,12 +1323,11 @@ function violacaoCompra(antes, depois, ctx) {
 
 // ../dominio/src/doacao.ts
 var ativos = (rs) => rs.filter((r2) => !r2.excluido);
-var dia2 = (s) => String(s != null ? s : "").slice(0, 10);
 var SITUACOES_EM_ANALISE = ["enviada", "em_analise"];
 var SITUACOES_APROVADAS = ["aprovada", "aprovada_parcial"];
 var SITUACOES_CANCELAVEIS = ["rascunho", "enviada", "em_analise", "aprovada", "aprovada_parcial", "aguardando_retirada"];
-function reservaAtiva(r2, hoje) {
-  return !r2.excluido && r2.situacao === "ativa" && (!r2.valida_ate || dia2(r2.valida_ate) >= dia2(hoje));
+function reservaAtiva(r2) {
+  return !r2.excluido && r2.situacao === "ativa";
 }
 function bloqueiosPedido(itens, disponivelPorEspecie, nomes) {
   var _a, _b;
@@ -1365,11 +1366,6 @@ function situacaoAposAnalise(itens) {
   const aprovado = itens.reduce((s, i) => s + i.qtd_aprovada, 0);
   if (!aprovado) return "negada";
   return itens.every((i) => i.qtd_aprovada >= i.qtd_pedida) ? "aprovada" : "aprovada_parcial";
-}
-function prazoRetirada(aprovadoEm, dias) {
-  const d2 = /* @__PURE__ */ new Date(`${dia2(aprovadoEm)}T12:00:00Z`);
-  d2.setUTCDate(d2.getUTCDate() + dias);
-  return d2.toISOString().slice(0, 10);
 }
 function marcadaNoPrograma(historico, doacaoId, programaId) {
   const h = ativos(historico).filter((x) => x.doacao_id === doacaoId && x.programa_id === programaId).sort((a, b2) => {
@@ -1442,7 +1438,7 @@ function violacaoRegra(col, antes, depois, ctx) {
       return "A aprova\xE7\xE3o do pedido \xE9 feita com internet, para reservar as mudas no servidor.";
     }
     if (antes && mudou(antes, depois, "situacao") && depois.situacao === "cancelada" && !SITUACOES_CANCELAVEIS.includes(String(antes.situacao))) {
-      return "Este pedido n\xE3o pode mais ser cancelado: as mudas j\xE1 foram retiradas, o prazo venceu ou o pedido foi recusado.";
+      return "Este pedido n\xE3o pode mais ser cancelado: as mudas j\xE1 foram retiradas ou o pedido foi recusado.";
     }
     if (soSolicitante(ctx, depois)) {
       if (CAMPOS_ANALISE.some((c) => mudou(antes, depois, c))) return "O solicitante n\xE3o altera a an\xE1lise do pedido.";
@@ -1835,11 +1831,11 @@ function agrupar(rs, campo) {
   }
   return m;
 }
-function disponivelPorLote(d2, hoje = (/* @__PURE__ */ new Date()).toISOString()) {
+function disponivelPorLote(d2) {
   var _a, _b;
   const movs = agrupar(ativos2(d2.movimentos), "lote_mudas_id");
   const res = agrupar(
-    d2.reservas.filter((r2) => reservaAtiva(r2, hoje)),
+    d2.reservas.filter((r2) => reservaAtiva(r2)),
     "lote_mudas_id"
   );
   const m = /* @__PURE__ */ new Map();
@@ -1943,10 +1939,10 @@ function fichaPublica(e) {
   return f;
 }
 var REGRAS_CATALOGO = 3;
-function resumoCatalogo(d2, hoje = (/* @__PURE__ */ new Date()).toISOString()) {
+function resumoCatalogo(d2) {
   var _a, _b, _c, _d, _e;
   const movs = agrupar(ativos2(d2.movimentos), "lote_mudas_id");
-  const disp = disponivelPorLote(d2, hoje);
+  const disp = disponivelPorLote(d2);
   const especies = new Map(ativos2(d2.especies).map((e) => [e.id, e]));
   const r2 = { lotes: 0, no_catalogo: 0, em_formacao: 0, reservadas: 0, sem_entrada: 0, esgotado: 0, sem_especie: 0, fora: [], lotes_servidor: [] };
   for (const l of ativos2(d2.lotesMudas)) {
@@ -2001,7 +1997,7 @@ function pontoDoPlantio(geometria) {
 
 // ../dominio/src/relatorios.ts
 var ativos4 = (rs) => rs.filter((r2) => !r2.excluido);
-var dia3 = (v) => String(v != null ? v : "").slice(0, 10);
+var dia2 = (v) => String(v != null ? v : "").slice(0, 10);
 function doacoesDoPrograma(historico, programaId) {
   const ids = new Set(ativos4(historico).filter((h) => h.programa_id === programaId).map((h) => String(h.doacao_id)));
   return new Set([...ids].filter((d2) => marcadaNoPrograma(historico, d2, programaId)));
@@ -2024,7 +2020,7 @@ function montarTransparencia(d2, programaId = "plantandoagua01") {
   const programa = doacoesDoPrograma(d2.historicoProgramas, programaId);
   const ano = (r2) => {
     var _a2, _b2;
-    return dia3((_b2 = (_a2 = r2.data) != null ? _a2 : r2.criado_no_aparelho_em) != null ? _b2 : r2.created).slice(0, 4) || "sem data";
+    return dia2((_b2 = (_a2 = r2.data) != null ? _a2 : r2.criado_no_aparelho_em) != null ? _b2 : r2.created).slice(0, 4) || "sem data";
   };
   const porAno = /* @__PURE__ */ new Map();
   for (const x of retiradas) {
@@ -2112,8 +2108,8 @@ var UF_POR_CODIGO = Object.fromEntries(Object.entries(UF_CODIGO).map(([uf, c]) =
 
 // ../dominio/src/estoque-inicial.ts
 function lotesParaLiberar(lotes, hoje) {
-  const dia5 = hoje.slice(0, 10);
-  return lotes.filter((l) => !l.excluido && l.situacao !== "encerrado" && l.fase_atual !== "pronta" && typeof l.pronta_em === "string" && l.pronta_em !== "" && l.pronta_em.slice(0, 10) <= dia5);
+  const dia4 = hoje.slice(0, 10);
+  return lotes.filter((l) => !l.excluido && l.situacao !== "encerrado" && l.fase_atual !== "pronta" && typeof l.pronta_em === "string" && l.pronta_em !== "" && l.pronta_em.slice(0, 10) <= dia4);
 }
 
 // ../dominio/src/lixeira.ts
@@ -2139,7 +2135,7 @@ function referenciasPara(nomeColecao) {
 }
 function rotuloRegistro(colecao2, r2) {
   var _a, _b, _c, _d, _e;
-  const dia5 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
+  const dia4 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
   switch (colecao2) {
     case "especie":
       return String((_a = r2.nome_cientifico) != null ? _a : r2.id);
@@ -2147,12 +2143,12 @@ function rotuloRegistro(colecao2, r2) {
     case "viveiro":
       return String((_b = r2.nome) != null ? _b : r2.id);
     case "retirada":
-      return `Retirada de ${dia5((_c = r2.data) != null ? _c : r2.criado_no_aparelho_em)}`;
+      return `Retirada de ${dia4((_c = r2.data) != null ? _c : r2.criado_no_aparelho_em)}`;
     case "coleta":
     case "fenologia":
     case "plantio":
     case "monitoramento":
-      return `${colecao2 === "monitoramento" ? "Acompanhamento" : colecao2 === "plantio" ? "Plantio" : colecao2 === "fenologia" ? "Flor e fruto" : "Coleta"} de ${dia5((_d = r2.data) != null ? _d : r2.criado_no_aparelho_em)}`;
+      return `${colecao2 === "monitoramento" ? "Acompanhamento" : colecao2 === "plantio" ? "Plantio" : colecao2 === "fenologia" ? "Flor e fruto" : "Coleta"} de ${dia4((_d = r2.data) != null ? _d : r2.criado_no_aparelho_em)}`;
     default:
       return String((_e = r2.codigo) != null ? _e : r2.id);
   }
@@ -2194,7 +2190,7 @@ function mensagemDependentes(d2) {
 
 // ../dominio/src/transferencia.ts
 var ativos5 = (rs) => rs.filter((r2) => !r2.excluido);
-function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString()) {
+function estoqueDosViveiros(d2) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
   const porLote = (movs, campo) => {
     var _a2;
@@ -2254,7 +2250,7 @@ function estoqueDosViveiros(d2, hoje = (/* @__PURE__ */ new Date()).toISOString(
   }
   const movM = porLote(d2.movimentosMudas, "lote_mudas_id");
   const reservado = /* @__PURE__ */ new Map();
-  for (const r2 of d2.reservas) if (reservaAtiva(r2, hoje)) reservado.set(String(r2.lote_mudas_id), ((_n = reservado.get(String(r2.lote_mudas_id))) != null ? _n : 0) + Number((_o = r2.quantidade) != null ? _o : 0));
+  for (const r2 of d2.reservas) if (reservaAtiva(r2)) reservado.set(String(r2.lote_mudas_id), ((_n = reservado.get(String(r2.lote_mudas_id))) != null ? _n : 0) + Number((_o = r2.quantidade) != null ? _o : 0));
   const mudas = [];
   for (const l of ativos5(d2.lotesMudas)) {
     if (l.situacao === "encerrado") continue;
@@ -2359,7 +2355,7 @@ function descreverQuantidade(t2) {
 // ../dominio/src/notificacoes.ts
 var EM_ANALISE = ["enviada", "em_analise"];
 var APROVADA = ["aprovada", "aprovada_parcial"];
-var dia4 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
+var dia3 = (v) => String(v != null ? v : "").slice(0, 10).split("-").reverse().join("/");
 var mudou2 = (antes, depois, campo) => (antes ? antes[campo] : void 0) !== depois[campo];
 function notificacaoPara(colecao2, antes, depois, ctx) {
   var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
@@ -2370,6 +2366,10 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
   if (colecao2 === "doacao") {
     const meu = depois.solicitante_usuario_id === ctx.id;
     const rota = `/doacao/${id}`;
+    if (meu && (antes == null ? void 0 : antes.situacao) === "expirada") {
+      if (APROVADA.includes(String(depois.situacao))) return { titulo: "Seu pedido voltou a valer", texto: `Pedido ${codigo}: as mudas est\xE3o reservadas de novo, sem prazo. Espere o contato do viveiro para combinar o dia da retirada.`, rota, tipo: "bom" };
+      if (EM_ANALISE.includes(String(depois.situacao))) return { titulo: "Seu pedido voltou para an\xE1lise", texto: `Pedido ${codigo}: o viveiro vai analisar de novo.`, rota, tipo: "bom" };
+    }
     if (EM_ANALISE.includes(String(depois.situacao)) && (!antes || !EM_ANALISE.includes(String(antes.situacao))) && !meu && temPermissao(ctx, "aprovar_doacao", depois.viveiro_id)) {
       return { titulo: "Novo pedido de mudas", texto: `O pedido ${codigo} est\xE1 aguardando an\xE1lise.`, rota, tipo: "atencao" };
     }
@@ -2381,11 +2381,10 @@ function notificacaoPara(colecao2, antes, depois, ctx) {
       return { titulo: "Seu pedido de mudas n\xE3o foi aprovado", texto: `Pedido ${codigo}. Veja o motivo no pedido.`, rota, tipo: "atencao" };
     }
     if (meu && depois.retirada_combinada && mudou2(antes, depois, "retirada_combinada")) {
-      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia4(depois.retirada_combinada)}.`, rota, tipo: "bom" };
+      return { titulo: "Retirada combinada", texto: `Busque as mudas do pedido ${codigo} em ${dia3(depois.retirada_combinada)}.`, rota, tipo: "bom" };
     }
     if (antes && mudou2(antes, depois, "situacao")) {
       if (meu && depois.situacao === "retirada") return { titulo: "Mudas entregues", texto: `Pedido ${codigo}: depois de plantar as mudas em APP, registre o plantio com fotos em P\xF3s-plantio (pedidos do Plantando \xC1gua n\xE3o precisam).`, rota, tipo: "bom" };
-      if (meu && depois.situacao === "expirada") return { titulo: "Prazo de retirada vencido", texto: `Pedido ${codigo}: as mudas voltaram para o cat\xE1logo. Se ainda precisar, fa\xE7a um pedido novo.`, rota, tipo: "atencao" };
       if (depois.situacao === "cancelada") {
         if (meu) return { titulo: "Pedido cancelado", texto: `O pedido ${codigo} foi cancelado pelo viveiro. Veja o motivo no pedido.`, rota, tipo: "atencao" };
         if (temPermissao(ctx, "aprovar_doacao", depois.viveiro_id)) return { titulo: "Pedido cancelado", texto: `Quem pediu cancelou o pedido ${codigo}.${APROVADA.includes(String(antes.situacao)) || antes.situacao === "aguardando_retirada" ? " As mudas reservadas voltaram para o cat\xE1logo." : ""}`, rota, tipo: "atencao" };
@@ -3551,7 +3550,6 @@ function analisarDoacao(app, auth, id, corpo) {
     );
     if ("erro" in plano) throw new Error(plano.erro);
     const agora = hojeISO();
-    const retirarAte = situacao === "negada" ? null : prazoRetirada(agora, lerParametro(tx, "prazo_retirada_dias", viveiroId));
     const controle2 = {
       versao: 1,
       excluido: false,
@@ -3564,7 +3562,6 @@ function analisarDoacao(app, auth, id, corpo) {
       gravar(tx, colecao("reserva"), __spreadProps(__spreadValues(__spreadValues({
         id: novoId()
       }, controle2), r2), {
-        valida_ate: retirarAte,
         situacao: "ativa"
       }));
     for (const a of aprovados)
@@ -3578,7 +3575,7 @@ function analisarDoacao(app, auth, id, corpo) {
       analisado_por: ctx.id,
       analisado_em: agora,
       justificativa: (_c = corpo.justificativa) != null ? _c : "",
-      retirar_ate: retirarAte,
+      retirar_ate: null,
       versao: Number(doacao.versao) + 1,
       atualizado_por: ctx.id
     });
@@ -3618,52 +3615,77 @@ function liberarReservasDoPedido(app, doacaoId, usuarioId, motivo) {
   }
   return n2;
 }
-function expirarPrazos(app, hoje = hojeISO()) {
-  let reservas = 0;
-  let pedidos = 0;
+function reativarPedidosVencidos(app) {
+  const n2 = { aprovados: 0, em_analise: 0 };
+  const quando = (d2) => String(d2.analisado_em || d2.criado_no_aparelho_em || "");
+  const vencidos = app.findRecordsByFilter("doacao", "situacao = 'expirada' && excluido = false", "", 0, 0).map((r2) => paraObjeto(colecao("doacao"), r2)).sort((a, b2) => quando(a).localeCompare(quando(b2)));
+  for (const { id } of vencidos) {
+    app.runInTransaction((tx) => {
+      const d2 = paraObjeto(colecao("doacao"), buscar(tx, "doacao", id));
+      if (d2.situacao !== "expirada") return;
+      const itens = tx.findRecordsByFilter("doacao_item", "doacao_id = {:d} && excluido = false", "", 0, 0, { d: id }).map((r2) => paraObjeto(colecao("doacao_item"), r2));
+      const doViveiro = (c) => todos(tx, c).filter((r2) => r2.viveiro_id === d2.viveiro_id);
+      const pedeDeNovo = !!d2.solicitante_usuario_id && todos(tx, "doacao").some((o2) => {
+        var _a, _b;
+        return o2.id !== id && o2.solicitante_usuario_id === d2.solicitante_usuario_id && String((_a = o2.criado_no_aparelho_em) != null ? _a : "") > String((_b = d2.criado_no_aparelho_em) != null ? _b : "") && !["rascunho", "cancelada", "negada", "expirada"].includes(String(o2.situacao));
+      });
+      const lotes = doViveiro("lote_mudas");
+      const disp = disponivelPorLote({ lotesMudas: lotes, movimentos: doViveiro("movimento_estoque_mudas"), reservas: doViveiro("reserva") });
+      const aprovados = itens.filter((i) => Number(i.qtd_aprovada) > 0);
+      const plano = planejarReservas(
+        aprovados.map((i) => ({ doacao_item_id: i.id, especie_id: String(i.especie_id), quantidade: Number(i.qtd_aprovada) })),
+        lotes.filter((l) => disp.has(l.id)).map((l) => {
+          var _a, _b;
+          return { id: l.id, especie_id: String(l.especie_id), data_semeadura: String((_a = l.data_semeadura) != null ? _a : ""), disponivel: (_b = disp.get(l.id)) != null ? _b : 0 };
+        })
+      );
+      const volta = !pedeDeNovo && aprovados.length > 0 && !("erro" in plano);
+      if (volta && !("erro" in plano)) {
+        for (const r2 of plano.reservas) gravar(tx, colecao("reserva"), __spreadProps(__spreadValues(__spreadValues({ id: novoId() }, controle("sistema", String(d2.viveiro_id))), r2), { situacao: "ativa" }));
+      } else {
+        for (const i of itens) gravar(tx, colecao("doacao_item"), __spreadProps(__spreadValues({}, i), { qtd_aprovada: null, versao: Number(i.versao) + 1, atualizado_por: "sistema" }));
+      }
+      const situacao = volta ? situacaoAposAnalise(itens.map((i) => ({ qtd_pedida: Number(i.qtd_pedida), qtd_aprovada: Number(i.qtd_aprovada) }))) : "enviada";
+      const analise = volta ? {} : { analisado_por: "", analisado_em: null, justificativa: "", retirada_combinada: null, retirada_obs: "" };
+      gravar(tx, colecao("doacao"), __spreadProps(__spreadValues(__spreadValues({}, d2), analise), { situacao, retirar_ate: null, versao: Number(d2.versao) + 1, atualizado_por: "sistema" }));
+      auditar(tx, {
+        colecao: "doacao",
+        registro_id: id,
+        acao: "reativar",
+        antes: { situacao: "expirada", retirar_ate: d2.retirar_ate, itens: itens.map((i) => ({ item: i.id, aprovada: i.qtd_aprovada })) },
+        depois: { situacao, motivo: volta ? "a retirada n\xE3o tem mais prazo" : pedeDeNovo ? "a pessoa fez outro pedido depois" : "n\xE3o h\xE1 mudas suficientes agora" },
+        usuario_id: "sistema"
+      });
+      if (volta) n2.aprovados++;
+      else n2.em_analise++;
+    });
+  }
   app.runInTransaction((tx) => {
-    const dia5 = hoje.slice(0, 10);
-    for (const r2 of todos(tx, "reserva")) {
-      if (r2.situacao === "ativa" && r2.valida_ate && String(r2.valida_ate).slice(0, 10) < dia5) {
-        gravar(tx, colecao("reserva"), __spreadProps(__spreadValues({}, r2), {
-          situacao: "expirada",
-          versao: Number(r2.versao) + 1
-        }));
-        reservas++;
-      }
-    }
-    for (const d2 of todos(tx, "doacao")) {
-      if (SITUACOES_APROVADAS.includes(String(d2.situacao)) && d2.retirar_ate && String(d2.retirar_ate).slice(0, 10) < dia5) {
-        gravar(tx, colecao("doacao"), __spreadProps(__spreadValues({}, d2), {
-          situacao: "expirada",
-          versao: Number(d2.versao) + 1,
-          atualizado_por: "sistema"
-        }));
-        auditar(tx, {
-          colecao: "doacao",
-          registro_id: d2.id,
-          acao: "expirar",
-          antes: { situacao: d2.situacao },
-          depois: { situacao: "expirada" },
-          usuario_id: "sistema"
-        });
-        pedidos++;
-      }
-    }
+    for (const d2 of todos(tx, "doacao")) if (d2.retirar_ate && SITUACOES_APROVADAS.includes(String(d2.situacao))) gravar(tx, colecao("doacao"), __spreadProps(__spreadValues({}, d2), { retirar_ate: null, versao: Number(d2.versao) + 1 }));
+    for (const r2 of todos(tx, "reserva")) if (r2.valida_ate && r2.situacao === "ativa") gravar(tx, colecao("reserva"), __spreadProps(__spreadValues({}, r2), { valida_ate: null, versao: Number(r2.versao) + 1 }));
   });
+  return n2;
+}
+function rotinaDiaria(app, hoje = hojeISO()) {
+  let reativados = { aprovados: 0, em_analise: 0 };
+  try {
+    reativados = reativarPedidosVencidos(app);
+  } catch (err) {
+    console.log("pedidos vencidos: " + String(err));
+  }
   try {
     almoxAvisarPrazos(app, hoje.slice(0, 10));
   } catch (err) {
     console.log("prazos do patrim\xF4nio: " + String(err));
   }
-  return { reservas, pedidos, lotes: liberarLotesProntos(app, hoje) };
+  return { reativados, lotes: liberarLotesProntos(app, hoje) };
 }
 function liberarLotesProntos(app, hoje = hojeISO()) {
   let n2 = 0;
   app.runInTransaction((tx) => {
-    const dia5 = hoje.slice(0, 10);
+    const dia4 = hoje.slice(0, 10);
     const agora = hojeISO();
-    for (const l of lotesParaLiberar(todos(tx, "lote_mudas"), dia5)) {
+    for (const l of lotesParaLiberar(todos(tx, "lote_mudas"), dia4)) {
       gravar(tx, colecao("lote_mudas"), __spreadProps(__spreadValues({}, l), {
         fase_atual: "pronta",
         versao: Number(l.versao) + 1,
@@ -3679,7 +3701,7 @@ function liberarLotesProntos(app, hoje = hojeISO()) {
         viveiro_id: l.viveiro_id,
         lote_mudas_id: l.id,
         tipo: "mudanca_fase",
-        data: dia5,
+        data: dia4,
         fase_nova: "pronta",
         observacao: "Pronta para ir ao campo na data indicada no registro (liberada automaticamente)."
       });
@@ -4681,8 +4703,7 @@ function estoqueAgora(app) {
       lotesMudas: todos(app, "lote_mudas"),
       movimentosMudas: todos(app, "movimento_estoque_mudas"),
       reservas: todos(app, "reserva")
-    },
-    hojeISO()
+    }
   );
 }
 function estoquesParaTransferir(app, auth) {

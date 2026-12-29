@@ -62,7 +62,7 @@ export interface DadosEstoqueViveiros {
 }
 
 /** Lotes com sementes e lotes com mudas, de todos os viveiros. */
-export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().toISOString()): { sementes: LoteEstoque[]; mudas: LoteEstoque[] } {
+export function estoqueDosViveiros(d: DadosEstoqueViveiros): { sementes: LoteEstoque[]; mudas: LoteEstoque[] } {
   const porLote = (movs: Reg[], campo: string) => {
     const m = new Map<string, Reg[]>();
     for (const x of ativos(movs)) m.set(String(x[campo]), [...(m.get(String(x[campo])) ?? []), x]);
@@ -114,7 +114,7 @@ export function estoqueDosViveiros(d: DadosEstoqueViveiros, hoje = new Date().to
   }
   const movM = porLote(d.movimentosMudas, 'lote_mudas_id');
   const reservado = new Map<string, number>();
-  for (const r of d.reservas) if (reservaAtiva(r, hoje)) reservado.set(String(r.lote_mudas_id), (reservado.get(String(r.lote_mudas_id)) ?? 0) + Number(r.quantidade ?? 0));
+  for (const r of d.reservas) if (reservaAtiva(r)) reservado.set(String(r.lote_mudas_id), (reservado.get(String(r.lote_mudas_id)) ?? 0) + Number(r.quantidade ?? 0));
   const mudas: LoteEstoque[] = [];
   for (const l of ativos(d.lotesMudas)) {
     if (l.situacao === 'encerrado') continue;

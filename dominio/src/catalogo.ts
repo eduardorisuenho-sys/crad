@@ -47,11 +47,10 @@ function agrupar(rs: Reg[], campo: string): Map<string, Reg[]> {
 }
 
 /** Disponível de cada lote pronto = saldo − reservas ativas. */
-export function disponivelPorLote(d: Pick<DadosCatalogo, 'lotesMudas' | 'movimentos' | 'reservas'>, hoje = new Date().toISOString()): Map<string, number> {
+export function disponivelPorLote(d: Pick<DadosCatalogo, 'lotesMudas' | 'movimentos' | 'reservas'>): Map<string, number> {
   const movs = agrupar(ativos(d.movimentos), 'lote_mudas_id');
-  // Reserva vencida (prazo de retirada passou) não segura mais as mudas.
   const res = agrupar(
-    d.reservas.filter((r) => reservaAtiva(r, hoje)),
+    d.reservas.filter((r) => reservaAtiva(r)),
     'lote_mudas_id',
   );
   const m = new Map<string, number>();
@@ -220,10 +219,9 @@ export function diagnosticoCatalogo(
   noCatalogo: Set<string>,
   regrasServidor: number | undefined,
   noServidor: Map<string, string | { situacao: string; especie_id?: string }> = new Map(),
-  hoje = new Date().toISOString(),
 ): LoteForaDoCatalogo[] {
   const movs = agrupar(ativos(d.movimentos), 'lote_mudas_id');
-  const disp = disponivelPorLote(d, hoje);
+  const disp = disponivelPorLote(d);
   const fora: LoteForaDoCatalogo[] = [];
   for (const l of ativos(d.lotesMudas)) {
     if (l.situacao === 'encerrado') continue;
@@ -274,9 +272,9 @@ export interface ResumoCatalogo {
   lotes_servidor: { codigo: string; situacao: SituacaoNoServidor; especie_id: string }[];
 }
 
-export function resumoCatalogo(d: Pick<DadosCatalogo, 'lotesMudas' | 'movimentos' | 'reservas' | 'especies'>, hoje = new Date().toISOString()): ResumoCatalogo {
+export function resumoCatalogo(d: Pick<DadosCatalogo, 'lotesMudas' | 'movimentos' | 'reservas' | 'especies'>): ResumoCatalogo {
   const movs = agrupar(ativos(d.movimentos), 'lote_mudas_id');
-  const disp = disponivelPorLote(d, hoje);
+  const disp = disponivelPorLote(d);
   const especies = new Map(ativos(d.especies).map((e) => [e.id, e]));
   const r: ResumoCatalogo = { lotes: 0, no_catalogo: 0, em_formacao: 0, reservadas: 0, sem_entrada: 0, esgotado: 0, sem_especie: 0, fora: [], lotes_servidor: [] };
   for (const l of ativos(d.lotesMudas)) {

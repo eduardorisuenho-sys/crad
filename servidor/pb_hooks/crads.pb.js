@@ -97,7 +97,7 @@ routerAdd("GET", "/api/crads/publico/rastreio/{codigo}", (e) => {
   }
 });
 
-// Doação: análise com reservas (precisa de internet) e expiração dos prazos.
+// Doação: análise com reservas (precisa de internet).
 routerAdd("POST", "/api/crads/doacao/{id}/analisar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   try {
@@ -107,16 +107,17 @@ routerAdd("POST", "/api/crads/doacao/{id}/analisar", (e) => {
   }
 }, $apis.requireAuth("users"));
 
-cronAdd("crads_expirar_prazos", "17 3 * * *", () => {
+// Todo dia: avisos do patrimônio e lotes que ficam prontos.
+cronAdd("crads_rotina_diaria", "17 3 * * *", () => {
   const crads = require(`${__hooks}/lib/crads.js`);
-  crads.expirarPrazos($app);
+  crads.rotinaDiaria($app);
 });
 
 // Para testes e manutenção: só o superusuário.
-routerAdd("POST", "/api/crads/manutencao/expirar", (e) => {
+routerAdd("POST", "/api/crads/manutencao/rotina", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
   const hoje = e.requestInfo().body.hoje;
-  return e.json(200, crads.expirarPrazos($app, hoje || undefined));
+  return e.json(200, crads.rotinaDiaria($app, hoje || undefined));
 }, $apis.requireSuperuserAuth());
 
 // E-mail para quem pediu, depois da retirada (fila): a cada 5 minutos e quando o termo em PDF chega.
@@ -476,6 +477,13 @@ onBootstrap((e) => {
     require(`${__hooks}/lib/crads.js`).atualizarPerfis($app);
   } catch (err) {
     console.log("perfis dos usuários: " + String(err));
+  }
+  try {
+    // a retirada não tem mais prazo: pedidos que tinham vencido voltam a valer
+    const r = require(`${__hooks}/lib/crads.js`).reativarPedidosVencidos($app);
+    if (r.aprovados || r.em_analise) console.log(`pedidos vencidos que voltaram: ${r.aprovados} aprovado(s), ${r.em_analise} para análise`);
+  } catch (err) {
+    console.log("pedidos vencidos: " + String(err));
   }
 });
 

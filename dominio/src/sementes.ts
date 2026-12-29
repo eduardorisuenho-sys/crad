@@ -110,14 +110,7 @@ export function codigoEndereco(sigla: string, partes: { local?: string; estante?
   return seg.filter(Boolean).join('-');
 }
 
-/** Situação da validade: vencido, vence em breve (dias) ou ok. */
-export function situacaoValidade(validade: string | null | undefined, hoje: string, avisoDias: number): 'vencido' | 'vence_logo' | 'ok' | 'sem_validade' {
-  if (!validade) return 'sem_validade';
-  const dias = (Date.parse(validade.slice(0, 10)) - Date.parse(hoje.slice(0, 10))) / 86_400_000;
-  if (dias < 0) return 'vencido';
-  if (dias <= avisoDias) return 'vence_logo';
-  return 'ok';
-}
+
 
 /** Total coletado em gramas (quando a unidade permite converter). */
 export function emGramas(quantidade: number | null | undefined, unidade: string | null | undefined): number | null {

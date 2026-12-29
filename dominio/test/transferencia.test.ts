@@ -85,7 +85,7 @@ describe('transferência entre viveiros', () => {
   });
 
   it('estoque de todos os viveiros: lote esgotado e encerrado ficam de fora; mudas reservadas não podem sair', () => {
-    const e = estoqueDosViveiros(d, '2026-12-09');
+    const e = estoqueDosViveiros(d);
     expect(e.sementes.map((s) => [s.codigo, s.viveiro_id, s.g, s.unid])).toEqual([
       ['LS-2026-001', 'ara', 2000, 800],
       ['LS-2026-002', 'pal', 500, 0],
@@ -114,7 +114,7 @@ describe('transferência entre viveiros', () => {
   });
 
   it('comparação dos viveiros: espécie × viveiro e onde a espécie não está (lote a pesar conta)', () => {
-    const r = compararViveiros(estoqueDosViveiros(d, '2026-12-09'), viveiros, (id) => nomes[id]);
+    const r = compararViveiros(estoqueDosViveiros(d), viveiros, (id) => nomes[id]);
     const baru = r.linhas.find((l) => l.especie === 'Baru')!;
     expect(baru.por.ara).toEqual({ g: 2000, unid: 800, mudas: 0, lotes: 1, a_pesar: 0 });
     expect(baru.faltam).toEqual(['pal', 'gur']);
@@ -148,7 +148,7 @@ describe('transferência entre viveiros', () => {
       movimentosMudas: [],
       reservas: [],
     };
-    const e = estoqueDosViveiros(dados, '2026-12-09').sementes;
+    const e = estoqueDosViveiros(dados).sementes;
     const por = (c: string) => e.find((x) => x.codigo === c)!;
     expect(por('LS-1')).toMatchObject({ unidade: 'kg', quantidade: 1.5, material: 'semente' });
     expect(por('LS-2')).toMatchObject({ unidade: 'frutos', quantidade: 25, material: 'fruto', a_pesar: true, nota: '25 frutos' });

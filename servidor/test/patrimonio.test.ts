@@ -145,7 +145,7 @@ describe.skipIf(!temPocketBase)('patrimônio (servidor real)', () => {
 
   it('prazo: aviso uma vez por prazo, prazo novo e mudanças do bem; baixa só do administrador', async () => {
     const e = (await receber(almox, 'almox_emprestimo')).find((x) => x.situacao === 'ativo')!;
-    const rodar = (hoje: string) => chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje });
+    const rodar = (hoje: string) => chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', { hoje });
     const agora = async () => (await receber(ana, 'almox_emprestimo')).find((x) => x.id === e.id)!;
     await rodar(diaNoTocantins());
     expect(await agora()).toMatchObject({ lembrete_de: daqui(1), atraso_de: '' });

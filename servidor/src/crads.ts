@@ -40,7 +40,6 @@ import {
   mensagemDependentes,
   referenciasPara,
   rotuloRegistro,
-  prazoRetirada,
   temPermissao,
   situacaoAposAnalise,
   SITUACOES_APROVADAS,
@@ -1226,7 +1225,6 @@ export function analisarDoacao(
     if ('erro' in plano) throw new Error(plano.erro);
 
     const agora = hojeISO();
-    const retirarAte = situacao === 'negada' ? null : prazoRetirada(agora, lerParametro<number>(tx, 'prazo_retirada_dias', viveiroId));
     const controle = {
       versao: 1,
       excluido: false,
@@ -1240,7 +1238,6 @@ export function analisarDoacao(
         id: novoId(),
         ...controle,
         ...r,
-        valida_ate: retirarAte,
         situacao: 'ativa',
       });
     for (const a of aprovados)
@@ -1256,7 +1253,7 @@ export function analisarDoacao(
       analisado_por: ctx.id,
       analisado_em: agora,
       justificativa: corpo.justificativa ?? '',
-      retirar_ate: retirarAte,
+      retirar_ate: null,
       versao: Number(doacao.versao) + 1,
       atualizado_por: ctx.id,
     };
@@ -1299,54 +1296,84 @@ export function liberarReservasDoPedido(app: App, doacaoId: string, usuarioId: s
   return n;
 }
 
-/** Reservas e pedidos com prazo vencido (roda todo dia e pode ser chamada à mão). */
-export function expirarPrazos(app: App, hoje = hojeISO()) {
-  let reservas = 0;
-  let pedidos = 0;
+/**
+ * A retirada das mudas não tem prazo. Traz de volta os pedidos que venceram pela regra antiga:
+ * se ainda há mudas, voltam aprovados, com elas reservadas; se não há (ou se a pessoa já fez
+ * outro pedido depois), voltam para a análise. Tira também a data limite dos aprovados.
+ * Pode rodar quantas vezes for: só mexe no que ainda está vencido ou com data.
+ */
+export function reativarPedidosVencidos(app: App): { aprovados: number; em_analise: number } {
+  const n = { aprovados: 0, em_analise: 0 };
+  const quando = (d: Registro) => String(d.analisado_em || d.criado_no_aparelho_em || '');
+  const vencidos = app
+    .findRecordsByFilter('doacao', "situacao = 'expirada' && excluido = false", '', 0, 0)
+    .map((r: RecordPB) => paraObjeto(colecao('doacao'), r) as Registro)
+    .sort((a: Registro, b: Registro) => quando(a).localeCompare(quando(b)));
+  for (const { id } of vencidos) {
+    app.runInTransaction((tx: App) => {
+      const d = paraObjeto(colecao('doacao'), buscar(tx, 'doacao', id)!) as Registro;
+      if (d.situacao !== 'expirada') return;
+      const itens = tx.findRecordsByFilter('doacao_item', 'doacao_id = {:d} && excluido = false', '', 0, 0, { d: id }).map((r: RecordPB) => paraObjeto(colecao('doacao_item'), r) as Registro);
+      const doViveiro = (c: string) => todos(tx, c).filter((r) => r.viveiro_id === d.viveiro_id);
+      const pedeDeNovo =
+        !!d.solicitante_usuario_id &&
+        todos(tx, 'doacao').some((o) => o.id !== id && o.solicitante_usuario_id === d.solicitante_usuario_id && String(o.criado_no_aparelho_em ?? '') > String(d.criado_no_aparelho_em ?? '') && !['rascunho', 'cancelada', 'negada', 'expirada'].includes(String(o.situacao)));
+      const lotes = doViveiro('lote_mudas');
+      const disp = disponivelPorLote({ lotesMudas: lotes, movimentos: doViveiro('movimento_estoque_mudas'), reservas: doViveiro('reserva') });
+      const aprovados = itens.filter((i: Registro) => Number(i.qtd_aprovada) > 0);
+      const plano = planejarReservas(
+        aprovados.map((i: Registro) => ({ doacao_item_id: i.id, especie_id: String(i.especie_id), quantidade: Number(i.qtd_aprovada) })),
+        lotes.filter((l) => disp.has(l.id)).map((l) => ({ id: l.id, especie_id: String(l.especie_id), data_semeadura: String(l.data_semeadura ?? ''), disponivel: disp.get(l.id) ?? 0 })),
+      );
+      const volta = !pedeDeNovo && aprovados.length > 0 && !('erro' in plano);
+      if (volta && !('erro' in plano)) {
+        for (const r of plano.reservas) gravar(tx, colecao('reserva'), { id: novoId(), ...controle('sistema', String(d.viveiro_id)), ...r, situacao: 'ativa' });
+      } else {
+        for (const i of itens) gravar(tx, colecao('doacao_item'), { ...i, qtd_aprovada: null, versao: Number(i.versao) + 1, atualizado_por: 'sistema' });
+      }
+      const situacao = volta ? situacaoAposAnalise(itens.map((i: Registro) => ({ qtd_pedida: Number(i.qtd_pedida), qtd_aprovada: Number(i.qtd_aprovada) }))) : 'enviada';
+      const analise = volta ? {} : { analisado_por: '', analisado_em: null, justificativa: '', retirada_combinada: null, retirada_obs: '' };
+      gravar(tx, colecao('doacao'), { ...d, ...analise, situacao, retirar_ate: null, versao: Number(d.versao) + 1, atualizado_por: 'sistema' });
+      auditar(tx, {
+        colecao: 'doacao',
+        registro_id: id,
+        acao: 'reativar',
+        antes: { situacao: 'expirada', retirar_ate: d.retirar_ate, itens: itens.map((i: Registro) => ({ item: i.id, aprovada: i.qtd_aprovada })) },
+        depois: { situacao, motivo: volta ? 'a retirada não tem mais prazo' : pedeDeNovo ? 'a pessoa fez outro pedido depois' : 'não há mudas suficientes agora' },
+        usuario_id: 'sistema',
+      });
+      if (volta) n.aprovados++;
+      else n.em_analise++;
+    });
+  }
+  // Aprovados com data limite: sem ela, também os celulares com a versão antiga do app deixam retirar.
   app.runInTransaction((tx: App) => {
-    const dia = hoje.slice(0, 10);
-    for (const r of todos(tx, 'reserva')) {
-      if (r.situacao === 'ativa' && r.valida_ate && String(r.valida_ate).slice(0, 10) < dia) {
-        gravar(tx, colecao('reserva'), {
-          ...r,
-          situacao: 'expirada',
-          versao: Number(r.versao) + 1,
-        });
-        reservas++;
-      }
-    }
-    for (const d of todos(tx, 'doacao')) {
-      if (SITUACOES_APROVADAS.includes(String(d.situacao)) && d.retirar_ate && String(d.retirar_ate).slice(0, 10) < dia) {
-        gravar(tx, colecao('doacao'), {
-          ...d,
-          situacao: 'expirada',
-          versao: Number(d.versao) + 1,
-          atualizado_por: 'sistema',
-        });
-        auditar(tx, {
-          colecao: 'doacao',
-          registro_id: d.id,
-          acao: 'expirar',
-          antes: { situacao: d.situacao },
-          depois: { situacao: 'expirada' },
-          usuario_id: 'sistema',
-        });
-        pedidos++;
-      }
-    }
+    for (const d of todos(tx, 'doacao')) if (d.retirar_ate && SITUACOES_APROVADAS.includes(String(d.situacao))) gravar(tx, colecao('doacao'), { ...d, retirar_ate: null, versao: Number(d.versao) + 1 });
+    for (const r of todos(tx, 'reserva')) if (r.valida_ate && r.situacao === 'ativa') gravar(tx, colecao('reserva'), { ...r, valida_ate: null, versao: Number(r.versao) + 1 });
   });
+  return n;
+}
+
+/** Tarefas de todo dia: avisos do patrimônio e lotes que ficam prontos (e os pedidos antigos, se algum sobrou). */
+export function rotinaDiaria(app: App, hoje = hojeISO()) {
+  let reativados = { aprovados: 0, em_analise: 0 };
+  try {
+    reativados = reativarPedidosVencidos(app);
+  } catch (err) {
+    console.log('pedidos vencidos: ' + String(err));
+  }
   try {
     almoxAvisarPrazos(app, hoje.slice(0, 10));
   } catch (err) {
     console.log('prazos do patrimônio: ' + String(err));
   }
-  return { reservas, pedidos, lotes: liberarLotesProntos(app, hoje) };
+  return { reativados, lotes: liberarLotesProntos(app, hoje) };
 }
 
 /**
  * Mudas registradas antes de ficarem prontas: no dia indicado (pronta_em), o
  * lote entra sozinho para doação (fase "pronta"), com registro no histórico do
- * lote e na auditoria. Roda junto com a expiração diária.
+ * lote e na auditoria. Roda na rotina diária.
  */
 export function liberarLotesProntos(app: App, hoje = hojeISO()): number {
   let n = 0;
@@ -2506,7 +2533,6 @@ function estoqueAgora(app: App) {
       movimentosMudas: todos(app, 'movimento_estoque_mudas'),
       reservas: todos(app, 'reserva'),
     },
-    hojeISO(),
   );
 }
 

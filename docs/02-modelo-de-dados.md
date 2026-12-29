@@ -37,8 +37,7 @@ Vieram da planilha de controle de mudas e da construção do Módulo 1:
   (figura desenhada no app).
 - `lote_mudas.recipiente` virou lista fechada: tubete, saquinho, sementeira
   e outros (embalagens da planilha).
-- Novos parâmetros: `fotos_obrigatorias_matriz`, `precisao_gps_maxima_m` e
-  `aviso_validade_sementes_dias`.
+- Novos parâmetros: `fotos_obrigatorias_matriz` e `precisao_gps_maxima_m`.
 - `coleta.unidade`: g, kg, litros, frutos e unidades.
 
 ## 1. Cadeia de rastreio (o “fio” do lote)
@@ -100,7 +99,7 @@ erDiagram
 | `usuario_viveiro` | usuário, viveiro, `perfil` (coletor, viveirista, gestor). Uma pessoa pode ter perfis diferentes em viveiros diferentes. |
 | `pessoa` | nome, tipo (física ou jurídica), instituição, município. É usada para solicitante, proprietário de área e recebedor. |
 | `dados_pessoais` | `pessoa_id`, CPF/CNPJ, telefone, e-mail. **Só o gestor lê.** |
-| `parametro` | `chave`, `valor` (JSON), `viveiro_id` (vazio quando é geral), editado pelo gestor e auditado. Exemplos: `meta_matrizes_por_especie=12`, `min_matrizes_por_lote`, `distancia_min_matrizes_m`, `prazo_retirada_dias`, `perfis_aprovadores=["gestor"]`, `dias_sessao_offline`. |
+| `parametro` | `chave`, `valor` (JSON), `viveiro_id` (vazio quando é geral), editado pelo gestor e auditado. Exemplos: `meta_matrizes_por_especie=12`, `min_matrizes_por_lote`, `distancia_min_matrizes_m`, `perfis_aprovadores=["gestor"]`, `dias_sessao_offline`. |
 | `meta` | indicador, alvo, ano, recorte (viveiro, espécie ou programa) |
 | `dispositivo` | usuário, nome, última sincronização, versão do pacote de campo |
 | `faixa_codigo` | dispositivo, tipo (MT, LS, LM, DO), ano, início, fim, último usado |

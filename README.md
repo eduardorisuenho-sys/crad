@@ -150,13 +150,12 @@ Reserva e catálogo:
   ficam guardadas para quem pediu; o catálogo mostra só as mudas livres.
 - Pedido só enviado (em análise) ainda não reserva nada.
 - As reservadas **voltam ao catálogo** quando: o pedido é **cancelado** (na
-  hora), o prazo de retirada **vence**, ou na retirada sobra o que não foi
-  levado.
+  hora) ou, na retirada, sobra o que não foi levado.
 - **Cancelar pedido**: quem pediu, ou quem aprova pedidos no viveiro, cancela
   o pedido **em análise ou já aprovado**, escolhendo o motivo ("Vou pedir em
   outro viveiro", "Não preciso mais das mudas" ou outro, escrito). O motivo
-  aparece na ficha; quem e quando ficam na auditoria. Pedido já retirado,
-  vencido ou recusado **não pode mais ser cancelado** (o servidor recusa), para
+  aparece na ficha; quem e quando ficam na auditoria. Pedido já retirado
+  ou recusado **não pode mais ser cancelado** (o servidor recusa), para
   ninguém escapar da comprovação do plantio.
 - **Pedir em outro viveiro** (quem pede pelo app, com mais de um viveiro): o
   viveiro antigo sai da lista e a pessoa **escolhe as mudas de novo, entre as
@@ -513,16 +512,16 @@ O que o Módulo 5 entrega:
     mais antigos primeiro**, numa transação, e duas pessoas nunca reservam a
     mesma muda;
   - **quem aprova é configurável** pelo parâmetro `perfis_aprovadores` (padrão: gestor);
-  - o prazo de retirada vem do parâmetro `prazo_retirada_dias` (padrão: 30).
+  - a retirada **não tem prazo**: as mudas ficam reservadas até a entrega ou o cancelamento.
 - **Retirada no viveiro**, que funciona sem internet:
   - confere as quantidades (pode levar menos que o aprovado, nunca mais) e
     registra quem recebeu (documento só para o gestor);
   - **assinatura com o dedo na tela** e **termo de doação em PDF** com a assinatura;
   - baixa o estoque pelos lotes reservados (rastreio até a matriz), e a sobra
-    da reserva volta ao catálogo;
-  - **retirada depois do prazo é bloqueada.**
-- **Prazo vencido:** todo dia o servidor expira as reservas e os pedidos não
-  retirados, e as mudas voltam ao catálogo.
+    da reserva volta ao catálogo.
+- **Pedidos vencidos pela regra antiga** voltam sozinhos quando o servidor liga
+  (`reativarPedidosVencidos`): aprovados, com as mudas reservadas de novo, se
+  ainda há mudas; para a análise, se não há ou se a pessoa já fez outro pedido.
 - **Plantando Água:**
   - um botão na doação, no registro e na análise, que marca e desmarca
     deixando **histórico de quem e quando**;
@@ -534,7 +533,7 @@ O que o Módulo 5 entrega:
   - nenhum aparelho aprova pedido, cria reserva ou muda quantidade aprovada
     pela sincronização;
   - o solicitante só envia ou cancela o próprio pedido;
-  - pedido retirado, vencido ou recusado não é cancelado.
+  - pedido retirado ou recusado não é cancelado.
 
 O que o Módulo 4 entrega:
 
@@ -694,8 +693,7 @@ O que a etapa 1 entrega:
   - **Pós-plantio**: mudas retiradas sem o plantio registrado (quem pediu);
     plantio sem vistoria técnica (equipe).
   - **Árvores** (matrizes): sem espécie ou com a espécie ainda não confirmada.
-  - **Sementes**: lote sem o peso das sementes limpas; lote vencido
-    ainda com sementes (testar ou descartar).
+  - **Sementes**: lote sem o peso das sementes limpas (as sementes não têm vencimento).
   - **Viveiro**: lote com mudas atrasado (passou da data prevista sem ficar
     pronto); inventário aberto.
   - **Espécies**: marcadas para revisar (ex.: nome vindo da Wikipédia).
@@ -822,11 +820,11 @@ atenção (número vermelho de pendências, erros, "faltam N"). Os tons ficam em
 ## Avisos com som e vibração
 
 - **Dois toques:** boa notícia (salvou, aprovou, chegaram mudas) toca duas
-  notas agudas e vibra curto; o que pede atenção (erro, recusado, prazo
-  vencido, novo pedido para analisar) toca dois toques graves e vibra mais.
+  notas agudas e vibra curto; o que pede atenção (erro, recusado,
+  novo pedido para analisar) toca dois toques graves e vibra mais.
 - **Avisos que chegam** (com o app aberto ou fechado): novo pedido, aprovado,
   recusado, retirada combinada, **mudas entregues** (pede o plantio com fotos),
-  **prazo de retirada vencido**, **pedido cancelado**, **plantio registrado**
+  **pedido cancelado**, **plantio registrado**
   (para quem faz vistoria), **lote pronto para ir ao campo**, mudas ou
   sementes de outro viveiro e pedido de acesso.
 - **Mensagens da tela** que respondem a uma ação (salvou, não foi possível…)
@@ -913,7 +911,6 @@ O que a auditoria mudou no comportamento do app:
 - **Alertas novos no Viveiro:** "germinação baixa" (abaixo de
   `germinacao_minima_pct`, padrão 50%) e "muitas perdas" (acima de
   `perdas_alerta_pct`, padrão 20%), nos dois casos em Ajustes → Parâmetros.
-  Nas pendências entra "sementes vencem logo" (`aviso_validade_sementes_dias`).
 - **Esqueci a senha** (tela de entrar): a pessoa escreve o e-mail e toca em
   "Esqueci a senha". O servidor manda um link (vale 30 minutos) para criar a
   senha nova, pelo mesmo Gmail dos outros e-mails. A resposta é a mesma exista

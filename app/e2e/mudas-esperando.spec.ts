@@ -43,10 +43,10 @@ test('mudas ainda não prontas: quem registra diz quando ficam prontas; o app n�
   expect(await noCatalogo('Árvore-que-espera')).toBe(0);
 
   // o servidor confere todo dia: na véspera nada muda; no dia, entra para doação
-  const expirar = (d: string) => fetch(`${PB()}/api/crads/manutencao/expirar`, { method: 'POST', headers: admin, body: JSON.stringify({ hoje: d }) });
-  await expirar(somarMeses(hoje, 2));
+  const rotina = (d: string) => fetch(`${PB()}/api/crads/manutencao/rotina`, { method: 'POST', headers: admin, body: JSON.stringify({ hoje: d }) });
+  await rotina(somarMeses(hoje, 2));
   expect(await noCatalogo('Árvore-que-espera')).toBe(0);
-  await expirar(dia);
+  await rotina(dia);
   expect(await noCatalogo('Árvore-que-espera')).toBe(25);
   await page.reload();
   await expect(page.getByTestId('resumo-lm')).toContainText('Pronta', { timeout: 20_000 });

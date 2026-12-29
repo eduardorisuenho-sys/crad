@@ -50,7 +50,7 @@ export async function lotesDeMudas(repo: Repositorio): Promise<LoteMudasResumo[]
     .sort((a, b) => String(b.lote.codigo).localeCompare(String(a.lote.codigo)));
 }
 
-/** Lotes de sementes com saldo (para semear). */
+/** Lotes de sementes com saldo (para semear), os mais antigos primeiro. */
 export async function lotesSementesComSaldo(repo: Repositorio): Promise<{ lote: Registro; g: number; unid: number }[]> {
   const [lotes, movs] = await Promise.all([repo.listar('lote_sementes'), repo.listar('movimento_sementes')]);
   const porLote = agrupar(movs, 'lote_sementes_id');
@@ -58,7 +58,7 @@ export async function lotesSementesComSaldo(repo: Repositorio): Promise<{ lote: 
     .map((lote) => ({ lote, ...saldoSementes((porLote.get(lote.id) ?? []) as never) }))
     // com saldo, ou ainda sem peso das sementes (lote de frutos que ninguém pesou ainda)
     .filter((l) => l.g > 0 || l.unid > 0 || (!Number(l.lote.peso_g) && !['esgotado', 'descartado'].includes(String(l.lote.situacao))))
-    .sort((a, b) => String(a.lote.validade ?? '9999').localeCompare(String(b.lote.validade ?? '9999')));
+    .sort((a, b) => String(a.lote.data_formacao ?? '9999').localeCompare(String(b.lote.data_formacao ?? '9999')));
 }
 
 function agrupar(rs: Registro[], campo: string): Map<string, Registro[]> {

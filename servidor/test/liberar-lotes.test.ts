@@ -44,12 +44,12 @@ describe.skipIf(!temPocketBase)('mudas registradas antes de ficarem prontas', ()
 
   it('antes da data: fica no viveiro, fora da doação', async () => {
     expect(await noCatalogo()).toBe(0);
-    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje: '2027-02-22' })).dados.lotes).toBe(0);
+    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', { hoje: '2027-02-22' })).dados.lotes).toBe(0);
     expect((await ler('lote_mudas', 'loteliberar0001')).fase_atual).toBe('crescimento');
   });
 
   it('na data indicada: entra sozinho para doação, com histórico e auditoria', async () => {
-    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje: '2027-02-23' })).dados.lotes).toBe(1);
+    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', { hoje: '2027-02-23' })).dados.lotes).toBe(1);
     expect(await ler('lote_mudas', 'loteliberar0001')).toMatchObject({ fase_atual: 'pronta', versao: 2 });
     expect((await ler('lote_mudas', 'loteliberar0002')).fase_atual).toBe('crescimento');
     expect(await noCatalogo()).toBe(40);
@@ -59,6 +59,6 @@ describe.skipIf(!temPocketBase)('mudas registradas antes de ficarem prontas', ()
     const aud = (await chamar(s, s.admin, 'GET', `/api/collections/auditoria/records?filter=${filtro(`acao='liberar_para_doacao'`)}`)).dados.items;
     expect(aud).toEqual([expect.objectContaining({ registro_id: 'loteliberar0001', usuario_id: 'sistema' })]);
     // no dia seguinte não libera de novo
-    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/expirar', { hoje: '2027-02-24' })).dados.lotes).toBe(0);
+    expect((await chamar(s, s.admin, 'POST', '/api/crads/manutencao/rotina', { hoje: '2027-02-24' })).dados.lotes).toBe(0);
   });
 });
