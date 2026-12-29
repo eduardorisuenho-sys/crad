@@ -11,7 +11,11 @@ routerAdd("GET", "/api/crads/eu", (e) => {
 
 routerAdd("POST", "/api/crads/sync/enviar", (e) => {
   const crads = require(`${__hooks}/lib/crads.js`);
-  return e.json(200, crads.enviar($app, e.auth, e.requestInfo().body));
+  try {
+    return e.json(200, crads.enviar($app, e.auth, e.requestInfo().body));
+  } catch (err) {
+    throw new BadRequestError(String(err).replace(/^Error: /, ""));
+  }
 }, $apis.requireAuth("users"), $apis.bodyLimit(20 << 20));
 
 routerAdd("GET", "/api/crads/sync/receber", (e) => {

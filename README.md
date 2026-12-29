@@ -1023,6 +1023,25 @@ PocketBase.
    ou Backblaze B2, 10 GB grátis). A Oracle pode recuperar VMs gratuitas
    paradas, então o backup é obrigatório.
 
+### Defesas do servidor
+
+`servidor/test/ataques.test.ts` tenta quebrar o servidor por fora do app e
+`app/e2e/zz-ataques.spec.ts` abre todas as telas com endereços que não existem.
+O que o servidor garante, mesmo para quem não usa o app:
+
+- A resposta da sincronização nunca mostra um registro a quem não pode lê-lo
+  (CPF, telefone, e-mail, pedido de outra pessoa), nem em recusa ou conflito. Quem não
+  pode ler um registro só muda o que ele mesmo cadastrou.
+- Quantidade negativa, zero ou quebrada de mudas é recusada; a soma do pedido nunca
+  passa do que o viveiro tem, mesmo com a espécie repetida ou aumentada depois.
+- A mesma retirada feita em dois aparelhos sem internet baixa o estoque uma vez só.
+- Pedido enviado não é apagado por quem pediu (só cancelado); pedido apagado pela
+  equipe devolve as mudas ao catálogo; pedido analisado não volta para análise.
+- Transferências, aprovações e saídas ao mesmo tempo nunca passam do saldo.
+- Senha: 60 tentativas de entrar a cada 5 minutos por endereço de internet, e 20
+  pedidos de senha nova por hora.
+- O catálogo público só é montado de novo quando algo muda.
+
 ### App: Cloudflare (plano gratuito)
 
 Na Cloudflare: **Workers e Pages → Criar → Importar repositório → crad**.

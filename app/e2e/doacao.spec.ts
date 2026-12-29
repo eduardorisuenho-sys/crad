@@ -76,7 +76,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Agora espere o contato do viveiro');
   await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Não vá ao viveiro antes desse contato.');
   await termo.getByLabel('Li e aceito o termo de compromisso e declaração').check();
-  await s.getByRole('button', { name: 'Enviar pedido' }).click();
+  await s.getByRole('button', { name: 'Enviar pedido' }).dblclick(); // toque duplo não pede duas vezes
   await expect(s.getByText('Pedido registrado')).toBeVisible();
   await expect(s.getByTestId('aviso-esperar-contato')).toContainText('Depois de enviar o pedido, o viveirista vai entrar em contato com você');
   // em destaque: enviar o ofício à SEMARH com a solicitação em anexo
@@ -106,6 +106,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect.poll(async () => String((await lerDoServidor('doacao')).find((d) => d.codigo === codigo)?.termo_texto ?? ''), { timeout: 20_000 }).toContain(`${ESPECIE}: 30`);
   // o número e a logo do ofício ficam no pedido
   const noServidor = (await lerDoServidor('doacao')).find((d) => d.codigo === codigo);
+  expect((await lerDoServidor('doacao')).filter((d) => String(d.termo_texto ?? '').includes(`${ESPECIE}: 30`))).toHaveLength(1);
   expect(noServidor?.oficio_numero).toBe('045/2026');
   expect(String((noServidor?.oficio_logo as { imagem?: string } | null)?.imagem ?? '')).toMatch(/^data:image\/(png|jpeg);base64,/);
   expect(codigo).toMatch(/^DO-\d{4}-\d{3}$/);
@@ -153,7 +154,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(analise).toContainText(/No viveiro: [\d.]+ prontas · [\d.]+ já aprovadas para outros pedidos · [\d.]+ livres/);
   await g.getByLabel(`Aprovar de ${ESPECIE}`).fill('25');
   await expect(analise.getByTestId('analise-comparacao')).toContainText(/Aprovando 25: ficam [\d.]+ livres no viveiro\./);
-  await g.getByRole('button', { name: 'Aprovar e reservar' }).click();
+  await g.getByRole('button', { name: 'Aprovar e reservar' }).dblclick();
   await expect(g.getByText('Pedido aprovado e mudas reservadas.')).toBeVisible();
   // a mensagem de sucesso toca o toque de boa notícia
   await expect.poll(() => g.evaluate(() => document.documentElement.dataset.ultimoToque)).toBe('bom');
@@ -203,7 +204,7 @@ test('pedido do solicitante, Plantando Água, aprovação com reserva e retirada
   await expect(v.getByText(/aprovadas 25 mudas.*não dá para entregar 30/)).toBeVisible();
   await v.getByLabel(`Entregues de ${ESPECIE}`).fill('20');
   const download = v.waitForEvent('download');
-  await v.getByRole('button', { name: 'Confirmar: as mudas saíram do viveiro' }).click();
+  await v.getByRole('button', { name: 'Confirmar: as mudas saíram do viveiro' }).dblclick();
   expect((await download).suggestedFilename()).toBe(`termo-${codigo}.pdf`);
   if (process.env.CRADS_SALVAR_TERMO) await (await download).saveAs(process.env.CRADS_SALVAR_TERMO);
   await expect(v.getByTestId('resumo-pedido')).toContainText('retirado');

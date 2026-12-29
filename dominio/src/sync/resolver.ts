@@ -4,7 +4,7 @@
  * É uma função pura: o servidor (hook do PocketBase) e o servidor falso dos
  * testes usam exatamente esta lógica, e só cuidam de ler e gravar.
  */
-import { escreveComoSolicitante, podeEscrever, type ContextoUsuario } from '../acesso';
+import { escreveComoSolicitante, podeEscrever, podeLer, type ContextoUsuario } from '../acesso';
 import { ehProvisorio, type FaixaCodigo } from '../codigos';
 import { violacaoRegra } from '../regras-escrita';
 import { existeColecao, colecao as buscarColecao, type Campo, type Colecao } from '../esquema';
@@ -48,9 +48,10 @@ function valorValido(c: Campo, v: unknown): boolean {
   if (v === null || v === undefined) return true;
   switch (c.tipo) {
     case 'texto':
-    case 'data':
     case 'ref':
       return typeof v === 'string';
+    case 'data':
+      return v === '' || (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v)));
     case 'numero':
       return typeof v === 'number' && Number.isFinite(v);
     case 'bool':
@@ -97,6 +98,9 @@ function ajustarCodigo(col: Colecao, reg: Registro, porta: PortaServidor): { de:
   reg.codigo = novo;
   return { de: codigo, para: novo };
 }
+
+/** Quem não pode ler um registro (ex.: CPF e telefone) só muda o que ele mesmo cadastrou. */
+const foraDoAlcance = (ctx: ContextoUsuario, col: Colecao, atual: Registro) => !podeLer(ctx, col, atual) && atual.criado_por !== ctx.id;
 
 export function resolverOperacao(op: Operacao, atual: Registro | null, ctx: ContextoUsuario, porta: PortaServidor): Decisao {
   if (!existeColecao(op.colecao)) return rejeitar(op, `coleção desconhecida: ${op.colecao}`);
@@ -160,7 +164,7 @@ function alterar(
   baseVersao: number,
   ctx: ContextoUsuario,
 ): Decisao {
-  if (!podeEscrever(ctx, col, atual)) return rejeitar(op, 'sem permissão para alterar este registro', atual);
+  if (!podeEscrever(ctx, col, atual) || foraDoAlcance(ctx, col, atual)) return rejeitar(op, 'sem permissão para alterar este registro', atual);
 
   const aplicar: Record<string, unknown> = {};
   const conflitos: ConflitoCampo[] = [];
@@ -213,7 +217,7 @@ function alterar(
 function excluir(op: Operacao, col: Colecao, atual: Registro | null, ctx: ContextoUsuario): Decisao {
   if (!atual || atual.excluido) return { gravar: null, resultado: resultado(op, 'aplicada', { registro: atual ?? undefined }), auditoria: null, conflitos: [] };
   if (col.natureza === 'evento') return rejeitar(op, 'eventos não podem ser excluídos; registre um evento de correção', atual);
-  if (!podeEscrever(ctx, col, atual)) return rejeitar(op, 'sem permissão para excluir este registro', atual);
+  if (!podeEscrever(ctx, col, atual) || foraDoAlcance(ctx, col, atual)) return rejeitar(op, 'sem permissão para excluir este registro', atual);
   const regra = violacaoRegra(col, atual, { ...atual, excluido: true }, ctx);
   if (regra) return rejeitar(op, regra, atual);
   if (atual.versao !== op.base_versao) {

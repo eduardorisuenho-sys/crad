@@ -1398,8 +1398,27 @@ function soSolicitante(ctx, reg) {
   const p = perfisPara(ctx, reg.viveiro_id);
   return p.has("solicitante") && !p.has("viveirista") && !p.has("gestor") && !p.has("coletor");
 }
+var PODE_NEGATIVO = /* @__PURE__ */ new Set(["lat", "lon", "altitude", "ordem", "pontuacao", "saldo_sistema"]);
+function quantidadeImpossivel(col, antes, depois) {
+  if (col.nome === "movimento_estoque_mudas") {
+    if (antes || depois.quantidade === void 0 || depois.quantidade === null) return null;
+    const q = Number(depois.quantidade);
+    if (!Number.isInteger(q) || depois.tipo !== "ajuste_inventario" && q <= 0) return "A quantidade de mudas deve ser um n\xFAmero inteiro maior que zero.";
+    return null;
+  }
+  if (col.nome === "movimento_sementes" && depois.tipo === "ajuste") return null;
+  if (col.nome === "almox_mov") return null;
+  if (col.nome === "doacao_item" && mudou(antes, depois, "qtd_pedida")) {
+    const q = Number(depois.qtd_pedida);
+    if (!Number.isInteger(q) || q <= 0) return "A quantidade de mudas do pedido deve ser um n\xFAmero inteiro maior que zero.";
+  }
+  const negativo = col.campos.find((c) => c.tipo === "numero" && !PODE_NEGATIVO.has(c.nome) && mudou(antes, depois, c.nome) && Number(depois[c.nome]) < 0);
+  return negativo ? "A quantidade n\xE3o pode ser negativa." : null;
+}
 function violacaoRegra(col, antes, depois, ctx) {
   var _a, _b;
+  const impossivel = quantidadeImpossivel(col, antes, depois);
+  if (impossivel) return impossivel;
   if (col.nome === "matriz" && mudou(antes, depois, "situacao_validacao") && !(antes === null && depois.situacao_validacao === "pendente")) {
     if (!temPermissao(ctx, "validar_matriz", depois.viveiro_id)) return "Voc\xEA n\xE3o tem permiss\xE3o para aprovar \xE1rvores.";
   }
@@ -1434,6 +1453,10 @@ function violacaoRegra(col, antes, depois, ctx) {
     if (!antes && soSolicitante(ctx, depois) && (!depois.termo_aceito_em || !String((_b = depois.termo_texto) != null ? _b : "").trim())) {
       return "Para pedir mudas \xE9 preciso ler e aceitar o termo de compromisso e declara\xE7\xE3o.";
     }
+    if (!antes && ["retirada", "cancelada"].includes(String(depois.situacao))) return "O pedido novo come\xE7a em an\xE1lise.";
+    if (antes && depois.excluido && !antes.excluido && soSolicitante(ctx, antes) && !["rascunho", "cancelada"].includes(String(antes.situacao))) {
+      return "O pedido j\xE1 foi enviado e n\xE3o pode ser apagado. Se desistiu, use \u201CCancelar pedido\u201D.";
+    }
     if (mudou(antes, depois, "situacao") && SITUACOES_SO_SERVIDOR.includes(String(depois.situacao))) {
       return "A aprova\xE7\xE3o do pedido \xE9 feita com internet, para reservar as mudas no servidor.";
     }
@@ -1447,6 +1470,9 @@ function violacaoRegra(col, antes, depois, ctx) {
     }
     if (antes && mudou(antes, depois, "situacao") && depois.situacao === "retirada" && !["aprovada", "aprovada_parcial"].includes(String(antes.situacao))) {
       return "S\xF3 pedidos aprovados podem ser retirados.";
+    }
+    if (antes && mudou(antes, depois, "situacao") && !["retirada", "cancelada"].includes(String(depois.situacao)) && [...SITUACOES_APROVADAS, "retirada", "cancelada", "negada", "expirada"].includes(String(antes.situacao))) {
+      return "Este pedido j\xE1 foi analisado e n\xE3o volta para an\xE1lise.";
     }
   }
   if (col.nome === "doacao_item") {
@@ -1530,9 +1556,10 @@ function valorValido(c, v) {
   if (v === null || v === void 0) return true;
   switch (c.tipo) {
     case "texto":
-    case "data":
     case "ref":
       return typeof v === "string";
+    case "data":
+      return v === "" || typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
     case "numero":
       return typeof v === "number" && Number.isFinite(v);
     case "bool":
@@ -1573,6 +1600,7 @@ function ajustarCodigo(col, reg, porta2) {
   reg.codigo = novo;
   return { de: codigo, para: novo };
 }
+var foraDoAlcance = (ctx, col, atual) => !podeLer(ctx, col, atual) && atual.criado_por !== ctx.id;
 function resolverOperacao(op, atual, ctx, porta2) {
   var _a, _b;
   if (!existeColecao(op.colecao)) return rejeitar(op, `cole\xE7\xE3o desconhecida: ${op.colecao}`);
@@ -1620,7 +1648,7 @@ function criar(op, col, limpos, ctx, porta2) {
   };
 }
 function alterar(op, col, atual, limpos, base, baseVersao, ctx) {
-  if (!podeEscrever(ctx, col, atual)) return rejeitar(op, "sem permiss\xE3o para alterar este registro", atual);
+  if (!podeEscrever(ctx, col, atual) || foraDoAlcance(ctx, col, atual)) return rejeitar(op, "sem permiss\xE3o para alterar este registro", atual);
   const aplicar = {};
   const conflitos = [];
   const semMudancaNoServidor = atual.versao === baseVersao;
@@ -1666,7 +1694,7 @@ function alterar(op, col, atual, limpos, base, baseVersao, ctx) {
 function excluir(op, col, atual, ctx) {
   if (!atual || atual.excluido) return { gravar: null, resultado: resultado(op, "aplicada", { registro: atual != null ? atual : void 0 }), auditoria: null, conflitos: [] };
   if (col.natureza === "evento") return rejeitar(op, "eventos n\xE3o podem ser exclu\xEDdos; registre um evento de corre\xE7\xE3o", atual);
-  if (!podeEscrever(ctx, col, atual)) return rejeitar(op, "sem permiss\xE3o para excluir este registro", atual);
+  if (!podeEscrever(ctx, col, atual) || foraDoAlcance(ctx, col, atual)) return rejeitar(op, "sem permiss\xE3o para excluir este registro", atual);
   const regra = violacaoRegra(col, atual, __spreadProps(__spreadValues({}, atual), { excluido: true }), ctx);
   if (regra) return rejeitar(op, regra, atual);
   if (atual.versao !== op.base_versao) {
@@ -2771,21 +2799,77 @@ function porta(app, dispositivoId) {
     }
   };
 }
-function enviar(app, auth, corpo) {
+function soOQuePodeLer(ctx, res) {
+  var _a;
+  const reg = res.registro;
+  if (!reg || !existeColecao(res.colecao) || podeLer(ctx, colecao(res.colecao), reg)) return res;
+  const aceita = res.status === "aplicada";
+  return __spreadProps(__spreadValues({}, res), {
+    registro: aceita ? { id: reg.id, versao: reg.versao, seq: reg.seq, excluido: true } : void 0,
+    conflitos: (_a = res.conflitos) == null ? void 0 : _a.map((c) => __spreadProps(__spreadValues({}, c), { valor_servidor: null }))
+  });
+}
+function recusaDadosAlheios(app, op, ctx) {
   var _a, _b;
+  if (op.colecao !== "dados_pessoais" || op.tipo === "excluir" || ctx.gestorGeral || Object.keys(ctx.perfisPorViveiro).length) return null;
+  const id = String((_b = (_a = op.dados) == null ? void 0 : _a.pessoa_id) != null ? _b : "");
+  if (!id) return null;
+  const pessoa = buscar(app, "pessoa", id);
+  return pessoa && (pessoa.getString("usuario_id") === ctx.id || pessoa.getString("criado_por") === ctx.id) ? null : "Voc\xEA s\xF3 cadastra os seus pr\xF3prios dados.";
+}
+function recusaItemPedido(app, nomeColecao, antes, depois, ctx) {
+  var _a;
+  if (nomeColecao !== "doacao_item") return null;
+  const rec = buscar(app, "doacao", String((_a = depois.doacao_id) != null ? _a : ""));
+  if (!rec) return null;
+  const pedido = paraObjeto(colecao("doacao"), rec);
+  if (escreveComoSolicitante(ctx, colecao("doacao"), pedido) && pedido.solicitante_usuario_id !== ctx.id) return "Este pedido \xE9 de outra pessoa.";
+  const mudou3 = !antes || ["doacao_id", "especie_id", "qtd_pedida"].some((c) => antes[c] !== depois[c]) || depois.excluido && !antes.excluido;
+  if (!mudou3) return null;
+  if (pedido.excluido && depois.excluido) return null;
+  if (!["rascunho", ...SITUACOES_EM_ANALISE].includes(String(pedido.situacao))) return depois.excluido && !escreveComoSolicitante(ctx, colecao("doacao"), pedido) ? null : "O pedido j\xE1 foi analisado: as mudas pedidas n\xE3o mudam mais.";
+  if (depois.excluido) return null;
+  const outros = app.findRecordsByFilter("doacao_item", "doacao_id = {:d} && especie_id = {:e} && id != {:i} && excluido = false", "", 0, 0, { d: pedido.id, e: depois.especie_id, i: depois.id });
+  const soma = outros.reduce((s, r2) => s + Number(r2.get("qtd_pedida")), Number(depois.qtd_pedida));
+  const acima = acimaDoEstoque(app, String(pedido.viveiro_id), [__spreadProps(__spreadValues({}, depois), { qtd_pedida: soma })]);
+  return acima.length ? `O viveiro n\xE3o tem mudas para este pedido. ${acima.join(" ")}` : null;
+}
+function recusaRetiradaRepetida(app, nomeColecao, dados) {
+  var _a, _b, _c, _d, _e, _f;
+  let pedidoId = "";
+  if (nomeColecao === "retirada") pedidoId = String((_a = dados.doacao_id) != null ? _a : "");
+  else if (nomeColecao === "doacao_item_lote") pedidoId = (_d = (_c = buscar(app, "doacao_item", String((_b = dados.doacao_item_id) != null ? _b : ""))) == null ? void 0 : _c.getString("doacao_id")) != null ? _d : "";
+  else if (nomeColecao === "movimento_estoque_mudas" && dados.tipo === "saida_doacao" && dados.referencia) pedidoId = (_f = (_e = app.findRecordsByFilter("doacao", "codigo = {:c} && excluido = false", "", 1, 0, { c: String(dados.referencia) })[0]) == null ? void 0 : _e.id) != null ? _f : "";
+  if (!pedidoId) return null;
+  const pedido = buscar(app, "doacao", pedidoId);
+  const feita = app.findRecordsByFilter("retirada", "doacao_id = {:d} && excluido = false", "", 1, 0, { d: pedidoId });
+  return (pedido == null ? void 0 : pedido.getString("situacao")) === "retirada" && feita.length ? `A retirada do pedido ${pedido.getString("codigo")} j\xE1 foi registrada em outro aparelho. As mudas n\xE3o foram baixadas de novo.` : null;
+}
+function enviar(app, auth, corpo) {
+  var _a, _b, _c, _d, _e, _f, _g, _h;
   const ctx = contextoDe(app, auth);
   const dispositivo = String((_a = corpo.dispositivo_id) != null ? _a : "");
   const resultados = [];
-  for (const op of (_b = corpo.operacoes) != null ? _b : []) {
+  if (corpo.operacoes != null && !Array.isArray(corpo.operacoes)) throw new Error("Envio inv\xE1lido.");
+  if (((_b = corpo.operacoes) != null ? _b : []).length > 500) throw new Error("Envio grande demais: mande em partes.");
+  for (const op of (_c = corpo.operacoes) != null ? _c : []) {
     let res = null;
+    if (!op || typeof op !== "object" || !/^[\w-]{1,60}$/.test(String((_d = op.op_id) != null ? _d : "")) || !/^[a-z0-9]{15}$/.test(String((_e = op.registro_id) != null ? _e : "")) || !["criar", "alterar", "excluir"].includes(op.tipo) || op.dados != null && typeof op.dados !== "object") {
+      resultados.push({ op_id: String((_f = op == null ? void 0 : op.op_id) != null ? _f : ""), colecao: String((_g = op == null ? void 0 : op.colecao) != null ? _g : ""), registro_id: String((_h = op == null ? void 0 : op.registro_id) != null ? _h : ""), status: "rejeitada", motivo: "Altera\xE7\xE3o inv\xE1lida." });
+      continue;
+    }
     try {
       app.runInTransaction((tx) => {
-        var _a2, _b2, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+        var _a2, _b2, _c2, _d2, _e2, _f2, _g2, _h2, _i, _j, _k, _l, _m, _n, _o;
         try {
           const feita = tx.findFirstRecordByFilter("sync_op", "op_id = {:o}", {
             o: op.op_id
           });
           const anterior = JSON.parse(JSON.stringify(feita)).resultado;
+          if (feita.getString("usuario_id") !== ctx.id || anterior.colecao !== op.colecao || anterior.registro_id !== op.registro_id) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: "rejeitada", motivo: "Altera\xE7\xE3o repetida com outro conte\xFAdo." };
+            return;
+          }
           const atual2 = existeColecao(op.colecao) ? buscar(tx, op.colecao, op.registro_id) : null;
           res = __spreadProps(__spreadValues({}, anterior), {
             registro: atual2 ? paraObjeto(colecao(op.colecao), atual2) : anterior.registro
@@ -2798,7 +2882,7 @@ function enviar(app, auth, corpo) {
         const atual = col && atualRec ? paraObjeto(col, atualRec) : null;
         if (op.colecao === "doacao" && op.tipo === "criar" && !atual) {
           const dados = (_a2 = op.dados) != null ? _a2 : {};
-          const pendentes = pendenciasPlantio(tx, String((_b2 = dados.solicitante_usuario_id) != null ? _b2 : ""), String((_c = dados.solicitante_pessoa_id) != null ? _c : ""));
+          const pendentes = pendenciasPlantio(tx, escreveComoSolicitante(ctx, col, __spreadProps(__spreadValues({}, dados), { solicitante_usuario_id: ctx.id })) ? ctx.id : String((_b2 = dados.solicitante_usuario_id) != null ? _b2 : ""), String((_c2 = dados.solicitante_pessoa_id) != null ? _c2 : ""));
           if (pendentes.length) {
             res = {
               op_id: op.op_id,
@@ -2809,11 +2893,11 @@ function enviar(app, auth, corpo) {
             };
             return;
           }
-          const itens = ((_d = corpo.operacoes) != null ? _d : []).filter((o2) => {
+          const itens = ((_d2 = corpo.operacoes) != null ? _d2 : []).filter((o2) => {
             var _a3;
             return o2.colecao === "doacao_item" && o2.tipo === "criar" && ((_a3 = o2.dados) == null ? void 0 : _a3.doacao_id) === op.registro_id;
           }).map((o2) => o2.dados);
-          const acima = itens.length ? acimaDoEstoque(tx, String((_e = dados.viveiro_id) != null ? _e : ""), itens) : [];
+          const acima = itens.length ? acimaDoEstoque(tx, String((_e2 = dados.viveiro_id) != null ? _e2 : ""), itens) : [];
           if (acima.length) {
             res = {
               op_id: op.op_id,
@@ -2825,7 +2909,7 @@ function enviar(app, auth, corpo) {
             return;
           }
         }
-        if (op.colecao === "doacao_item" && op.tipo === "criar" && !atual && !buscar(tx, "doacao", String((_g = (_f = op.dados) == null ? void 0 : _f.doacao_id) != null ? _g : ""))) {
+        if (op.colecao === "doacao_item" && op.tipo === "criar" && !atual && !buscar(tx, "doacao", String((_g2 = (_f2 = op.dados) == null ? void 0 : _f2.doacao_id) != null ? _g2 : ""))) {
           res = {
             op_id: op.op_id,
             colecao: op.colecao,
@@ -2840,13 +2924,18 @@ function enviar(app, auth, corpo) {
         });
         const d2 = resolverOperacao(opSegura, atual, ctx, porta(tx, dispositivo));
         if (col && d2.gravar && op.tipo === "criar" && !atual) {
-          const motivo = (_l = (_j = paiAusente(tx, op.colecao, (_h = op.dados) != null ? _h : {})) != null ? _j : saidaAcimaDoSaldo(tx, op.colecao, (_i = op.dados) != null ? _i : {})) != null ? _l : recusaPatrimonio(tx, op.colecao, op.registro_id, (_k = op.dados) != null ? _k : {}, ctx);
+          const motivo = (_n = (_l = (_j = paiAusente(tx, op.colecao, (_h2 = op.dados) != null ? _h2 : {})) != null ? _j : saidaAcimaDoSaldo(tx, op.colecao, (_i = op.dados) != null ? _i : {})) != null ? _l : recusaRetiradaRepetida(tx, op.colecao, (_k = op.dados) != null ? _k : {})) != null ? _n : recusaPatrimonio(tx, op.colecao, op.registro_id, (_m = op.dados) != null ? _m : {}, ctx);
           if (motivo) {
             res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: "rejeitada", motivo };
             return;
           }
         }
         if (col && d2.gravar) {
+          const motivo = (_o = recusaDadosAlheios(tx, op, ctx)) != null ? _o : recusaItemPedido(tx, op.colecao, atual, d2.gravar, ctx);
+          if (motivo) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: "rejeitada", motivo, registro: atual != null ? atual : void 0 };
+            return;
+          }
           const salvo = gravar(tx, col, d2.gravar);
           d2.resultado.registro = paraObjeto(col, salvo);
           if (d2.resultado.status === "aplicada" || d2.resultado.status === "conflito") {
@@ -2854,8 +2943,8 @@ function enviar(app, auth, corpo) {
             if (certo) d2.resultado.registro = paraObjeto(col, buscar(tx, op.colecao, op.registro_id));
           }
           if (op.colecao === "retirada" && d2.resultado.status === "aplicada") enfileirarEmailRetirada(tx, d2.resultado.registro);
-          if (op.colecao === "doacao" && d2.resultado.status === "aplicada" && ["cancelada", "negada"].includes(String(d2.resultado.registro.situacao))) {
-            liberarReservasDoPedido(tx, op.registro_id, ctx.id, String(d2.resultado.registro.situacao));
+          if (op.colecao === "doacao" && d2.resultado.status === "aplicada" && (op.tipo === "excluir" || ["cancelada", "negada"].includes(String(d2.resultado.registro.situacao)))) {
+            liberarReservasDoPedido(tx, op.registro_id, ctx.id, op.tipo === "excluir" ? "apagado" : String(d2.resultado.registro.situacao));
           }
         }
         if (d2.auditoria) {
@@ -2905,7 +2994,7 @@ function enviar(app, auth, corpo) {
         motivo: `erro no servidor: ${String(err)}`
       };
     }
-    resultados.push(res);
+    resultados.push(soOQuePodeLer(ctx, res));
   }
   registrarDispositivo(app, dispositivo, ctx.id, "ultimo_envio");
   return { resultados };
@@ -3759,13 +3848,22 @@ function fotoMudaPublica(app, id, arquivo) {
   return { chave: `${f.baseFilesPath()}/${arquivo}`, nome: arquivo };
 }
 function catalogoPublico(app) {
+  var _a, _b;
+  const chave = `${(_b = (_a = buscar(app, "sync_contador", ID_CONTADOR)) == null ? void 0 : _a.getInt("valor")) != null ? _b : 0}|${(/* @__PURE__ */ new Date()).toISOString().slice(0, 13)}`;
+  const guardado = app.store().get("catalogo_publico");
+  if (guardado) {
+    const g = JSON.parse(String(guardado));
+    if (g.chave === chave) return g.catalogo;
+  }
   const d2 = dadosCatalogo(app);
-  return {
+  const catalogo = {
     itens: montarCatalogo(d2),
     gerado_em: (/* @__PURE__ */ new Date()).toISOString(),
     regras: REGRAS_CATALOGO,
     resumo: resumoCatalogo(d2)
   };
+  app.store().set("catalogo_publico", JSON.stringify({ chave, catalogo }));
+  return catalogo;
 }
 function rastreioDe(app, lote, cache = {}) {
   const pegar = (n2) => {
@@ -4092,14 +4190,14 @@ function saidaAcimaDoSaldo(app, nomeColecao, dados) {
     const q = Math.abs(Number((_c = dados.quantidade) != null ? _c : 0));
     if (q > saldo + 1e-9) return `A ${dados.tipo === "saida" ? "sa\xEDda" : "baixa"} de ${quantidadeAlmox(q, item.getString("unidade"))} de ${item.getString("nome")} n\xE3o foi registrada: o almoxarifado tem ${quantidadeAlmox(Math.max(0, saldo), item.getString("unidade"))} (outra pessoa j\xE1 registrou uma sa\xEDda). Confira e registre de novo.`;
   }
-  if (nomeColecao === "movimento_estoque_mudas" && dados.tipo === "perda") {
+  if (nomeColecao === "movimento_estoque_mudas" && ["perda", "saida_doacao", "transferencia"].includes(String(dados.tipo))) {
     const id = String((_d = dados.lote_mudas_id) != null ? _d : "");
     const lote = buscar(app, "lote_mudas", id);
     if (!lote) return null;
     const saldo = saldoMudas(doLote("movimento_estoque_mudas", "lote_mudas_id", id));
     const q = Math.abs(Number((_e = dados.quantidade) != null ? _e : 0));
     if (q > saldo)
-      return `A perda de ${numBR(q)} mudas no lote ${lote.getString("codigo")} n\xE3o foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa j\xE1 registrou uma sa\xEDda). Confira o lote e registre de novo.`;
+      return `${dados.tipo === "perda" ? "A perda" : "A sa\xEDda"} de ${numBR(q)} mudas no lote ${lote.getString("codigo")} n\xE3o foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa j\xE1 registrou uma sa\xEDda). Confira o lote e registre de novo.`;
   }
   if (nomeColecao === "movimento_sementes" && (dados.tipo === "descarte" || dados.tipo === "teste")) {
     const id = String((_f = dados.lote_sementes_id) != null ? _f : "");
@@ -4112,13 +4210,10 @@ function saidaAcimaDoSaldo(app, nomeColecao, dados) {
 }
 function acimaDoEstoque(app, viveiroId, itens) {
   var _a, _b;
-  const doViveiro = (n2) => todos(app, n2).filter((r2) => r2.viveiro_id === viveiroId);
-  const lotes = doViveiro("lote_mudas");
-  const porLote = disponivelPorLote({
-    lotesMudas: lotes,
-    movimentos: doViveiro("movimento_estoque_mudas"),
-    reservas: doViveiro("reserva")
-  });
+  const ler = (n2, filtro, p) => app.findRecordsByFilter(n2, `${filtro} && excluido = false`, "", 0, 0, p).map((r2) => paraObjeto(colecao(n2), r2));
+  const lotes = [...new Set(itens.map((i) => String(i.especie_id)))].flatMap((e) => ler("lote_mudas", "viveiro_id = {:v} && especie_id = {:e}", { v: viveiroId, e }));
+  const doLote = (n2) => lotes.flatMap((l) => ler(n2, "lote_mudas_id = {:l}", { l: l.id }));
+  const porLote = disponivelPorLote({ lotesMudas: lotes, movimentos: doLote("movimento_estoque_mudas"), reservas: doLote("reserva") });
   const porEspecie = /* @__PURE__ */ new Map();
   for (const l of lotes) if (porLote.has(l.id)) porEspecie.set(String(l.especie_id), ((_a = porEspecie.get(String(l.especie_id))) != null ? _a : 0) + ((_b = porLote.get(l.id)) != null ? _b : 0));
   const especies = new Set(itens.map((i) => String(i.especie_id)));
@@ -4129,9 +4224,9 @@ function acimaDoEstoque(app, viveiroId, itens) {
       const esp = buscar(app, "especie", e);
       if (esp) nomes.set(e, String(esp.get("nome_cientifico")));
     }
-  const pedidos = itens.map((i) => ({
-    especie_id: String(i.especie_id),
-    quantidade: Number(i.qtd_pedida) || 0
+  const pedidos = [...especies].map((e) => ({
+    especie_id: e,
+    quantidade: itens.filter((i) => String(i.especie_id) === e).reduce((s, i) => s + (Number(i.qtd_pedida) || 0), 0)
   }));
   return bloqueiosPedido(pedidos, porEspecie, nomes).filter((b2) => b2.startsWith("H\xE1 "));
 }
@@ -4807,14 +4902,15 @@ var controleDe = (ctx, viveiroId) => __spreadValues({
   atualizado_por: ctx.id,
   criado_no_aparelho_em: hojeISO()
 }, viveiroId ? { viveiro_id: viveiroId } : {});
-function enviarTransferencia(app, auth, corpo) {
-  var _a, _b, _c, _d, _e;
-  const ctx = contextoDe(app, auth);
+function enviarTransferenciaEm(tx, auth, corpo) {
+  var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+  const ctx = contextoDe(tx, auth);
   const tipo = corpo.tipo === "mudas" ? "mudas" : "sementes";
-  const lote = loteParaTransferir(app, tipo, String((_a = corpo.lote_origem_id) != null ? _a : ""));
+  const lote = loteParaTransferir(tx, tipo, String((_a = corpo.lote_origem_id) != null ? _a : ""));
   if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], lote.viveiro_id)) throw new Error("Voc\xEA n\xE3o tem permiss\xE3o para enviar deste viveiro.");
   const destino = String((_b = corpo.viveiro_destino_id) != null ? _b : "");
-  if (!buscar(app, "viveiro", destino)) throw new Error("Escolha o viveiro de destino.");
+  const recDestino = buscar(tx, "viveiro", destino);
+  if (!recDestino || recDestino.getBool("excluido")) throw new Error("Escolha o viveiro de destino.");
   if (destino === lote.viveiro_id) throw new Error("Escolha outro viveiro (o lote j\xE1 \xE9 deste).");
   let q;
   if (tipo === "sementes") {
@@ -4828,12 +4924,11 @@ function enviarTransferencia(app, auth, corpo) {
     q = { quantidade_g: 0, quantidade_unid: 0, quantidade_material: 0, quantidade_mudas: Number(corpo.quantidade_mudas) };
   }
   const medida = tipo === "sementes" ? { quantidade: Number(corpo.quantidade), unidade: (_d = lote.unidade) != null ? _d : "g", material: (_e = lote.material) != null ? _e : "semente" } : {};
-  const nomeDestino = nomeViveiro(app, destino);
-  const nomeOrigem = nomeViveiro(app, lote.viveiro_id);
+  const nomeDestino = nomeViveiro(tx, destino);
+  const nomeOrigem = nomeViveiro(tx, lote.viveiro_id);
   const hoje = hojeISO().slice(0, 10);
   let r2 = {};
-  app.runInTransaction((tx) => {
-    var _a2, _b2, _c2, _d2;
+  {
     if (tipo === "sementes")
       gravar(tx, colecao("movimento_sementes"), __spreadProps(__spreadValues({
         id: novoId()
@@ -4844,7 +4939,7 @@ function enviarTransferencia(app, auth, corpo) {
         quantidade_unid: q.quantidade_unid || null,
         quantidade_material: q.quantidade_material || null,
         data: hoje,
-        observacao: `Enviado para ${nomeDestino}: ${descreverMaterial((_a2 = lote.material) != null ? _a2 : "semente", (_b2 = lote.unidade) != null ? _b2 : "g", Number(corpo.quantidade))}`
+        observacao: `Enviado para ${nomeDestino}: ${descreverMaterial((_f = lote.material) != null ? _f : "semente", (_g = lote.unidade) != null ? _g : "g", Number(corpo.quantidade))}`
       }));
     else
       gravar(tx, colecao("movimento_estoque_mudas"), __spreadProps(__spreadValues({
@@ -4866,7 +4961,7 @@ function enviarTransferencia(app, auth, corpo) {
       viveiro_origem_id: lote.viveiro_id,
       viveiro_destino_id: destino,
       especie_id: lote.especie_id,
-      especie_nome: nomesDasEspecies(app)(lote.especie_id),
+      especie_nome: nomesDasEspecies(tx)(lote.especie_id),
       viveiro_origem_nome: nomeOrigem,
       viveiro_destino_nome: nomeDestino,
       lote_origem_id: lote.lote_id,
@@ -4878,14 +4973,21 @@ function enviarTransferencia(app, auth, corpo) {
       enviado_por: ctx.id,
       enviado_por_nome: auth.getString("name"),
       enviado_em: agora,
-      quem_leva: String((_c2 = corpo.quem_leva) != null ? _c2 : "").trim().slice(0, 200),
-      observacao_envio: String((_d2 = corpo.observacao) != null ? _d2 : "").trim().slice(0, 1e3),
+      quem_leva: String((_h = corpo.quem_leva) != null ? _h : "").trim().slice(0, 200),
+      observacao_envio: String((_i = corpo.observacao) != null ? _i : "").trim().slice(0, 1e3),
       recebido_em: agora,
       lote_destino_id: novo.loteId,
       lote_destino_codigo: novo.codigo
     });
     r2 = paraObjeto(colecao("transferencia"), gravar(tx, colecao("transferencia"), t2));
     auditar(tx, { colecao: "transferencia", registro_id: t2.id, acao: "enviar", antes: null, depois: __spreadProps(__spreadValues(__spreadValues({ tipo, lote: lote.codigo }, q), medida), { destino, lote_destino: novo.codigo }), usuario_id: ctx.id });
+  }
+  return r2;
+}
+function enviarTransferencia(app, auth, corpo) {
+  let r2 = {};
+  app.runInTransaction((tx) => {
+    r2 = enviarTransferenciaEm(tx, auth, corpo);
   });
   return r2;
 }

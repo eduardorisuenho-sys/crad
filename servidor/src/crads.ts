@@ -57,6 +57,7 @@ import {
   nomesCampos,
   podeEscrever,
   podeLer,
+  escreveComoSolicitante,
   proximoCodigoLoteMudas,
   proximoCodigoEstoqueInicial,
   resolverOperacao,
@@ -277,14 +278,72 @@ function porta(app: App, dispositivoId: string): PortaServidor {
 // ---------------------------------------------------------------------------
 // rotas
 
+/** A resposta nunca mostra um registro (ou o valor em conflito) a quem não pode lê-lo. */
+function soOQuePodeLer(ctx: ContextoUsuario, res: ResultadoOperacao): ResultadoOperacao {
+  const reg = res.registro as Registro | undefined;
+  if (!reg || !existeColecao(res.colecao) || podeLer(ctx, colecao(res.colecao), reg)) return res;
+  const aceita = res.status === 'aplicada';
+  return {
+    ...res,
+    registro: aceita ? ({ id: reg.id, versao: reg.versao, seq: reg.seq, excluido: true } as Registro) : undefined,
+    conflitos: res.conflitos?.map((c) => ({ ...c, valor_servidor: null })),
+  };
+}
+
+/** CPF, telefone e e-mail: quem só pede mudas cadastra os da própria pessoa, nunca os de outra. */
+function recusaDadosAlheios(app: App, op: Operacao, ctx: ContextoUsuario): string | null {
+  if (op.colecao !== 'dados_pessoais' || op.tipo === 'excluir' || ctx.gestorGeral || Object.keys(ctx.perfisPorViveiro).length) return null;
+  const id = String((op.dados as Registro)?.pessoa_id ?? '');
+  if (!id) return null;
+  const pessoa = buscar(app, 'pessoa', id);
+  return pessoa && (pessoa.getString('usuario_id') === ctx.id || pessoa.getString('criado_por') === ctx.id) ? null : 'Você só cadastra os seus próprios dados.';
+}
+
+/** Espécie ou quantidade nova num pedido: só em análise, e a soma nunca passa do que o viveiro tem. */
+function recusaItemPedido(app: App, nomeColecao: string, antes: Registro | null, depois: Registro, ctx: ContextoUsuario): string | null {
+  if (nomeColecao !== 'doacao_item') return null;
+  const rec = buscar(app, 'doacao', String(depois.doacao_id ?? ''));
+  if (!rec) return null;
+  const pedido = paraObjeto(colecao('doacao'), rec);
+  if (escreveComoSolicitante(ctx, colecao('doacao'), pedido) && pedido.solicitante_usuario_id !== ctx.id) return 'Este pedido é de outra pessoa.';
+  const mudou = !antes || ['doacao_id', 'especie_id', 'qtd_pedida'].some((c) => antes[c] !== depois[c]) || (depois.excluido && !antes.excluido);
+  if (!mudou) return null;
+  // apagar o pedido inteiro leva os itens junto
+  if (pedido.excluido && depois.excluido) return null;
+  if (!['rascunho', ...SITUACOES_EM_ANALISE].includes(String(pedido.situacao))) return depois.excluido && !escreveComoSolicitante(ctx, colecao('doacao'), pedido) ? null : 'O pedido já foi analisado: as mudas pedidas não mudam mais.';
+  if (depois.excluido) return null;
+  const outros = app.findRecordsByFilter('doacao_item', 'doacao_id = {:d} && especie_id = {:e} && id != {:i} && excluido = false', '', 0, 0, { d: pedido.id, e: depois.especie_id, i: depois.id });
+  const soma = outros.reduce((s: number, r: RecordPB) => s + Number(r.get('qtd_pedida')), Number(depois.qtd_pedida));
+  const acima = acimaDoEstoque(app, String(pedido.viveiro_id), [{ ...depois, qtd_pedida: soma }]);
+  return acima.length ? `O viveiro não tem mudas para este pedido. ${acima.join(' ')}` : null;
+}
+
+/** Dois aparelhos sem internet registraram a mesma retirada: a segunda não baixa o estoque de novo. */
+function recusaRetiradaRepetida(app: App, nomeColecao: string, dados: Registro): string | null {
+  let pedidoId = '';
+  if (nomeColecao === 'retirada') pedidoId = String(dados.doacao_id ?? '');
+  else if (nomeColecao === 'doacao_item_lote') pedidoId = buscar(app, 'doacao_item', String(dados.doacao_item_id ?? ''))?.getString('doacao_id') ?? '';
+  else if (nomeColecao === 'movimento_estoque_mudas' && dados.tipo === 'saida_doacao' && dados.referencia) pedidoId = app.findRecordsByFilter('doacao', 'codigo = {:c} && excluido = false', '', 1, 0, { c: String(dados.referencia) })[0]?.id ?? '';
+  if (!pedidoId) return null;
+  const pedido = buscar(app, 'doacao', pedidoId);
+  const feita = app.findRecordsByFilter('retirada', 'doacao_id = {:d} && excluido = false', '', 1, 0, { d: pedidoId });
+  return pedido?.getString('situacao') === 'retirada' && feita.length ? `A retirada do pedido ${pedido.getString('codigo')} já foi registrada em outro aparelho. As mudas não foram baixadas de novo.` : null;
+}
+
 /** POST /api/crads/sync/enviar — aplica as operações da fila do aparelho. */
 export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: string; operacoes?: Operacao[] }) {
   const ctx = contextoDe(app, auth);
   const dispositivo = String(corpo.dispositivo_id ?? '');
   const resultados: ResultadoOperacao[] = [];
 
+  if (corpo.operacoes != null && !Array.isArray(corpo.operacoes)) throw new Error('Envio inválido.');
+  if ((corpo.operacoes ?? []).length > 500) throw new Error('Envio grande demais: mande em partes.');
   for (const op of corpo.operacoes ?? []) {
     let res: ResultadoOperacao | null = null;
+    if (!op || typeof op !== 'object' || !/^[\w-]{1,60}$/.test(String(op.op_id ?? '')) || !/^[a-z0-9]{15}$/.test(String(op.registro_id ?? '')) || !['criar', 'alterar', 'excluir'].includes(op.tipo) || (op.dados != null && typeof op.dados !== 'object')) {
+      resultados.push({ op_id: String(op?.op_id ?? ''), colecao: String(op?.colecao ?? ''), registro_id: String(op?.registro_id ?? ''), status: 'rejeitada', motivo: 'Alteração inválida.' });
+      continue;
+    }
     try {
       app.runInTransaction((tx: App) => {
         // Operação já recebida antes (reenvio): devolve o mesmo resultado.
@@ -293,6 +352,11 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
             o: op.op_id,
           });
           const anterior = JSON.parse(JSON.stringify(feita)).resultado as ResultadoOperacao;
+          // o número é de outra operação (ou de outra pessoa): não serve para ver o registro
+          if (feita.getString('usuario_id') !== ctx.id || anterior.colecao !== op.colecao || anterior.registro_id !== op.registro_id) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada', motivo: 'Alteração repetida com outro conteúdo.' };
+            return;
+          }
           const atual = existeColecao(op.colecao) ? buscar(tx, op.colecao, op.registro_id) : null;
           res = {
             ...anterior,
@@ -309,7 +373,7 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         // Pedido novo de quem retirou mudas e ainda não comprovou o plantio (com foto): recusa.
         if (op.colecao === 'doacao' && op.tipo === 'criar' && !atual) {
           const dados = (op.dados ?? {}) as Registro;
-          const pendentes = pendenciasPlantio(tx, String(dados.solicitante_usuario_id ?? ''), String(dados.solicitante_pessoa_id ?? ''));
+          const pendentes = pendenciasPlantio(tx, escreveComoSolicitante(ctx, col!, { ...dados, solicitante_usuario_id: ctx.id }) ? ctx.id : String(dados.solicitante_usuario_id ?? ''), String(dados.solicitante_pessoa_id ?? ''));
           if (pendentes.length) {
             res = {
               op_id: op.op_id,
@@ -355,7 +419,7 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         // servidor (dois aparelhos sem internet usaram o mesmo lote): a segunda é recusada, o estoque
         // nunca fica negativo, e quem registrou vê o motivo em Avisos.
         if (col && d.gravar && op.tipo === 'criar' && !atual) {
-          const motivo = paiAusente(tx, op.colecao, (op.dados ?? {}) as Registro) ?? saidaAcimaDoSaldo(tx, op.colecao, (op.dados ?? {}) as Registro) ?? recusaPatrimonio(tx, op.colecao, op.registro_id, (op.dados ?? {}) as Registro, ctx);
+          const motivo = paiAusente(tx, op.colecao, (op.dados ?? {}) as Registro) ?? saidaAcimaDoSaldo(tx, op.colecao, (op.dados ?? {}) as Registro) ?? recusaRetiradaRepetida(tx, op.colecao, (op.dados ?? {}) as Registro) ?? recusaPatrimonio(tx, op.colecao, op.registro_id, (op.dados ?? {}) as Registro, ctx);
           if (motivo) {
             res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada', motivo };
             return;
@@ -363,6 +427,11 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         }
 
         if (col && d.gravar) {
+          const motivo = recusaDadosAlheios(tx, op, ctx) ?? recusaItemPedido(tx, op.colecao, atual, d.gravar, ctx);
+          if (motivo) {
+            res = { op_id: op.op_id, colecao: op.colecao, registro_id: op.registro_id, status: 'rejeitada', motivo, registro: atual ?? undefined };
+            return;
+          }
           const salvo = gravar(tx, col, d.gravar);
           d.resultado.registro = paraObjeto(col, salvo);
           if (d.resultado.status === 'aplicada' || d.resultado.status === 'conflito') {
@@ -373,8 +442,8 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
           // (também quando a retirada é completada ou refeita: o registro já existia)
           if (op.colecao === 'retirada' && d.resultado.status === 'aplicada') enfileirarEmailRetirada(tx, d.resultado.registro as Registro);
           // pedido cancelado (ou negado): as mudas reservadas voltam ao catálogo na hora
-          if (op.colecao === 'doacao' && d.resultado.status === 'aplicada' && ['cancelada', 'negada'].includes(String((d.resultado.registro as Registro).situacao))) {
-            liberarReservasDoPedido(tx, op.registro_id, ctx.id, String((d.resultado.registro as Registro).situacao));
+          if (op.colecao === 'doacao' && d.resultado.status === 'aplicada' && (op.tipo === 'excluir' || ['cancelada', 'negada'].includes(String((d.resultado.registro as Registro).situacao)))) {
+            liberarReservasDoPedido(tx, op.registro_id, ctx.id, op.tipo === 'excluir' ? 'apagado' : String((d.resultado.registro as Registro).situacao));
           }
         }
         if (d.auditoria) {
@@ -425,7 +494,7 @@ export function enviar(app: App, auth: RecordPB, corpo: { dispositivo_id?: strin
         motivo: `erro no servidor: ${String(err)}`,
       };
     }
-    resultados.push(res!);
+    resultados.push(soOQuePodeLer(ctx, res!));
   }
 
   registrarDispositivo(app, dispositivo, ctx.id, 'ultimo_envio');
@@ -1469,14 +1538,23 @@ export function fotoMudaPublica(app: App, id: string, arquivo: string): { chave:
 
 /** GET /api/crads/publico/catalogo */
 export function catalogoPublico(app: App) {
+  // Muita gente abre ao mesmo tempo: enquanto nada muda no servidor (mesmo contador), vale o já montado.
+  const chave = `${buscar(app, 'sync_contador', ID_CONTADOR)?.getInt('valor') ?? 0}|${new Date().toISOString().slice(0, 13)}`;
+  const guardado = app.store().get('catalogo_publico');
+  if (guardado) {
+    const g = JSON.parse(String(guardado));
+    if (g.chave === chave) return g.catalogo;
+  }
   const d = dadosCatalogo(app);
   // resumo só com contagens: explica um catálogo vazio, sem dados pessoais
-  return {
+  const catalogo = {
     itens: montarCatalogo(d),
     gerado_em: new Date().toISOString(),
     regras: REGRAS_CATALOGO,
     resumo: resumoCatalogo(d),
   };
+  app.store().set('catalogo_publico', JSON.stringify({ chave, catalogo }));
+  return catalogo;
 }
 
 type Livre = { id: string; [k: string]: unknown };
@@ -1863,14 +1941,14 @@ export function saidaAcimaDoSaldo(app: App, nomeColecao: string, dados: Registro
     const q = Math.abs(Number(dados.quantidade ?? 0));
     if (q > saldo + 1e-9) return `A ${dados.tipo === 'saida' ? 'saída' : 'baixa'} de ${quantidadeAlmox(q, item.getString('unidade'))} de ${item.getString('nome')} não foi registrada: o almoxarifado tem ${quantidadeAlmox(Math.max(0, saldo), item.getString('unidade'))} (outra pessoa já registrou uma saída). Confira e registre de novo.`;
   }
-  if (nomeColecao === 'movimento_estoque_mudas' && dados.tipo === 'perda') {
+  if (nomeColecao === 'movimento_estoque_mudas' && ['perda', 'saida_doacao', 'transferencia'].includes(String(dados.tipo))) {
     const id = String(dados.lote_mudas_id ?? '');
     const lote = buscar(app, 'lote_mudas', id);
     if (!lote) return null;
     const saldo = saldoMudas(doLote('movimento_estoque_mudas', 'lote_mudas_id', id) as never);
     const q = Math.abs(Number(dados.quantidade ?? 0));
     if (q > saldo)
-      return `A perda de ${numBR(q)} mudas no lote ${lote.getString('codigo')} não foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa já registrou uma saída). Confira o lote e registre de novo.`;
+      return `${dados.tipo === 'perda' ? 'A perda' : 'A saída'} de ${numBR(q)} mudas no lote ${lote.getString('codigo')} não foi registrada: o lote tem ${numBR(Math.max(0, saldo))} mudas (outra pessoa já registrou uma saída). Confira o lote e registre de novo.`;
   }
   if (nomeColecao === 'movimento_sementes' && (dados.tipo === 'descarte' || dados.tipo === 'teste')) {
     const id = String(dados.lote_sementes_id ?? '');
@@ -1883,13 +1961,11 @@ export function saidaAcimaDoSaldo(app: App, nomeColecao: string, dados: Registro
 }
 
 function acimaDoEstoque(app: App, viveiroId: string, itens: Registro[]): string[] {
-  const doViveiro = (n: string) => todos(app, n).filter((r) => r.viveiro_id === viveiroId);
-  const lotes = doViveiro('lote_mudas');
-  const porLote = disponivelPorLote({
-    lotesMudas: lotes,
-    movimentos: doViveiro('movimento_estoque_mudas'),
-    reservas: doViveiro('reserva'),
-  });
+  // só os lotes das espécies pedidas: o servidor não lê o viveiro inteiro a cada pedido
+  const ler = (n: string, filtro: string, p: Record<string, unknown>) => app.findRecordsByFilter(n, `${filtro} && excluido = false`, '', 0, 0, p).map((r: RecordPB) => paraObjeto(colecao(n), r)) as Registro[];
+  const lotes = [...new Set(itens.map((i) => String(i.especie_id)))].flatMap((e) => ler('lote_mudas', 'viveiro_id = {:v} && especie_id = {:e}', { v: viveiroId, e }));
+  const doLote = (n: string) => lotes.flatMap((l) => ler(n, 'lote_mudas_id = {:l}', { l: l.id }));
+  const porLote = disponivelPorLote({ lotesMudas: lotes, movimentos: doLote('movimento_estoque_mudas'), reservas: doLote('reserva') });
   const porEspecie = new Map<string, number>();
   for (const l of lotes) if (porLote.has(l.id)) porEspecie.set(String(l.especie_id), (porEspecie.get(String(l.especie_id)) ?? 0) + (porLote.get(l.id) ?? 0));
   const especies = new Set(itens.map((i) => String(i.especie_id)));
@@ -1900,9 +1976,10 @@ function acimaDoEstoque(app: App, viveiroId: string, itens: Registro[]): string[
       const esp = buscar(app, 'especie', e);
       if (esp) nomes.set(e, String(esp.get('nome_cientifico')));
     }
-  const pedidos = itens.map((i) => ({
-    especie_id: String(i.especie_id),
-    quantidade: Number(i.qtd_pedida) || 0,
+  // a mesma espécie em duas linhas: vale a soma
+  const pedidos = [...especies].map((e) => ({
+    especie_id: e,
+    quantidade: itens.filter((i) => String(i.especie_id) === e).reduce((s, i) => s + (Number(i.qtd_pedida) || 0), 0),
   }));
   return bloqueiosPedido(pedidos, porEspecie, nomes).filter((b) => b.startsWith('Há '));
 }
@@ -2648,19 +2725,14 @@ const controleDe = (ctx: ContextoUsuario, viveiroId?: string) => ({
   ...(viveiroId ? { viveiro_id: viveiroId } : {}),
 });
 
-/**
- * POST /api/crads/transferencias/enviar — um viveiro envia sementes ou mudas a
- * outro, sem pedido: sai do lote e já entra no outro viveiro, num lote novo
- * ligado ao de origem (o outro não precisa aceitar). Sementes vão na medida em
- * que o lote foi cadastrado.
- */
-export function enviarTransferencia(app: App, auth: RecordPB, corpo: QuantidadesTransf & { tipo?: TipoTransferencia; lote_origem_id?: string; viveiro_destino_id?: string; quem_leva?: string; observacao?: string }) {
-  const ctx = contextoDe(app, auth);
+function enviarTransferenciaEm(tx: App, auth: RecordPB, corpo: QuantidadesTransf & { tipo?: TipoTransferencia; lote_origem_id?: string; viveiro_destino_id?: string; quem_leva?: string; observacao?: string }) {
+  const ctx = contextoDe(tx, auth);
   const tipo: TipoTransferencia = corpo.tipo === 'mudas' ? 'mudas' : 'sementes';
-  const lote = loteParaTransferir(app, tipo, String(corpo.lote_origem_id ?? ''));
+  const lote = loteParaTransferir(tx, tipo, String(corpo.lote_origem_id ?? ''));
   if (!temPermissao(ctx, PERMISSAO_TRANSFERENCIA[tipo], lote.viveiro_id)) throw new Error('Você não tem permissão para enviar deste viveiro.');
   const destino = String(corpo.viveiro_destino_id ?? '');
-  if (!buscar(app, 'viveiro', destino)) throw new Error('Escolha o viveiro de destino.');
+  const recDestino = buscar(tx, 'viveiro', destino);
+  if (!recDestino || recDestino.getBool('excluido')) throw new Error('Escolha o viveiro de destino.');
   if (destino === lote.viveiro_id) throw new Error('Escolha outro viveiro (o lote já é deste).');
   let q: { quantidade_g: number; quantidade_unid: number; quantidade_material: number; quantidade_mudas: number };
   if (tipo === 'sementes') {
@@ -2674,11 +2746,11 @@ export function enviarTransferencia(app: App, auth: RecordPB, corpo: Quantidades
     q = { quantidade_g: 0, quantidade_unid: 0, quantidade_material: 0, quantidade_mudas: Number(corpo.quantidade_mudas) };
   }
   const medida = tipo === 'sementes' ? { quantidade: Number(corpo.quantidade), unidade: lote.unidade ?? 'g', material: lote.material ?? 'semente' } : {};
-  const nomeDestino = nomeViveiro(app, destino);
-  const nomeOrigem = nomeViveiro(app, lote.viveiro_id);
+  const nomeDestino = nomeViveiro(tx, destino);
+  const nomeOrigem = nomeViveiro(tx, lote.viveiro_id);
   const hoje = hojeISO().slice(0, 10);
   let r = {} as Registro;
-  app.runInTransaction((tx: App) => {
+  {
     if (tipo === 'sementes')
       gravar(tx, colecao('movimento_sementes'), {
         id: novoId(),
@@ -2711,7 +2783,7 @@ export function enviarTransferencia(app: App, auth: RecordPB, corpo: Quantidades
       viveiro_origem_id: lote.viveiro_id,
       viveiro_destino_id: destino,
       especie_id: lote.especie_id,
-      especie_nome: nomesDasEspecies(app)(lote.especie_id),
+      especie_nome: nomesDasEspecies(tx)(lote.especie_id),
       viveiro_origem_nome: nomeOrigem,
       viveiro_destino_nome: nomeDestino,
       lote_origem_id: lote.lote_id,
@@ -2731,6 +2803,21 @@ export function enviarTransferencia(app: App, auth: RecordPB, corpo: Quantidades
     };
     r = paraObjeto(colecao('transferencia'), gravar(tx, colecao('transferencia'), t as Registro));
     auditar(tx, { colecao: 'transferencia', registro_id: t.id, acao: 'enviar', antes: null, depois: { tipo, lote: lote.codigo, ...q, ...medida, destino, lote_destino: novo.codigo }, usuario_id: ctx.id });
+  }
+  return r;
+}
+
+/**
+ * POST /api/crads/transferencias/enviar — um viveiro envia sementes ou mudas a
+ * outro, sem pedido: sai do lote e já entra no outro viveiro, num lote novo
+ * ligado ao de origem (o outro não precisa aceitar). Sementes vão na medida em
+ * que o lote foi cadastrado.
+ */
+export function enviarTransferencia(app: App, auth: RecordPB, corpo: QuantidadesTransf & { tipo?: TipoTransferencia; lote_origem_id?: string; viveiro_destino_id?: string; quem_leva?: string; observacao?: string }) {
+  let r = {} as Registro;
+  // confere o saldo e baixa na mesma transação: dois envios ao mesmo tempo não levam as mesmas mudas
+  app.runInTransaction((tx: App) => {
+    r = enviarTransferenciaEm(tx, auth, corpo);
   });
   return r;
 }

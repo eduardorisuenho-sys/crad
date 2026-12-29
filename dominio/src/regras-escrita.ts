@@ -8,7 +8,7 @@ import { violacaoCompra } from './almox-compra';
 import { perfisPara, type ContextoUsuario } from './acesso';
 import type { Colecao } from './esquema';
 import { temPermissao } from './permissoes';
-import { SITUACOES_CANCELAVEIS } from './doacao';
+import { SITUACOES_APROVADAS, SITUACOES_CANCELAVEIS } from './doacao';
 
 type Reg = Record<string, unknown>;
 
@@ -23,8 +23,31 @@ function soSolicitante(ctx: ContextoUsuario, reg: Reg): boolean {
   return p.has('solicitante') && !p.has('viveirista') && !p.has('gestor') && !p.has('coletor');
 }
 
+/** Números que podem ser negativos (coordenadas, ordem, saldo contado). Os movimentos têm regra própria. */
+const PODE_NEGATIVO = new Set(['lat', 'lon', 'altitude', 'ordem', 'pontuacao', 'saldo_sistema']);
+
+/** Quantidade que não existe no mundo real: negativa, zero ou quebrada onde não pode. */
+function quantidadeImpossivel(col: Colecao, antes: Reg | null, depois: Reg): string | null {
+  if (col.nome === 'movimento_estoque_mudas') {
+    if (antes || depois.quantidade === undefined || depois.quantidade === null) return null; // falta: outro aviso
+    const q = Number(depois.quantidade);
+    if (!Number.isInteger(q) || (depois.tipo !== 'ajuste_inventario' && q <= 0)) return 'A quantidade de mudas deve ser um número inteiro maior que zero.';
+    return null;
+  }
+  if (col.nome === 'movimento_sementes' && depois.tipo === 'ajuste') return null;
+  if (col.nome === 'almox_mov') return null;
+  if (col.nome === 'doacao_item' && mudou(antes, depois, 'qtd_pedida')) {
+    const q = Number(depois.qtd_pedida);
+    if (!Number.isInteger(q) || q <= 0) return 'A quantidade de mudas do pedido deve ser um número inteiro maior que zero.';
+  }
+  const negativo = col.campos.find((c) => c.tipo === 'numero' && !PODE_NEGATIVO.has(c.nome) && mudou(antes, depois, c.nome) && Number(depois[c.nome]) < 0);
+  return negativo ? 'A quantidade não pode ser negativa.' : null;
+}
+
 /** Devolve o motivo da recusa, ou null se a gravação pode seguir. */
 export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx: ContextoUsuario): string | null {
+  const impossivel = quantidadeImpossivel(col, antes, depois);
+  if (impossivel) return impossivel;
   // Permissões por funcionalidade que não dependem só da coleção.
   if (col.nome === 'matriz' && mudou(antes, depois, 'situacao_validacao') && !(antes === null && depois.situacao_validacao === 'pendente')) {
     if (!temPermissao(ctx, 'validar_matriz', depois.viveiro_id)) return 'Você não tem permissão para aprovar árvores.';
@@ -64,6 +87,10 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
     if (!antes && soSolicitante(ctx, depois) && (!depois.termo_aceito_em || !String(depois.termo_texto ?? '').trim())) {
       return 'Para pedir mudas é preciso ler e aceitar o termo de compromisso e declaração.';
     }
+    if (!antes && ['retirada', 'cancelada'].includes(String(depois.situacao))) return 'O pedido novo começa em análise.';
+    if (antes && depois.excluido && !antes.excluido && soSolicitante(ctx, antes) && !['rascunho', 'cancelada'].includes(String(antes.situacao))) {
+      return 'O pedido já foi enviado e não pode ser apagado. Se desistiu, use “Cancelar pedido”.';
+    }
     if (mudou(antes, depois, 'situacao') && SITUACOES_SO_SERVIDOR.includes(String(depois.situacao))) {
       return 'A aprovação do pedido é feita com internet, para reservar as mudas no servidor.';
     }
@@ -77,6 +104,10 @@ export function violacaoRegra(col: Colecao, antes: Reg | null, depois: Reg, ctx:
     }
     if (antes && mudou(antes, depois, 'situacao') && depois.situacao === 'retirada' && !['aprovada', 'aprovada_parcial'].includes(String(antes.situacao))) {
       return 'Só pedidos aprovados podem ser retirados.';
+    }
+    // aprovado só vai para retirado ou cancelado; retirado, cancelado e recusado não voltam atrás
+    if (antes && mudou(antes, depois, 'situacao') && !['retirada', 'cancelada'].includes(String(depois.situacao)) && [...SITUACOES_APROVADAS, 'retirada', 'cancelada', 'negada', 'expirada'].includes(String(antes.situacao))) {
+      return 'Este pedido já foi analisado e não volta para análise.';
     }
   }
   if (col.nome === 'doacao_item') {
